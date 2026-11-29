@@ -93,6 +93,22 @@ export const GetPostForFeed = async (rkv,rspo) => {
         ]);
         
         if (rows.length < 1) return rspo.status(404).send({err:"No posts",count:0});
+
+        const postIds = rows.map(p=> p.post_id);
+
+        const [tagRows] = await database.query(`
+            SELECT pt.post_id, t.tag_id, t.tag_name FROM post_tags AS pt INNER JOIN tags AS t ON t.tag_id = pt.tag_id
+            WHERE pt.post_id IN (?)`,[postIds]);
+        
+        const tagsByPost = new Map();
+        for (const row of tagRows) {
+            if (!tagsByPost.has(row.post_id)) tagsByPost.set(row.post_id, []);
+            tagsByPost.get(row.post_id).push({tag_id:row.tag_id, tag_name: row.tag_name});
+        }
+
+        for (const post of rows) {
+            post.tags = tagsByPost.get(post.post_id) ?? [];
+        }
         
         //  console.log(rows[0])
         

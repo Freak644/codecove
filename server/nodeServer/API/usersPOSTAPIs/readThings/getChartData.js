@@ -4,9 +4,9 @@ import { completeRequest } from "../../../Controllers/src/middleware/progressTra
 export const Chartdata = async (rkv,rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
-    let {id} = rkv.authData;
+    let {user_id} = rkv.authData;
     try {
-        let [rows] = await database.query("SELECT caption as title, totalLike as likes, totalSave, totalComment, post_id FROM posts WHERE id = ? AND visibility = 1 ORDER BY created_at DESC LIMIT 10",[id]);
+        let [rows] = await database.query("SELECT caption as title, totalLike as likes, totalSave, totalComment, post_id FROM posts WHERE user_id = ? AND visibility = 1 ORDER BY created_at DESC LIMIT 10",[user_id]);
         if (rows.length === 0 ) return rspo.status(401).send({err:"Can't Calculate Chart data for 0 Post"})
         //if (rows.length < 10) return rspo.status(200).send({pass:"Not Innof post", progress:rows.length * 10});
 

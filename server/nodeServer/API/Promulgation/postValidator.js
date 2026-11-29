@@ -20,8 +20,8 @@ export const validatePostFields = ({ canComment, canSave, post_moment }) => {
   }
 };
 
-// Accepts an array, or a JSON string of an array (multipart forms send strings).
-// Every item must be an object with a truthy tag_id. Returns the tags array.
+//? Accepts an array, or a JSON string of an array (multipart forms send strings).
+//? Every item must be an object with a truthy tag_id. Returns the tags array.
 export const parseTags = (raw) => {
   let tags = JSON.parse(raw ?? "[]")
   

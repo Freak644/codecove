@@ -66,13 +66,13 @@ export const GetTags = async (rkv, rspo) => {
 export const RecentUsedTags = async (rkv, rspo) => {
     const crntIp = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
-    let {id} = rkv.authData;
+    let {user_id} = rkv.authData;
 
     try {
         const [recentTags_id] = await database.query(`SELECT t.tag_id, t.tag_name, MAX(p.created_at) AS last_used
                                                     FROM posts p JOIN post_tags pt ON p.post_id = pt.post_id
                                                     JOIN tags t ON pt.tag_id = t.tag_id WHERE p.user_id = ?
-                                                    GROUP BY t.tag_id, t.tag_name ORDER BY last_used DESC LIMIT 5`,[id]);
+                                                    GROUP BY t.tag_id, t.tag_name ORDER BY last_used DESC LIMIT 5`,[user_id]);
         if (recentTags_id.length === 0 ) {
             return rspo.status(404).send({err:"No recent Used detected"});
         }

@@ -8,10 +8,10 @@ import {starAudio} from '../../../utils/sound.js'
 import CommentsContainer from "./comment";
 import { Virtuoso } from "react-virtuoso";
 import socket from "../../../utils/socket";
-import { calcGeneratorDuration, m } from "framer-motion";
+
 import {btnContext} from './baseContainer.jsx';
 import { debouncerGlob } from "../../../utils/debounceFun.js";
-import TODOList from "../miniCom/TODOCompunent.jsx";
+
 import  LikeCom  from "../miniCom/TODOComs/likeCom.jsx";
 import DisLikeCom from "../miniCom/TODOComs/disLike.jsx";
 import SvCom from "../miniCom/TODOComs/saveCom.jsx";
@@ -20,10 +20,6 @@ const PostOwnerEl = lazy(()=>import("../POinfo.jsx"));
 import { KeyBoardSvg, PuchiSvg, SendSvg } from "../../../utils/SVG/menuSVG.jsx";
 import { SmileEmoji } from "../../../utils/SVG/TODOsvg.jsx";
 
-let logicObj = {
-    isFeching:true,
-    isAllow:false
-}
 
 export default function CommentEl() {
     const [isEmoji,setEmoji] = useState(false);

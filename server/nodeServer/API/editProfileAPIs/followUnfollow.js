@@ -5,7 +5,7 @@ export const followAPI = async (rkv,rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
     let {user_id} = rkv.body || {};
-    let {id} = rkv.authData;
+    let {user_id:id} = rkv.authData;
     try {
         if (user_id === id) return rspo.status(401).send({err:"U can't follow your self"});
         let [userRows] = await database.query("SELECT EXISTS ( SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?) AS isFollow",[id,user_id]);

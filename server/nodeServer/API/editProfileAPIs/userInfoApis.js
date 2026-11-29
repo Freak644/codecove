@@ -10,7 +10,7 @@ import { getAvatarPath } from "../../utils/getImagePath.js";
 export const changeBio = async (rkv,rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
-    let {id} = rkv.authData;
+    let {user_id:id} = rkv.authData;
     let {user_id,bio} = rkv.body || {};
     try {
         if (user_id !== id) return rspo.status(401).send({err:"Auth Failed"});
@@ -31,7 +31,7 @@ export const changeBio = async (rkv,rspo) => {
 export const changeDP = async (rkv, rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
-    const { id } = rkv.authData;
+    const { user_id } = rkv.authData;
 
     let filePath;
 
@@ -80,15 +80,15 @@ export const changeDP = async (rkv, rspo) => {
         }
 
         const [rows] = await database.query(
-            "SELECT id FROM users WHERE id=?",
-            [id]
+            "SELECT user_id FROM users WHERE user_id=?",
+            [user_id]
         );
 
         if (!rows.length) {
             return rspo.status(404).send({ err: "User not found" });
         }
 
-        const { dir, filePath: avatarFilePath } = getAvatarPath(id);
+        const { dir, filePath: avatarFilePath } = getAvatarPath(user_id);
 
         filePath = avatarFilePath;
 
@@ -105,15 +105,15 @@ export const changeDP = async (rkv, rspo) => {
             })
             .toFile(filePath);
 
-        const avatarURL = `/myServer/avatar/${id}`;
+        const avatarURL = `/myServer/avatar/${user_id}`;
 
         await database.query(
-            "UPDATE users SET avatar=? WHERE id=?",
-            [avatarURL, id]
+            "UPDATE users SET avatar=? WHERE user_id=?",
+            [avatarURL, user_id]
         );
 
         io.emit("DPchange", {
-            user_id: id,
+            user_id: user_id,
             newAvtar: avatarURL
         });
 

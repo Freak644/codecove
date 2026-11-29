@@ -17,13 +17,13 @@ export const forgotPass = async (rkv,rspo) => {
     }
     try {
         if(!Email?.trim()) return rspo.status(401).send({err:"Field is requird"});
-        let [row] = await database.query("SELECT avatar,id,username,email FROM users WHERE email = ? OR username = ?",
+        let [row] = await database.query("SELECT avatar,user_id,username,email FROM users WHERE email = ? OR username = ?",
             [Email,Email]
         )
         if (row.length<1) {
             return rspo.status(404).send({err:"Account Not found"})
         }
-        let {email,username,id,avatar} = row[0];
+        let {email,username,user_id,avatar} = row[0];
         const [user,domain] = email.split("@");
         const visible = user.slice(-3);
         const mask = "*".repeat(user.length-3);
@@ -68,8 +68,8 @@ export const forgotPass = async (rkv,rspo) => {
             attempt_time:formattedTime,
             security_url:`${process.env.FRONTEND_URL}/resetPassword/${token_id}`
         }
-        await database.query("INSERT INTO validationToken (token_id, id, session_id, username, email) VALUES (?,?,?,?,?);"
-            ,[token_id,id,"",username,email]
+        await database.query("INSERT INTO validationToken (token_id, user_id, session_id, username, email) VALUES (?,?,?,?,?);"
+            ,[token_id,user_id,"",username,email]
         )
         await emailQueue("mail-job",{
             mail:email,

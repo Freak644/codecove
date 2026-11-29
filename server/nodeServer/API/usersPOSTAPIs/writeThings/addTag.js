@@ -112,16 +112,11 @@ export const AddTag = async (rkv, rspo) => {
 
     const [rows] = await database.query('SELECT * FROM tags WHERE tag_name IN (?)',strTags)
     rows.forEach(tag=> tags_withId.push(tag));
+    console.log(tags_withId);
 
-    return tags_withId
+    return rspo.json({pass:"added", tags_withId});
   } catch (error) {
-    return error
 
-    // Log unexpected errors (but don't leak details to the client)
-    console.error("[AddTag]", error);
-
-    // Don't double-send if headers already went out
-    if (rspo.headersSent) return;
     return rspo.status(500).json({ err: "Server side error" });
   } finally {
     completeRequest(crntIp, crntAPI);

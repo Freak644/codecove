@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePostStore } from "../../lib/basicUserinfo"
 import GetTag from "./getTag";
+import axios from "axios";
 
 const tagLimit = 5;
 export default function AddTag () {
@@ -13,6 +14,27 @@ export default function AddTag () {
         let updateArray = tempTags.filter(obj=> obj.tag_name !== selectedTag.tag_name);
         setPostOBJ({tags:updateArray})
     }
+
+    const handleTags = async (updateTags) => {
+        let rsponce = await axios.post("/myServer/writePost/handleTag",{tagArray:updateTags},{
+            headers:{
+                "Content-Type":"application/json"//* kya btauu bhai jindagi barbad hone Lagi h 
+            }
+        });
+
+        if (rsponce.data.pass) {
+            console.log(rsponce.data?.tags_withId);
+            setPostOBJ({tags:rsponce.data?.tags_withId});
+        }
+    }
+
+    useEffect(()=> {
+        let isNewtag = tempTags.some(tag=> !tag.tag_id);
+        console.log(isNewtag);
+        if (!tab && isNewtag) {
+            handleTags(tempTags);
+        }
+    },[tab, tempTags]);
     return(
         <div className="h-4/10 rounded-lg gap-2 w-full relative">
             <div className="absolute text-skin-ptext right-2.5 top-1.5">
@@ -27,7 +49,7 @@ export default function AddTag () {
                 <div className="tags h-1/2  w-full flex items-center flex-row gap-2.5 p-1.5">
                     {
                         tempTags.map((obj, index) => (
-                                <div key={index} onClick={()=>handleRemove(index)} className="miniTagDiv HoverMe text-skin-text hover:text-gray-700 rounded-lg cursor-pointer text-[13px] p-2 border  border-purple-600/50">
+                                <div key={index} onClick={()=>handleRemove(index)} title="Click to remove" className="miniTagDiv HoverMe text-skin-text hover:text-gray-700 rounded-lg cursor-pointer text-[13px] p-2 border  border-purple-600/50">
                                     <span className="text-purple-700">#</span>
                                     {obj.tag_name}
                                 </div>

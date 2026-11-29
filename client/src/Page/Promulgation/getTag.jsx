@@ -77,6 +77,7 @@ export default function GetTag ({setTab}) {
     }
 
     
+
     return(
         <div className="h-9/10 border border-gray-800 bg-violet-950/2 p-2! w-full flex items-center flex-col rounded-lg relative">
                 <div className="headingContainer h-1/4   w-full text-skin-text">

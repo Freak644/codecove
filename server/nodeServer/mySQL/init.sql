@@ -132,6 +132,7 @@ CREATE TABLE IF NOT EXISTS posts (
   likeCount BOOLEAN DEFAULT 1,
   canSave VARCHAR(50) DEFAULT "Everyone",
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  status VARCHAR(10) NOT NULL DEFAULT "publiced",
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
   INDEX idx_user_id (user_id),
   INDEX idx_feed_cursor (visibility, post_sr DESC),

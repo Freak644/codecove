@@ -15,9 +15,9 @@ export default function Promulgation () {
     
     const postOBJ = usePostStore(stat => stat.postOBJ);
     const {setPostOBJ} = usePostStore();
-
+    
     const createPost = async (crntPost) => {
-        
+        console.log("here",crntPost);
         const {caption, images_url, postType, post_moment} = crntPost;
         
         try {
@@ -28,13 +28,22 @@ export default function Promulgation () {
             
             let formData = new FormData();
             Object.keys(postOBJ).forEach(key=>{
-                formData.set(key,postOBJ[key]);
+                if (key === "tags") {
+                    formData.set(key, JSON.stringify(postOBJ[key]));
+                }else{
+
+                    formData.set(key,postOBJ[key]);
+                }
             });
             formData.delete("images_url");
             crntPost.images_url.forEach(img=>{
                 formData.append("postFiles",img.file);
             })
+            Object.entries(formData).forEach((key,value) => {
+                console.log(key,value);    
+            });
             setPostOBJ({isUploading:true});
+            console.log("here");
             let responce = await axios.post("/myServer/writePost/CreatePost",formData,{
                 headers: {
                     "Content-Type":"multipart/form-data"

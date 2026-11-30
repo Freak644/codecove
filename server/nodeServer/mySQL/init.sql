@@ -175,7 +175,7 @@ CREATE TABLE IF NOT EXISTS comments (
   post_id CHAR(36) NOT NULL,
   user_id CHAR(36) NOT NULL,
   comment TEXT NOT NULL,
-  warnCategory VARCHAR(20) DEFAULT NULL,
+  warnCategory JSON DEFAULT NULL,
   isPinned BOOLEAN DEFAULT 0,
   score INT NOT NULL DEFAULT 0,
   totalLike BIGINT DEFAULT 0,

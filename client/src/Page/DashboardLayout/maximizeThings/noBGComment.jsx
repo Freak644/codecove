@@ -16,43 +16,32 @@ export default function PostANDComment() {
     const [crntWidth,setWidth] = useState(0)
 
     useEffect(()=>{
-        getImages();
+        getPostInfo(pID);
     },[pID])
 
     useEffect(()=>{
         setWidth(window.innerWidth)
     },[])
     
-    const getImages = async () => {
+
+    const getPostInfo = async (pID) => {
+        if (!pID || !pID.trim() || Object.keys(crntPostData).length !== 0 ) return;
         try {
-            if (!pID || pID.length !== 21) throw new Error("The Link is Broken");
-            let result = await axios.get(`/myServer/readPost/getImage?post_id=${pID}`);
-          
-            if (result.data) {
-                setCrntPost(result?.data?.pass)
-            }
+            let responce = await axios(`/myServer/readPost/getCrntPost?post_id=${pID}`);
+            
+            setCrntPost(responce?.data?.pass)
         } catch (error) {
-            toast.error(error.message)
+            if (error.response) {
+                toast.warning(error.response.data.err);
+            }else{
+                toast.error(error.message);
+            }
         }
     }
     return(
         <div className="underTaker p-10!">
             { Object.keys(crntPost).length === 0 ? <div className="miniLoader"/> : <>
-                <div className="ImageCon md:flex-1 w-100 flex items-center justify-center h-full relative transition-all duration-200">
-                    <span className={`md:flex hidden absolute bottom-4 right-5 z-20 text-skin-ptext text-2xl bg-black p-2 cursor-pointer rounded-full`} onClick={()=>setFull(prev=>!prev)}>/_\</span>
-                    { crntWidth > 768 ? <Suspense fallback={null}>
-                        <ImageSlider imgArray={crntPost?.images_url} />
-                    </Suspense> :
-                        <Suspense fallback={null}>
-                            <PostsCon posts={crntPost} />
-                        </Suspense>
-                    }
-                </div>
-                { crntWidth >= 768 && <div className={`${isFull ? "w-0!" : "flex-1"} transition-all duration-200 hidden md:flex items-center justify-center h-full`}>
-                    <Suspense fallback={<div className="miniLoader"/>}>
-                        <SheetMiddleWhare/>
-                    </Suspense>
-                </div>}
+                <PostsCon posts={crntPost} />
                 </>
             }
         </div>

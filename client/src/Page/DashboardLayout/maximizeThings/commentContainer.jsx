@@ -176,8 +176,7 @@ export default function CommentEl() {
             })
         }
 
-        useEffect(()=>{
-            const handleComments = (newData) => {
+    const handleComments = (newData) => {
                 
                 if (crntPostData) {
                     let {totalComment} = crntPostData;
@@ -192,11 +191,7 @@ export default function CommentEl() {
             
             starAudio.currentTime = 0;
             starAudio.play();
-        }
-
-        socket.on("newComment",handleComments);
-        return ()=> socket.off("newComment",handleComments);
-        },[crntPostData])
+    }
 
 
     
@@ -217,6 +212,7 @@ export default function CommentEl() {
             });
             let result = await rqst.json();
             if (result.err) throw new Error(result.err);
+            handleComments(result.pass)
             starAudio.currentTime = 0;
             starAudio.play();
             commentRef.current.value = ""

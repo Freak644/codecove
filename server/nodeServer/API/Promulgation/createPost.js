@@ -7,6 +7,14 @@ import { sanitize } from '../../utils/sanitize.js';
 import { clearTemp } from './tempFiles.js';
 import './cloudinary.js';
 import { database } from '../../Controllers/myConnectionFile.js';
+//  {
+// [0]   level: 0,
+// [0]   warn: false,
+// [0]   reject: false,
+// [0]   tooLong: false,
+// [0]   safeString: 'sexxy chat',
+// [0]   matches: []
+// [0] } 0
 
 export const CreatePost = async (rkv, rspo) => {
   const crntIP = rkv.userIp;

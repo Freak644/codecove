@@ -1,178 +1,204 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { UnivuUserInfo } from "../../lib/basicUserinfo";
 import FloationStart from "../DashboardLayout/miniCom/floatingStar";
 
-export default function ImageSlider({ imgArray, setArray,toggle, postInfo }) {
-  const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState(0);
-  const [containerWidth,setWidth] = useState(0);
-  let containerRef = useRef(null);
-  const {setIndx} = UnivuUserInfo();
+const SWIPE_DISTANCE = 50;   // px the pointer must travel to count as a swipe
+const SWIPE_VELOCITY = 500;  // px/s flick speed that counts as a swipe
+const MIN_RATIO = 0.5;       // tallest frame allowed (1:2)
+const MAX_RATIO = 2;         // widest frame allowed (2:1)
+const FALLBACK_RATIO = 1;    // used until the real image size is known
 
-    useEffect(()=>{
-      setIndx(index);
-    },[index])
+const getSrc = (item) => (typeof item === "string" ? item : item?.preview);
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
-    const observer = new ResizeObserver(() => {
-      setWidth(el.getBoundingClientRect().width);
-    });
-
-    observer.observe(el);
-
-    return () => observer.disconnect();
-  }, []);
-
-  const nextImg = () => {
-    setDirection(1);
-    if (toggle) {
-      toggle(true)
-    }
-    setIndex((prev) => (prev + 1) % imgArray.length);
-  };
-
-  const prevImg = () => {
-    setDirection(-1);
-    if (toggle) {
-      toggle(true)
-    }
-    setIndex((prev) => (prev - 1 + imgArray.length) % imgArray.length);
-  };
-  // const currentSrc = imgArray[index]?.preview || imgArray[index];
-  const optimizeImage = (url) => {
+const optimizeImage = (url) => {
   if (!url || url.startsWith("blob:")) return url;
-
-  return url.replace(
-    "/upload/",
-    "/upload/w_600,c_limit,f_auto,q_auto/"
-  );
+  return url.replace("/upload/", "/upload/w_1000,c_limit,f_auto,q_auto/");
 };
 
-  const removeFile = () => {
-    setArray((prev) => {
-      const toRemove = prev[index];
-      if (toRemove) URL.revokeObjectURL(toRemove.preview);
-      const newArr = prev.filter((_, i) => i !== index);
+const clampRatio = (r) => Math.min(MAX_RATIO, Math.max(MIN_RATIO, r));
 
-      if (newArr.length === 0) {
-        setIndex(0);
-      } else if (index >= newArr.length) {
-        setIndex(newArr.length - 1);
-      }
+const slideVariants = {
+  enter: (dir) => ({ x: dir >= 0 ? "100%" : "-100%", opacity: 0 }),
+  center: { x: 0, opacity: 1 },
+  exit: (dir) => ({ x: dir >= 0 ? "-100%" : "100%", opacity: 0 }),
+};
 
-      return newArr;
+const navBtn =
+  "absolute top-1/2 -translate-y-1/2 z-10 hidden sm:flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white text-lg transition hover:bg-black/60";
+
+export default function ImageSlider({
+  imgArray,
+  setArray,
+  toggle,
+  postInfo,
+  fill = false,       // true: fill a parent with a definite height
+  maxHeight = "80vh", // cap used in ratio mode
+}) {
+  const items = imgArray ?? [];
+  const count = items.length;
+
+  const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState(0);
+  const [ratios, setRatios] = useState({}); // src -> width / height
+  const { setIndx } = UnivuUserInfo();
+
+  const current = items[index];
+  const currentSrc = getSrc(current);
+  const ratio = clampRatio(ratios[currentSrc] ?? FALLBACK_RATIO);
+
+  useEffect(() => {
+    setIndx(index);
+  }, [index]);
+
+  // Keep index valid when images are removed.
+  useEffect(() => {
+    if (index > count - 1) setIndex(Math.max(0, count - 1));
+  }, [count, index]);
+
+  const recordRatio = (src, img) => {
+    if (!src || !img?.naturalHeight) return;
+    const r = img.naturalWidth / img.naturalHeight;
+    setRatios((prev) => (prev[src] === r ? prev : { ...prev, [src]: r }));
+  };
+
+  // Read every image's real ratio up front so the frame doesn't jump while swiping.
+  useEffect(() => {
+    let cancelled = false;
+    items.forEach((item) => {
+      const src = getSrc(item);
+      if (!src) return;
+      const img = new Image();
+      img.onload = () => {
+        if (!cancelled) recordRatio(src, img);
+      };
+      img.src = optimizeImage(src);
     });
+    return () => {
+      cancelled = true;
+    };
+  }, [imgArray]);
+
+  const go = (dir) => {
+    const target = index + dir;
+    if (target < 0 || target >= count) return;
+    setDirection(dir);
+    toggle?.(true);
+    setIndex(target);
   };
 
-  const variants = {
-    enter: (dir) => ({
-      x: dir > 0 ? containerWidth : -containerWidth,
-      opacity: 0,
-    }),
-    center: { x: 0, opacity: 1, zIndex: 1 },
-    exit: (dir) => ({
-      x: dir > 0 ? -containerWidth : containerWidth,
-      opacity: 0,
-      zIndex: 0,
-    }),
+  const removeCurrent = () => {
+    if (!setArray || !current) return;
+    const src = getSrc(current);
+    if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
+    setDirection(-1);
+    setArray((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const swipePower = (offset, velocity) => Math.abs(offset) * velocity;
-  const swipeConstHold = 10000;
+  const handleDragEnd = (_, { offset, velocity }) => {
+    if (Math.abs(offset.y) > Math.abs(offset.x)) return; // vertical scroll wins
+    if (offset.x < -SWIPE_DISTANCE || velocity.x < -SWIPE_VELOCITY) go(1);
+    else if (offset.x > SWIPE_DISTANCE || velocity.x > SWIPE_VELOCITY) go(-1);
+  };
+
+  if (count === 0) return null;
 
   return (
-    <div ref={containerRef} className="relative h-full flex items-center justify-center w-full p-0!">
-      {/* left arrow */}
-      { index >= 1  && <button
-        onClick={prevImg}
-        className="absolute z-10 left-0 bg-transparent hidden sm:flex text-white w-9 h-9 rounded-full items-center justify-center hover:bg-gray-600 text-lg transition duration-100"
+    <div className={`relative w-full ${fill ? "h-full" : ""}`}>
+      <div
+        className={`relative w-full overflow-hidden rounded-2xl bg-black/40 touch-pan-y select-none ${
+          fill ? "h-full" : ""
+        }`}
+        style={fill ? undefined : { aspectRatio: ratio, maxHeight }}
       >
-        ⟵
-      </button>}
+        {/* Blurred backdrop fills the letterbox space for mismatched ratios */}
+        {currentSrc && (
+          <img
+            src={optimizeImage(currentSrc)}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
+          />
+        )}
 
-      { setArray &&
-      <button
-        onClick={removeFile}
-        className="absolute cursor-pointer z-10 right-0 top-0 bg-transparent text-red-600 w-9 h-9 rounded-full flex items-center justify-center hover:bg-gray-600 text-lg transition duration-100"
-      >
-        X
-      </button>
-      }
-      {imgArray?.length > 1 && <div className="flex items-center justify-center p-2 absolute z-10 right-4 bottom-2 bg-black/5 backdrop-blur-md text-white rounded-full overflow-hidden">
-        {`${index+1}/${imgArray.length}`}
-      </div>}
-      {/* slider container (your original setup) */}
-      <div className={`h-full w-full flex items-center z-1 rounded-2xl bg-black/40 relative overflow-hidden touch-pan-y`}
-      // style={{
-      //   width:`${containerWidth}px`,
-      // }}
-      >
         <AnimatePresence initial={false} custom={direction}>
-          {imgArray?.length > 0 && (
-            <motion.div
-              key={index}
-              className="absolute w-full h-full flex items-center justify-center"
-              custom={direction}
-              variants={variants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{
-                x: { type: "spring", stiffness: containerWidth, damping: 30 },
-                opacity: { duration: 0.1 },
-              }}
-              drag="x"
-              dragConstraints={{ left: 0, right: 0 }}
-              dragElastic={0.2}
-              onDragEnd={(event, info) => {
-                const offsetX = info.offset.x;
-                const offsetY = info.offset.y;
-                const velocityX = info.velocity.x;
-
-                // ignore vertical scroll
-                if (Math.abs(offsetY) > Math.abs(offsetX)) return;
-
-                const swipe = swipePower(offsetX, velocityX);
-
-                if (swipe < -swipeConstHold) nextImg();
-                else if (swipe > swipeConstHold) prevImg();
-                   }}
-            >
-              {/* Floating start animation  */}
-              {Object.keys(postInfo || {}).length === 3 && <FloationStart post_id={postInfo?.post_id} like={postInfo?.isLiked} totalLike={postInfo?.totalLike}/>}
-              {/* ⬇️ preserve aspect ratio & bg visibility */
-              }
-              <img
-                key={imgArray[index]}
-                src={optimizeImage(imgArray[index].preview || imgArray[index])}
-                
-                // srcSet={`
-                //   ${optimizeImage(currentSrc).replace("/w_600/", "/w_400/")} 400w,
-                //   ${optimizeImage(currentSrc).replace("/w_600/", "/w_800/")} 800w
-                // `}
-                // sizes="(max-width: 768px) 100vw, 600px"
-                title={imgArray[index]?.file?.name}
-                className="max-h-full max-w-full pointer-events-none object-contain rounded-2xl"
-                draggable={false} alt="Post"
-                loading={index === 0 ? "eager" : "lazy"}
+          <motion.div
+            key={index}
+            custom={direction}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{
+              x: { type: "spring", stiffness: 300, damping: 30 },
+              opacity: { duration: 0.15 },
+            }}
+            drag={count > 1 ? "x" : false}
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.2}
+            onDragEnd={handleDragEnd}
+            className="absolute inset-0 flex items-center justify-center"
+          >
+            {postInfo && Object.keys(postInfo).length === 3 && (
+              <FloationStart
+                post_id={postInfo.post_id}
+                like={postInfo.isLiked}
+                totalLike={postInfo.totalLike}
               />
-              <div className="overlay absolute h-full w-full bg-transparent"></div>
-            </motion.div>
-          )}
+            )}
+
+            <img
+              src={optimizeImage(currentSrc)}
+              alt={`Post image ${index + 1}`}
+              title={current?.file?.name}
+              draggable={false}
+              loading={index === 0 ? "eager" : "lazy"}
+              decoding="async"
+              onLoad={(e) => recordRatio(currentSrc, e.currentTarget)}
+              className="h-full w-full object-contain pointer-events-none rounded-2xl"
+            />
+          </motion.div>
         </AnimatePresence>
       </div>
 
-      {/* right arrow */}
-      { (imgArray?.length > 1 && imgArray?.length-1 !== index) && <button
-        onClick={nextImg}
-        className="absolute z-10 right-0 bg-transparent text-white w-9 h-9 rounded-full hidden sm:flex items-center justify-center hover:bg-gray-600 text-lg transition duration-100"
-      >
-        ⟶
-      </button>}
+      {index > 0 && (
+        <button
+          type="button"
+          onClick={() => go(-1)}
+          aria-label="Previous image"
+          className={`${navBtn} left-2`}
+        >
+          ⟵
+        </button>
+      )}
+
+      {index < count - 1 && (
+        <button
+          type="button"
+          onClick={() => go(1)}
+          aria-label="Next image"
+          className={`${navBtn} right-2`}
+        >
+          ⟶
+        </button>
+      )}
+
+      {setArray && (
+        <button
+          type="button"
+          onClick={removeCurrent}
+          aria-label="Remove image"
+          className="absolute right-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-lg font-bold text-red-500 transition hover:bg-black/70"
+        >
+          ✕
+        </button>
+      )}
+
+      {count > 1 && (
+        <div className="absolute bottom-2 right-3 z-10 rounded-full bg-black/40 px-2.5 py-1 text-xs text-white backdrop-blur-md">
+          {index + 1}/{count}
+        </div>
+      )}
     </div>
   );
 }

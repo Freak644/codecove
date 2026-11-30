@@ -50,7 +50,7 @@ export default function SheetMiddleWhare() {
       <div className="absolute top-2 left-1/2 -translate-x-1/2 z-50">
         <div
           onPointerDown={startDrag}
-          className="h-1.5 w-24 rounded-full bg-skin-login cursor-grab active:cursor-grabbing"
+          className="h-1.5 w-24 rounded-full bg-skin-login/90 cursor-grab active:cursor-grabbing"
           style={{ touchAction: "none" }}  // 🔥 important on mobile
         />
       </div>

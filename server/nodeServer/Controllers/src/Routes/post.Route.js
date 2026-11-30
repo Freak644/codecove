@@ -51,7 +51,7 @@ const readPost = Router();
 
 readPost.get("/getPost", ...commonStack, Auth, userReadLimiter, GetPostForFeed);
 readPost.get("/getComment", ...commonStack, Auth, userReadLimiter, getComment);
-readPost.get("/getImage", ...commonStack, Auth, userReadLimiter, getPost);
+readPost.get("/getCrntPost", ...commonStack, Auth, userReadLimiter, getPost);
 readPost.get("/getChartData", ...commonStack, Auth, userReadLimiter, Chartdata);
 readPost.get("/getPostExp", ...commonStack, Auth, userReadLimiter, GetPostForExport);
 readPost.post("/getTags",...commonStack, Auth, userReadLimiter, GetTags);

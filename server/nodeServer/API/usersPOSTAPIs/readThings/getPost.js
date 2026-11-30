@@ -193,7 +193,7 @@ export const getPost = async (rkv, rspo) => {
     try {
         if (!post_id || post_id.length !== 21) return rspo.status(400).send({err:"Link is Broken"});
         let [row] = await database.query(`SELECT p.post_id, p.post_sr, p.user_id, p.images_url, p.caption, p.visibility, p.totalComment, p.totalSave, p.post_moment, p.canComment, p.likeCount, p.canSave,
-                        u.username, u.avatar,
+                        u.username, u.avatar, u.user_id,
                         u.name as ownerName,
                         EXISTS (
                         SELECT 1 FROM follows 
@@ -203,8 +203,11 @@ export const getPost = async (rkv, rspo) => {
                         WHERE post_id = ?`,[crntUser,post_id]);
         if (row.length !== 1) return rspo.status(400).send({err:"Something went wrong"});
         let {visibility, user_id} = row[0];
+        const [tagRow] = await database.query(`
+            SELECT pt.post_id, t.tag_id, t.tag_name FROM post_tags AS pt
+            INNER JOIN tags AS t ON t.tag_id = pt.tag_id WHERE pt.post_id = ?`, [post_id])
         if (!visibility && user_id !== crntUser) return rspo.status(401).send({err:"You did't have the access"});
-        
+        row[0].tags = tagRow
         // console.log("i ma here");
         if (row[0].likeCount) {
             const setkey = `post:likes:set:${post_id}`;

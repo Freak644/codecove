@@ -5,6 +5,7 @@ const MiniDropDown = lazy(()=> import("./miniCom/threedotDropDown"));
 import { univPostStore } from "../../lib/basicUserinfo";
 import { Link } from "react-router-dom";
 import { ThreeDot } from "../../utils/SVG/menuSVG";
+import { Caption } from "./showCaption";
 
 
 export default function PostsCon({posts}) {
@@ -38,7 +39,7 @@ export default function PostsCon({posts}) {
         
             <>
 
-                <div key={post_id} className="flex items-start flex-col h-auto gap-3 w-112.5 rounded-lg m-3 relative">
+                <div key={post_id} className="flex items-start flex-col h-auto gap-3 w-120 rounded-lg m-3 relative">
                     {/* <div className="p-2 z-10 flex items-start flex-1 gap-2 absolute -top-1 text-skin-text floatingPart
                      bg-linear-to-tl from-yellow-500/20 to-purple-500/20 via-pink-500/20 border border-skin-text/20 rounded-lg backdrop-blur-lg hover:scale-97 scale-3d hover:bg-amber-600/20 hover:left-3 transition-all duration-100 ease-in-out" >
                         <img loading="lazy" src={avatar} className="h-9 w-9 rounded-full border border-amber-300" alt="Avatar" />
@@ -77,9 +78,7 @@ export default function PostsCon({posts}) {
                         </div>
 
                         <div className="captionDiv w-full h-auto">
-                                <div className="whitespace-per-wrap cursor-text text-sm! tracking-wider"
-                                dangerouslySetInnerHTML={{__html:caption}}
-                                />
+                                <Caption markdown={caption}/>
                         </div>
                         
                         <div className="w-full flex items-center flex-row my-scroll-x gap-1.5 text-indigo-600 hover:underline underline-offset-1">
@@ -94,7 +93,7 @@ export default function PostsCon({posts}) {
                             </div>
 
                         <div className="imgContainer w-full flex items-center h-100 relative">
-                            <ImageSlider imgArray={images_url} postInfo={{post_id,isLiked, totalLike}} />
+                            <ImageSlider fill imgArray={images_url} postInfo={{post_id,isLiked, totalLike}} />
                         </div>
 
                         <div className="flex items-center flex-row w-full p-0.5 bg-blue-600/5 backdrop-blur-lg rounded-lg border border-gray-500/15" >

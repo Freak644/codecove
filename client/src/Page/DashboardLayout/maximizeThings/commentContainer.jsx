@@ -12,11 +12,8 @@ import socket from "../../../utils/socket";
 import {btnContext} from './baseContainer.jsx';
 import { debouncerGlob } from "../../../utils/debounceFun.js";
 
-import  LikeCom  from "../miniCom/TODOComs/likeCom.jsx";
-import DisLikeCom from "../miniCom/TODOComs/disLike.jsx";
-import SvCom from "../miniCom/TODOComs/saveCom.jsx";
+
 import CommentSkeleton from "./commentSkeL.jsx";
-const PostOwnerEl = lazy(()=>import("../POinfo.jsx"));
 import { KeyBoardSvg, PuchiSvg, SendSvg } from "../../../utils/SVG/menuSVG.jsx";
 import { SmileEmoji } from "../../../utils/SVG/TODOsvg.jsx";
 
@@ -246,11 +243,8 @@ export default function CommentEl() {
          <div className="underTaker">
             {canComment ? <div 
              className={`h-full w-full mainInnerCC comment-sheet flex items-center flex-col p-1 touch-none`}>
-                <div className="userInfoHeader w-full h-1/10 flex items-center flex-row gap-2.5
-                bg-violet-900/5 backdrop-blur-lg rounded-lg p-2.5 border border-amber-200/5">
-                    <PostOwnerEl userInfo={{avatar:OwnerInfo.Oavatar,post_moment:OwnerInfo.post_moment, username:OwnerInfo.Ouser, ownerName:OwnerInfo.ownerName, isFollowing: OwnerInfo.isFollowing}}/>
-                </div>
-                <div className="virtuoso mt-2 relative h-9/12 w-full flex items-start justify-start flex-wrap gap-4">
+                
+                <div className="virtuoso mt-2 relative h-14/15 w-full flex items-start justify-start flex-wrap gap-4 border border-amber-400">
                     {
                        (commentData.commentIds.length !== 0 || noComments) ?
                        <Virtuoso 
@@ -296,15 +290,9 @@ export default function CommentEl() {
                       ))
                     }
                 </div>
-                <div className="w-full h-15/100 absolute bottom-0 shadow rounded-md">
-                    <div className="TodoList flex items-center justify-between text-skin-text h-1/2 bg-violet-900/5 backdrop-blur-lg w-9/10 ml-[5%] rounded-lg border border-amber-200/5">
-                        {crntPostData && <> <div className="flex items-center gap-2.5">
-                            <LikeCom Data={crntPostData}/>
-                        <DisLikeCom Data={crntPostData} />
-                        </div>
-                        <div className="h-full w-10"><SvCom Data={crntPostData} /> </div> </>}
-                    </div>
-                    <div className="enterComment w-full h-1/2 relative p-2 flex items-center rounded-lg flex-row gap-2.5">
+                <div className="w-full h-7/100 absolute bottom-0 shadow rounded-md">
+                    
+                    <div className="enterComment w-full h-full relative p-2 flex items-center rounded-lg flex-row gap-2.5">
                         {
                             isEmoji && 
                             <Suspense fallback={null} >

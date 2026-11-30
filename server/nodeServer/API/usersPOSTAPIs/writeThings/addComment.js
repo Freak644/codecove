@@ -23,7 +23,7 @@ export const CommentAPI = async (rkv,rspo) => {
         
         const isComment = moderateContent(text, 1);
         console.log(isComment);
-        let {word, category, severity,action} = isComment[0];
+        let {word, category, severity,action, start, end} = isComment[0];
         
         if (action === "reject") {
             return rspo.status(422).send({err:`Contains Restricted ${matches[0].category} Content`});

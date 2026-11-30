@@ -1,20 +1,18 @@
 import {lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { univPostStore, UnivuUserInfo } from "../../../lib/basicUserinfo";
 import {Link, useLocation} from 'react-router-dom';
-import socket from "../../../utils/socket";
-import {starAudio} from '../../../utils/sound';
-import { toast} from 'react-toastify';
-import axios from 'axios';
+
 
 import { BookmarkHeartIcon, BookmarkIcon, CommentIcon, DownloadIcon, ShareIcon, StarFilledIcon, StarIcon } from "../../../utils/SVG/SVG";
-import { debouncerGlob } from "../../../utils/debounceFun";
+
+import { SendSvg } from "../../../utils/SVG/menuSVG";
 
 const LikeCom = lazy(()=> import('./TODOComs/likeCom'));
 const DisLikeCom = lazy(()=> import('./TODOComs/disLike'));
 const SvCom = lazy(()=> import('./TODOComs/saveCom'));
 
 
-export default function TODOList({crntPost_id}) {
+export default function TODOList({crntPost_id, isOnComment}) {
     const toggleRef = useRef(null);
     // const [crntPost,setCrntPost] = useState({})
     const postData = univPostStore(stat=>stat.postsById[crntPost_id]);
@@ -164,7 +162,7 @@ export default function TODOList({crntPost_id}) {
                 
             </div>
 
-            <div name="" className="TodoInner">
+            {!isOnComment && <><div name="" className="TodoInner">
                 
                 {postData && <div className="anmIcon">
                     <Suspense fallback={<div className="miniLoader"/>}>
@@ -173,7 +171,7 @@ export default function TODOList({crntPost_id}) {
                 </div>}
                 
             </div>
-            
+             </>}
             <div className={`TodoInner ${canComment ? "" : "cursor-none pointer-events-none"}`}> <Link className="flex items-center justify-center gap-1" to={`/post/${post_id}`}
                 state={{background:crntLocation}}
             >
@@ -187,7 +185,9 @@ export default function TODOList({crntPost_id}) {
                     </Suspense>}
                 {/* <span>{likeCount ? formatCount(totalSave) : ""}</span> */}
             </div>
-            <div ref={toggleRef} className="TodoInner relative">
+            
+            {!isOnComment && <>
+                <div ref={toggleRef} className="TodoInner relative">
                 <i onClick={()=>{
                     images_url.length === 1 ? downloadAll() : setToggle(prev=>!prev);
                 }}><DownloadIcon className={`svgicon`}/> </i>
@@ -198,9 +198,10 @@ export default function TODOList({crntPost_id}) {
                     </div>
                 }
             </div>
+            </>}
             
             <div className="TodoInner perspective-distant" onClick={()=>handleShare(post_id)}>
-                <ShareIcon className={`svgicon`} />
+                <SendSvg className={`svgicon`} />
             </div>
         </div>
     )

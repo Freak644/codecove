@@ -7,16 +7,22 @@ import {createContext} from 'react';
 import { ZoomOutSvg, ZoomSvg } from "../../../utils/SVG/SVG";
 import axios from "axios";
 import { toast } from "react-toastify";
+import LikeCom from "../miniCom/TODOComs/likeCom";
+import DisLikeCom from "../miniCom/TODOComs/disLike";
+import SvCom from "../miniCom/TODOComs/saveCom";
+import TODOList from "../miniCom/TODOCompunent";
+import { Caption } from "../showCaption";
 export const btnContext = createContext();
 export default function MaximizeContainer({pramPost}) {
     let {pID} = useParams();
     if (!pID) {
         pID = pramPost;
     }
+    
+    let {setUnivPost} = univPostStore();
+    const crntPostData = univPostStore(stat => stat.postsById[pID]) || {}
     let navi = useNavigate();
     let containerRef = useRef(null);
-    const [crntPost,setCrntPost] = useState({});
-    let {postsById, setUnivPost} = univPostStore();
     const [isFull,setFull] = useState(false);
     const [toggleBtn,setToggel] = useState(false); 
     
@@ -25,14 +31,11 @@ export default function MaximizeContainer({pramPost}) {
     },[pID]);
 
     const getPostInfo = async (pID) => {
-        if (!pID || !pID.trim()) return;
+        if (!pID || !pID.trim() || Object.keys(crntPostData).length !== 0 ) return;
         try {
-            let responce = await axios(`/myServer/readPost/getImage?post_id=${pID}`);
-            setCrntPost(responce?.data.pass);
-            if (!Object.keys(postsById).includes(pID)) {
-                // console.log("here");
-                setUnivPost({[pID]:responce?.data.pass})
-            }
+            let responce = await axios(`/myServer/readPost/getCrntPost?post_id=${pID}`);
+            
+            setUnivPost({[pID]:responce?.data.pass})
         } catch (error) {
             if (error.response) {
                 toast.warning(error.response.data.err);
@@ -65,12 +68,26 @@ export default function MaximizeContainer({pramPost}) {
                         X
                     </button>
                 </div>
-                <div ref={containerRef} className="commentAndImage h-9/10 w-5/6 rounded-lg p-2 flex items-center justify-center flex-wrap bg-gray-800/80  md:bg-gray-800/80 backdrop-blur-2xl">
-                    <div className="ImageCon flex-1  flex items-center justify-center h-full relative transition-all duration-200">
-                        {isFull ? <ZoomOutSvg className={`absolute bottom-4 right-5 z-20 text-skin-ptext text-4xl bg-black p-2 cursor-pointer rounded-full`} onClick={()=>{setFull(prev=>!prev), setToggel(true)}} /> : <ZoomSvg className={`absolute bottom-4 right-5 z-20 text-skin-ptext text-4xl bg-black p-2 cursor-pointer rounded-full`} onClick={()=>{setFull(prev=>!prev), setToggel(true)}} />}
-                        <Suspense fallback={<div className="miniLoader" />}>
-                            <ImageSlider imgArray={crntPost?.images_url || []} toggle={setToggel} />
-                        </Suspense>
+                <div ref={containerRef} className="commentAndImage h-9/10 w-5/6 rounded-lg p-2 flex items-center justify-center flex-wrap" style={{backgroundColor: "rgb(9, 9, 29)" }}>
+                   
+                    <div className="ImageCon flex-1  flex items-center flex-col h-full relative transition-all duration-200 border border-amber-300">
+                        {isFull ? <ZoomOutSvg className={`absolute bottom-2 right-2 z-20 text-skin-ptext text-4xl bg-black p-2 cursor-pointer rounded-full`} onClick={()=>{setFull(prev=>!prev), setToggel(true)}} /> : <ZoomSvg className={`absolute bottom-2 right-2 z-20 text-skin-ptext text-4xl bg-black p-2 cursor-pointer rounded-full`} onClick={()=>{setFull(prev=>!prev), setToggel(true)}} />}
+                        <div className="toppppper h-8/10 w-full bg-black/10">
+                            <Suspense fallback={<div className="miniLoader" />}>
+                                <ImageSlider fill imgArray={crntPostData?.images_url || []} toggle={setToggel} />
+                            </Suspense>
+                        </div>
+                        <div className="ownerInfo h-2/10 border border-amber-300 w-full bg-black">
+                            {Object.keys(crntPostData).length !== 0 ?<> <div className="TodoList flex items-center justify-between text-skin-text h-1/3 bg-violet-900/5 backdrop-blur-lg w-full rounded-lg border border-amber-200/5">
+                                    <div className="w-2/5 ">
+                                        <TODOList crntPost_id={pID} isOnComment={true}/>
+                                    </div>
+                                    
+                            </div>
+                            <div className="captionDiv w-full h-auto p-2.5 text-skin-text">
+                                <Caption markdown={crntPostData.caption} />
+                            </div></> : <div className="miniLoader"/>}
+                        </div>
                     </div>
                    <div className={`${isFull ? "w-0!" : "flex-1"} transition-all duration-200 flex items-center justify-center h-full`}>
                         <btnContext.Provider value={{setToggel, paramPost:pID}}>

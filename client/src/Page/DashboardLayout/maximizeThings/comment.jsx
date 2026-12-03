@@ -10,9 +10,9 @@ import { AchievementsI, DeleteForever, HeartBeat, ThreeDot } from "../../../util
 import { ReportIcon } from "../../../utils/SVG/SVG";
 import { HeartOL, PinSvg } from "../../../utils/SVG/TODOsvg";
 export default function CommentsContainer({commentData, crntPost,likeFun,delComment,acceptFun}) {
-    let {username, isPinned, post_id,inProcess,avatar, isReported, commentID, isAccepted, comment,isLiked,id,totalLike,created_at} = commentData;
+    let {username, isPinned, post_id,inProcess,avatar, warnCategory, isReported, commentID, isAccepted, comment,isLiked,id,totalLike,created_at} = commentData;
     let {post_moment, isPostOwner} = crntPost;
-    console.log(isLiked);
+   
     const {setToggel} = useContext(btnContext) || {};
     const flotRef = useRef({});
     const setCallback = (id)=> (el)=>{
@@ -159,7 +159,9 @@ export default function CommentsContainer({commentData, crntPost,likeFun,delComm
         return ()=> document.removeEventListener("click",handleClick);
     },[isFloating])
 
-
+    const getPs = () => {
+        return warnCategory.map((w,index)=> w).join(", ")
+    }
     
     return(
             <>{ inProcess ? <CommentSkeleton/> :
@@ -178,6 +180,16 @@ export default function CommentsContainer({commentData, crntPost,likeFun,delComm
                                 <Link className="flex items-center gap-1.5" to={`/Lab/${username}`}>
                                     <span className="font-semibold">{username}</span>
                                     {isAccepted ? <AchievementsI title="Comment accept by Post Owner" className="text-green-400"/> : ""}
+                                    {warnCategory.length !== 0 && <div className="comment-warn warnCat ml-1">
+                                        <p className="animate-pulse hoverMe">
+                                            ⚠️
+                                        </p>
+                                        <div className="hiddenWarnSlide">
+                                            {
+                                               <p>Comment Containing {getPs()}</p>
+                                            }
+                                        </div>
+                                        </div>}
                                 </Link>
                                 <p className="text-wrap wrap-break-words pointer-events-none text-skin-ptext">{comment}</p>
                             </div>

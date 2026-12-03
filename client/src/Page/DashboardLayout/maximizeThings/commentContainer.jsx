@@ -15,7 +15,7 @@ import { debouncerGlob } from "../../../utils/debounceFun.js";
 
 import CommentSkeleton from "./commentSkeL.jsx";
 import { KeyBoardSvg, PuchiSvg, SendSvg } from "../../../utils/SVG/menuSVG.jsx";
-import { SmileEmoji } from "../../../utils/SVG/TODOsvg.jsx";
+import { CrossIcon, SmileEmoji } from "../../../utils/SVG/TODOsvg.jsx";
 
 
 export default function CommentEl() {
@@ -35,9 +35,10 @@ export default function CommentEl() {
             commentsById: {}
         });
     const [isOver,setOver] = useState(false);
+    const [firstOpen, setFOppen] = useState(true)
     const commentRef = useRef(null);
     let {setUnivPost} = univPostStore();
-    const crntPostData = univPostStore(stat=>stat.postsById[pID]);
+    const crntPostData = univPostStore(stat=>stat.postsById[pID]) || {};
     
     const [canComment,setCanComnt] = useState(true);
 
@@ -87,7 +88,7 @@ export default function CommentEl() {
 
             
                 setOwnerInfo(result.OwnerInfo[0]);
-                console.log(result.commentrows);
+                
                 setCursor(result.cursorObj)
                 if (result.commentrows.length === 0) toggleNoCommetn(true);
                 setComment(prev=>optimizeComment(prev,result.commentrows,false));
@@ -234,13 +235,62 @@ export default function CommentEl() {
         }))
     }
 
+    const MODERATION_LEVELS = {
+        0: {
+            label: "Relaxed",
+            description: "Only extreme abuse is hidden with ****.",
+            styles: "bg-sky-400/10 border-sky-800 text-sky-900! dark:text-sky-400",
+        },
+        1: {
+            label: "Balanced",
+            description: "Hides severe words, blocks spam and links.",
+            styles: "bg-yellow-400/10 border-yellow-800 text-yellow-900! dark:text-yellow-400!",
+        },
+        2: {
+            label: "Strict",
+            description: "Hides abuse, blocks violence, spam and links.",
+            styles: "bg-orange-400/10 border-orange-800 text-orange-900! dark:text-orange-400!",
+        },
+        3: {
+            label: "Clean",
+            description: "Hides every flagged word, blocks spam and links.",
+            styles: "bg-red-400/10 border-red-800 text-red-900! dark:text-red-400!",
+        },
+        4: {
+            label: "LockDown",
+            description: "Rejects any comment containing a flagged word.",
+            styles: "bg-red-600/20 border-2 border-red-700 text-red-950! dark:text-red-400! font-bold",
+        },
+    };
+
+function ModerationWarning(level) {
+  const { label, description, styles } = MODERATION_LEVELS[level];
+
+  return (
+    <div role="status" className={`h-full w-full rounded-lg border p-1 pl-3 flex items-center flex-row gap-2.5 ${styles}`}>
+      ⚠️
+      <div>
+        <p className="font-semibold">Comment moderation: {label}</p>
+        <p className="text-sm">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+
     
     return(
          <div className="underTaker">
             {canComment ? <div 
              className={`h-full w-full mainInnerCC comment-sheet flex items-center flex-col p-1 touch-none`}>
-                
-                <div className="virtuoso mt-2 relative h-14/15 w-full flex items-start justify-start flex-wrap gap-4 border border-amber-400">
+                {(firstOpen && Object.keys(crntPostData).length !== 0) && <div className="h-1/15 w-full relative comment-warn">
+                    {ModerationWarning(crntPostData.moderationLevel)}
+                    <p onClick={()=>setFOppen(false)} className="text-amber-200 h-6 flex items-center justify-center w-6 rounded-md border-amber-300 hover:border
+                     absolute right-[2%] top-3/10 cursor-pointer duration-300">
+                        <CrossIcon/>
+                    </p>
+                </div>}
+                <div className={`virtuoso mt-2 relative h-${firstOpen ? "13/15" : "14/15"} w-full bg-black/50 rounded-lg flex items-start justify-start flex-wrap gap-4 `}>
                     {
                        (commentData.commentIds.length !== 0 || noComments) ?
                        <Virtuoso 
@@ -306,7 +356,7 @@ export default function CommentEl() {
                             </Suspense>
                         }
                         
-                        <div className="absolute top-4 right-23.5  text-[20px] flex items-center justify-center cursor-pointer text-white" onClick={()=> {setEmoji(prev=>!prev), toggleMe(true)}}>
+                        <div className="absolute  right-1/7  text-[20px] flex items-center justify-center cursor-pointer text-white" onClick={()=> {setEmoji(prev=>!prev), toggleMe(true)}}>
                              {isEmoji ? <KeyBoardSvg/> : <SmileEmoji/>}
                         </div>
                         <div className="avtDiv rounded-full h-10 w-10 relative">
@@ -331,3 +381,9 @@ export default function CommentEl() {
         </div>
     )
 }
+
+// Relaxed Onlyu extreme abuse is hidden with ****
+// Balanced Hides savere words, blocks spam and links 
+// Strict Hides abuse, blocks violence, spam and links,
+// Clean Hides every flagged word, block spma and links,
+// LockDonw Rejects any comment with flagged word

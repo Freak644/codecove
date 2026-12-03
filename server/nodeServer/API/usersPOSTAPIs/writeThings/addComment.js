@@ -1,9 +1,8 @@
 import { database } from "../../../Controllers/myConnectionFile.js";
 import {nanoid} from 'nanoid';
-import { getIO } from "../../../myServer.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 import { moderateContent } from "../../../Controllers/src/services/moderateContent.js";
-import { warn } from "console";
+
 
 
 export const CommentAPI = async (rkv,rspo) => {
@@ -21,7 +20,7 @@ export const CommentAPI = async (rkv,rspo) => {
         
         if (!visibility && rows[0].user_id !== user_id) return rspo.status(401).send({err:"This post is now private"});
         
-        const isComment = moderateContent(text, 1);
+        const isComment = moderateContent(text, moderationLevel);
   
         
         if (isComment.reject) {
@@ -33,9 +32,9 @@ export const CommentAPI = async (rkv,rspo) => {
         await database.query("INSERT INTO comments (commentID, post_id, user_id, comment, warnCategory) VALUES (?,?,?,?,?)",
             [commentID,post_id,user_id,isComment.safeString, JSON.stringify(warnCategorys)]
         )
-        console.log("here");
+        
         await database.query("UPDATE posts SET totalComment = totalComment + 1 WHERE post_id = ?",[post_id])
-        const io = getIO();
+        
         const [commentRows] = await database.query(`SELECT 
                         u.username,
                         u.avatar,

@@ -35,6 +35,7 @@ export const GetPostForFeed = async (rkv,rspo) => {
                 p.canComment,
                 p.likeCount,
                 p.canSave,
+                p.moderationLevel,
 
                 u.username,
                 u.avatar,
@@ -192,7 +193,7 @@ export const getPost = async (rkv, rspo) => {
     let {post_id} = rkv.query;
     try {
         if (!post_id || post_id.length !== 21) return rspo.status(400).send({err:"Link is Broken"});
-        let [row] = await database.query(`SELECT p.post_id, p.post_sr, p.user_id, p.images_url, p.caption, p.visibility, p.totalComment, p.totalSave, p.post_moment, p.canComment, p.likeCount, p.canSave,
+        let [row] = await database.query(`SELECT p.post_id, p.post_sr, p.user_id, p.images_url, p.caption, p.moderationLevel, p.visibility, p.totalComment, p.totalSave, p.post_moment, p.canComment, p.likeCount, p.canSave,
                         u.username, u.avatar, u.user_id,
                         u.name as ownerName,
                         EXISTS (

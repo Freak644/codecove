@@ -391,10 +391,22 @@ body{
     -ms-overflow-style: none;
 }
 .my-scroll-x{
-    overflow-x: visible;
+    overflow-x: scroll;
     overflow-y: hidden;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
+    scrollbar-width: auto;
+    -ms-overflow-style: auto;
+}
+
+.my-scroll-x::-webkit-scrollbar {
+    all: unset;
+    height: 8px;
+    border-radius: 16px;
+}
+
+.my-scroll-x::-webkit-scrollbar-track {
+    background: rgba(10, 0, 0, 0.1);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
 }
 
 .my-scroll::-webkit-scrollbar{
@@ -413,12 +425,13 @@ body{
     background: rgba(10, 0, 0, 0.1);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
+
 }
 
-.my-scroll-visible::-webkit-scrollbar-thumb{
+.my-scroll-visible::-webkit-scrollbar-thumb, .my-scroll-x::-webkit-scrollbar-thumb{
     background-color: #37415158;  /* SLATE-600 */
     border-radius: 16px;
-    border: 1px solid rgba(128, 128, 128, 0.516);
+    border: 1px solid rgba(128, 128, 128, 0.516);cursor:pointer;
     transition: background-color .4s ease;
 }
 

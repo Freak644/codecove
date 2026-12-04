@@ -277,7 +277,7 @@ function ModerationWarning(level) {
   );
 }
 
-
+    console.log(commentData);
     
     return(
          <div className="underTaker">
@@ -290,7 +290,7 @@ function ModerationWarning(level) {
                         <CrossIcon/>
                     </p>
                 </div>}
-                <div className={`virtuoso mt-2 relative h-${firstOpen ? "13/15" : "14/15"} w-full bg-black/50 rounded-lg flex items-start justify-start flex-wrap gap-4 `}>
+                <div className={`virtuoso mt-2 relative ${firstOpen ? "h-13/15" : "h-14/15"} w-full bg-black/50 rounded-lg flex items-start justify-start flex-wrap gap-4 `}>
                     {
                        (commentData.commentIds.length !== 0 || noComments) ?
                        <Virtuoso 
@@ -381,9 +381,3 @@ function ModerationWarning(level) {
         </div>
     )
 }
-
-// Relaxed Onlyu extreme abuse is hidden with ****
-// Balanced Hides savere words, blocks spam and links 
-// Strict Hides abuse, blocks violence, spam and links,
-// Clean Hides every flagged word, block spma and links,
-// LockDonw Rejects any comment with flagged word

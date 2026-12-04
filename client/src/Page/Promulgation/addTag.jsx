@@ -23,14 +23,12 @@ export default function AddTag () {
         });
 
         if (rsponce.data.pass) {
-            console.log(rsponce.data?.tags_withId);
             setPostOBJ({tags:rsponce.data?.tags_withId});
         }
     }
 
     useEffect(()=> {
         let isNewtag = tempTags.some(tag=> !tag.tag_id);
-        console.log(isNewtag);
         if (!tab && isNewtag) {
             handleTags(tempTags);
         }
@@ -40,16 +38,17 @@ export default function AddTag () {
             <div className="absolute text-skin-ptext right-2.5 top-1.5">
                 {tempTags.length}/5
             </div>
-            {tab ? <GetTag setTab={setTab} /> : <div className="h-9/10 border border-gray-800 bg-violet-950/2 p-2! w-full flex items-center flex-col rounded-lg">
+            {tab ? <GetTag setTab={setTab} /> : <div className="h-9/10 border border-gray-800 bg-violet-950/2 p-2! w-full flex items-center flex-col rounded-lg
+            ">
                 <div className="headingContainer h-1/2  w-full text-skin-text">
                     <p><span className="text-purple-700">#</span> Tags</p>
                     <span className="text-skin-ptext/80 text-[13px]">You can add 5 tags to help ohters discover your post</span>
                 </div>
 
-                <div className="tags h-1/2  w-full flex items-center flex-row gap-2.5 p-1.5">
+                <div className="tags h-1/2  w-full flex items-center flex-row gap-2.5 p-1.5 my-scroll-x">
                     {
                         tempTags.map((obj, index) => (
-                                <div key={index} onClick={()=>handleRemove(index)} title="Click to remove" className="miniTagDiv HoverMe text-skin-text hover:text-gray-700 rounded-lg cursor-pointer text-[13px] p-2 border  border-purple-600/50">
+                                <div key={index} onClick={()=>handleRemove(index)} title="Click to remove" className="miniTagDiv HoverMe text-skin-text hover:text-gray-700 rounded-lg cursor-pointer text-[13px] p-2 border text-nowrap  border-purple-600/50">
                                     <span className="text-purple-700">#</span>
                                     {obj.tag_name}
                                 </div>

@@ -12,7 +12,6 @@ import { HeartOL, PinSvg } from "../../../utils/SVG/TODOsvg";
 export default function CommentsContainer({commentData, crntPost,likeFun,delComment,acceptFun}) {
     let {username, isPinned, post_id,inProcess,avatar, warnCategory, isReported, commentID, isAccepted, comment,isLiked,id,totalLike,created_at} = commentData;
     let {post_moment, isPostOwner} = crntPost;
-   
     const {setToggel} = useContext(btnContext) || {};
     const flotRef = useRef({});
     const setCallback = (id)=> (el)=>{

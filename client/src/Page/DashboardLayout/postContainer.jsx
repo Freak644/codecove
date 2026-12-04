@@ -81,7 +81,7 @@ export default function PostsCon({posts}) {
                                 <Caption markdown={caption}/>
                         </div>
                         
-                        <div className="w-full flex items-center flex-row my-scroll-x gap-1.5 text-indigo-600 hover:underline underline-offset-1">
+                        <div className="w-full flex items-center flex-row gap-1.5 text-indigo-600 hover:underline underline-offset-1">
                             {
                                 tags.length === 0 ? <div className="miniLoader"/> : tags.map((tag, index)=>(
                                     <div key={index} className="shrink-0 tagsHolder HoverMe text-skin-text">

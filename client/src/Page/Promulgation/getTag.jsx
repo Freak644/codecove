@@ -15,14 +15,16 @@ export default function GetTag ({setTab}) {
             return toast.warning("Only five tags! are allow")
         }
         let {tag_name, tag_id} = tags[index];
-        let isTaken = selectedTags.some(obj=> obj.tag_name === tag_name);
 
-        if (isTaken) {
-            toast.info(`#${tag_name} is Already selected`);
-        }else {
-            let updateArray = [...new Set([...selectedTags, {tag_name,tag_id}])];
-            setPostOBJ({tags:updateArray});
-        }
+        let tagsLen = tags.length;
+
+        let updateArray = [...new Set([...selectedTags, {tag_name,tag_id}])];
+        setPostOBJ({tags:updateArray});
+
+        let newTagList = tags.filter(obj => obj.tag_name !== tags[index].tag_name);
+        tagsLen < 2 && setTab(false)
+        setTags(newTagList);
+        
     }
 
     const handleInputs = async (inp) => {

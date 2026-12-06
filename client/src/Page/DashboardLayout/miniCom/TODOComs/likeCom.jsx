@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { univPostStore } from "../../../../lib/basicUserinfo"
-import { StarFilledIcon } from "../../../../utils/SVG/SVG";
-import { RocketFire, RocketIcon } from "../../../../utils/SVG/TODOsvg";
+import { HeartOL} from "../../../../utils/SVG/TODOsvg";
 import {starAudio} from '../../../../utils/sound';
 import { debouncerGlob } from "../../../../utils/debounceFun";
 import { formatCount } from "../../../../utils/formatCount";
+import { BeatLine, HeartBeat } from "../../../../utils/SVG/menuSVG";
 export default function LikeCom({Data}) {
     let {setUnivPost} = univPostStore();
     // const [postInfo,setInfo] = useState({});
@@ -71,7 +71,7 @@ export default function LikeCom({Data}) {
                 
             }
         } catch (error) {
-            console.log(error)
+            console.log(error);
         }
     }
 
@@ -82,16 +82,14 @@ export default function LikeCom({Data}) {
     
     return(
         <div className="underTaker cursor-pointer relative">
-             <div className="underTaker" ref={contanerRef} onClick={()=>starDeboun(post_id,isLiked)}>
-                {!isLiked ? <RocketIcon className={"svgicon"}/> : <StarFilledIcon className={"svgicon"}/>}
+             <div className="underTaker .starAnimActive gap-1.5 " ref={contanerRef} onClick={()=>starDeboun(post_id,isLiked)}>
+                {!isLiked ? <HeartOL className={"svgicon"}/> : <HeartBeat className={"svgicon"} active/>}
                     <span>{likeCount ? formatCount(totalLike) : ""}</span>
                 <div className="onHoverDiv">
                     <div className="underTaker  perspective-midrange transform-3d">
-                        <div className="svgHolderR">
-                            <RocketIcon className={"svgMoverR"}/>
-                        </div>
+                        
                         <div className="starStarHolder">
-                            <StarFilledIcon className={"svgMover"} />
+                            <BeatLine />
                         </div>
                     </div>
                 </div>

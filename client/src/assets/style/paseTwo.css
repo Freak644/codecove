@@ -860,8 +860,8 @@ select{
 
 /* icons.css */
 .svgicon {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   cursor: pointer; 
   color: var(--text-color);
   transition: transform 0.15s ease;

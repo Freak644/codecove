@@ -1,3 +1,43 @@
-@media (width:1353px) {
-    
+.heartbeat-sweep {
+  transform: translateX(-120px);
+}
+
+.heartbeat--active .heartbeat-sweep {
+  animation: heartbeat-sweep 1.2s linear infinite;
+}
+
+@keyframes heartbeat-sweep {
+  from {
+    transform: translateX(-120px);
+  }
+  to {
+    transform: translateX(512px);
+  }
+}
+
+.beat-line__guide,
+.beat-line__pulse {
+  stroke: currentColor;
+  stroke-width: 14;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.beat-line__guide {
+  opacity: 0.2;
+}
+
+.beat-line__pulse {
+  stroke-dasharray: 30 70;
+  stroke-dashoffset: 0;
+  animation: beat-line-travel 1.4s linear infinite;
+}
+
+@keyframes beat-line-travel {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
 }

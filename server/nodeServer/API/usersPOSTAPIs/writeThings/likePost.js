@@ -1,4 +1,6 @@
+import { visibleToViewer } from "../postAccess.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
+import { withTransaction } from "../../../Controllers/withTransaction.js";
 import redis from "../../../Controllers/src/config/redis.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 import { commentLikeQue, likeQueue } from "../../../Controllers/src/queue/myQue.js";
@@ -17,13 +19,12 @@ export const starPost = async (rkv,rspo) => {
             (dl.user_id IS NOT NULL) AS isDisliked
             FROM posts p LEFT JOIN dislikes dl
             ON dl.user_id = ? AND dl.post_id = p.post_id
-            WHERE p.post_id = ?`,[user_id,post_id,post_id]);
+            WHERE p.post_id = ? AND ${visibleToViewer}`,[user_id,post_id,user_id,user_id]);
     if (row.length === 0) {
         return rspo.status(422).send({err:"Somethinng went wrong"});
     }
 
-    let {visibility, isDisliked} = row[0];
-    if (!visibility) return rspo.status(401).send({err:"This Post is Private"});
+    const { isDisliked } = row[0];
 
     //Redis Toggle
     const setKey = `post:likes:set:${post_id}`;
@@ -41,8 +42,10 @@ export const starPost = async (rkv,rspo) => {
     } else if (isDisliked) {
         await redis.sAdd(setKey,user_id);
         await redis.incr(countKey);
-        await database.query("DELETE FROM dislikes WHERE user_id = ? AND post_id = ?",[user_id,post_id]);
-        await database.query("UPDATE posts SET totalDislike = GREATEST(totalDislike - 1,0) WHERE post_id = ?",[post_id]);
+        await withTransaction(database, async connection => {
+            const [removed] = await connection.query("DELETE FROM dislikes WHERE user_id = ? AND post_id = ?",[user_id,post_id]);
+            if (removed.affectedRows) await connection.query("UPDATE posts SET totalDislike = GREATEST(totalDislike - 1,0) WHERE post_id = ?",[post_id]);
+        });
         crntStatus = true;
     } else {
         await redis.sAdd(setKey,user_id);
@@ -78,8 +81,12 @@ export const likeComment = async (rkv,rspo) => {
     let {commentID,post_id} = rkv.body || {};
     try {
         if (!post_id || !commentID || !post_id.trim() || !commentID.trim() || post_id.length !== 21) return rspo.status(401).send({err:"Something went wrong"});
-        let [rows] = await database.query("SELECT visibility FROM posts WHERE post_id = ?",[post_id]);
-        if (!rows[0].visibility) return rspo.status(422).send({err:"The post is private"});
+        const [rows] = await database.query(
+            `SELECT c.commentID FROM comments c JOIN posts p ON p.post_id = c.post_id
+             WHERE c.commentID = ? AND p.post_id = ? AND c.isBlocked = 0 AND ${visibleToViewer}`,
+            [commentID, post_id, user_id, user_id]
+        );
+        if (!rows.length) return rspo.status(422).send({err:"The post is private"});
         
         //creating redis Keys
         const commentSet = `post:commentLike:set:${commentID}`
@@ -135,24 +142,26 @@ export const savePost = async (rkv,rspo) => {
     let {pst_id: post_id} = rkv.body || {};
     try {
         if (!post_id || post_id.length !== 21) return rspo.status(401).send("Validation Error");
-        let [rows] = await database.query("SELECT p.user_id, p.canSave, p.visibility, EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND following_id = p.user_id) AS isFollowing, EXISTS (SELECT 1 FROM savePost WHERE user_id = ? AND post_id = p.post_id) AS isSaved FROM posts p WHERE p.post_id = ?",[user_id, user_id, post_id])
-        if (rows.length !== 1) return rspo.status(401).send({err:"Wrong Post user_id"});
-        let {isFollowing,visibility,canSave, user_id: user_id, isSaved} = rows[0];
-        if (!visibility && user_id !== user_id) return rspo.status(403).send({err:"This post is now private"});
-        if (!canSave) return rspo.status(401).send({err:"This can't be saved"});
-        if (canSave === "Follower") {
-            if (!isFollowing && user_id !== user_id) {
-                return rspo.status(401).send({err:"Saving is available only for followers "})
+        const denied = await withTransaction(database, async connection => {
+            await connection.query("SELECT post_id FROM posts WHERE post_id = ? FOR UPDATE", [post_id]);
+            let [rows] = await connection.query(`SELECT p.user_id, p.canSave, p.visibility, EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND following_id = p.user_id) AS isFollowing, EXISTS (SELECT 1 FROM savePost WHERE user_id = ? AND post_id = p.post_id) AS isSaved FROM posts p WHERE p.post_id = ? AND ${visibleToViewer}`,[user_id, user_id, post_id,user_id,user_id])
+            if (rows.length !== 1) return { status: 401, body: {err:"Wrong Post user_id"} };
+            let {isFollowing,visibility,canSave, user_id: ownerId, isSaved} = rows[0];
+            if (!canSave || canSave === "0") return { status: 401, body: {err:"This can't be saved"} };
+            if (canSave === "Follower") {
+                if (!isFollowing && user_id !== ownerId) {
+                    return { status: 401, body: {err:"Saving is available only for followers "} }
+                }
             }
-        }
-        if (!isSaved) {
-            await database.query("INSERT INTO savePost (user_id, post_id) VALUE(?,?);",[user_id,post_id]);
-            await database.query("UPDATE posts SET totalSave = totalSave + 1 WHERE post_id = ?",[post_id]);
-        } else {
-            await database.query("DELETE FROM savePost WHERE user_id = ? AND post_id = ?",[user_id,post_id]);
-            await database.query("UPDATE posts SET totalSave = GREATEST(totalSave - 1,0) WHERE post_id = ?",[post_id]);
-        }
-        
+            if (!isSaved) {
+                await connection.query("INSERT INTO savePost (user_id, post_id) VALUE(?,?);",[user_id,post_id]);
+                await connection.query("UPDATE posts SET totalSave = totalSave + 1 WHERE post_id = ?",[post_id]);
+            } else {
+                await connection.query("DELETE FROM savePost WHERE user_id = ? AND post_id = ?",[user_id,post_id]);
+                await connection.query("UPDATE posts SET totalSave = GREATEST(totalSave - 1,0) WHERE post_id = ?",[post_id]);
+            }
+        });
+        if (denied) return rspo.status(denied.status).send(denied.body);
         rspo.json({pass:"Ok"})
     } catch (error) {
          console.log(error.message)

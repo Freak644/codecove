@@ -1,4 +1,7 @@
+import { visibleToViewer } from "../postAccess.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
+import { withTransaction } from "../../../Controllers/withTransaction.js";
+import { getIO } from "../../../myServer.js";
 import {nanoid} from 'nanoid';
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 import { moderateContent } from "../../../Controllers/src/services/moderateContent.js";
@@ -14,27 +17,25 @@ export const CommentAPI = async (rkv,rspo) => {
     try {
         if (!text || !post_id || !text.trim() || !post_id.trim()) return rspo.status(400).send({err:"Something went Wrong"});
         if (text.length<1 || text.length > 400) return rspo.status(400).send({err:"Invalid Comment Length"});
-        let [rows] = await database.query("SELECT visibility, user_id, moderationLevel FROM posts WHERE post_id = ? AND canComment = 1 LIMIT 1",[post_id]);
+        let [rows] = await database.query(`SELECT p.user_id, p.moderationLevel FROM posts p WHERE p.post_id = ? AND p.canComment = 1 AND ${visibleToViewer} LIMIT 1`,[post_id,user_id,user_id]);
         if (rows.length === 0 ) return rspo.status(401).send({err:"The Link is broken"});
-        let {visibility, moderationLevel} = rows[0];
-        
-        if (!visibility && rows[0].user_id !== user_id) return rspo.status(401).send({err:"This post is now private"});
-        
+        const { moderationLevel } = rows[0];
         const isComment = moderateContent(text, moderationLevel);
   
         
         if (isComment.reject) {
-            return rspo.status(422).send({err:`Contains Restricted ${matches[0].category} Content`});
+            return rspo.status(422).send({err:"Comment rejected by moderation"});
         }
 
         const warnCategorys = isComment.matches.map(obj => obj.category);
        
-        await database.query("INSERT INTO comments (commentID, post_id, user_id, comment, warnCategory) VALUES (?,?,?,?,?)",
-            [commentID,post_id,user_id,isComment.safeString, JSON.stringify(warnCategorys)]
-        )
-        
-        await database.query("UPDATE posts SET totalComment = totalComment + 1 WHERE post_id = ?",[post_id])
-        
+        await withTransaction(database, async connection => {
+            await connection.query("INSERT INTO comments (commentID, post_id, user_id, comment, warnCategory) VALUES (?,?,?,?,?)",
+                [commentID,post_id,user_id,isComment.safeString, JSON.stringify(warnCategorys)]
+            )
+
+            await connection.query("UPDATE posts SET totalComment = totalComment + 1 WHERE post_id = ?",[post_id])
+        });
         const [commentRows] = await database.query(`SELECT 
                         u.username,
                         u.avatar,
@@ -50,6 +51,7 @@ export const CommentAPI = async (rkv,rspo) => {
                         ON u.user_id = c.user_id
                     WHERE c.commentID = ?;`,[user_id,commentID]);
 
+        getIO().to(`user_${rows[0].user_id}`).emit("newComment", commentRows[0]);
         rspo.status(200).send({pass:commentRows[0]});
     } catch (error) {
         console.log(error.message)

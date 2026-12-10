@@ -32,7 +32,7 @@ export const sendChangePassMail = async (rkv,email,newToken_id,username) => {
             time:formattedTime,
             activity_url:`${process.env.FRONTEND_URL}/resetPassword/${newToken_id}`
         }
-        await emailQueue("mail-job",{
+        await emailQueue.add("mail-job",{
             mail:email,
             subject:"Password Changed",
             tempLate:"password",

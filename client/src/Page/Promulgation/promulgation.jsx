@@ -44,6 +44,7 @@ export default function Promulgation () {
             });
             setPostOBJ({isUploading:true});
             console.log("here");
+            setClicked(true)
             let responce = await axios.post("/myServer/writePost/CreatePost",formData,{
                 headers: {
                     "Content-Type":"multipart/form-data"
@@ -65,6 +66,7 @@ export default function Promulgation () {
             toast.error(error?.response?.data.err || error.message)
         } finally {
             setPostOBJ({isUploading:false});
+            setClicked(false)
         }
     }
 
@@ -90,7 +92,7 @@ export default function Promulgation () {
                 <p className="saveSpan text-sm flex items-center justify-center text-green-600"><CheckN/> Drafted</p>
                 <DeleteForever className="cursor-pointer"/>
                 <div className="postButton bg-violet-800/70">
-                    <button className="mainButton" onClick={()=>promulgate(postOBJ)}>
+                    {isClicked ? <div className="miniLoader"/> :<> <button disabled={isClicked} className="mainButton" onClick={()=>promulgate(postOBJ)}>
                         <SendSvg/> {onButton}
                     </button>
                     <div className="downArrow">
@@ -101,7 +103,7 @@ export default function Promulgation () {
                             <li>Project</li>
                             <li>Article</li>
                         </ul>
-                    </div>
+                    </div></>}
                 </div>
             </div>
         </div>

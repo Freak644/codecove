@@ -4,18 +4,17 @@ import { completeRequest } from "../../../Controllers/src/middleware/progressTra
 export const GetPostForExport = async (rkv, rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
-    const Limit = parseInt(rkv?.query?.Limit, 30);
-    const {id} = rkv.authData;
+    const Limit = parseInt(rkv?.query?.Limit, 10);
 
-    let limit = Number.isNaN(Limit) ? 30 : Limit;
+    let limit = Limit > 0 ? Limit : 30;
     limit = limit > 30 ? 30 : limit;
     const cursorPost_sr = rkv.query.cursorPost_sr || null;
 
     try {
         let [rows] = await database.query(`SELECT
-            p.post_id, p.post_sr, p.id AS user_id, p.images_url,
+            p.post_id, p.post_sr, p.user_id, p.images_url,
             p.visibility FROM posts p
-            WHERE visibility = 1
+            WHERE p.visibility IN ('public','1')
             AND (? IS NULL OR post_sr < ?)
             
             ORDER BY p.post_sr DESC LIMIT ?`, [cursorPost_sr, cursorPost_sr, limit + 1]);

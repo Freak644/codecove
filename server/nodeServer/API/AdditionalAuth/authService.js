@@ -7,7 +7,7 @@ export const handleOAuthLogin = async (userInfo) => {
     } = userInfo;
     try {
         // if userAlready Exists
-        let [account] = await database.query(`SELECT user_id, id 
+        let [account] = await database.query(`SELECT user_id, oauth_id AS id
                 FROM oauth_accounts WHERE provider_name = ? AND provider_account_id = ? LIMIT 1`
             ,[provider,providerAccount_id]);
         console.log(providerAccount_id,provider)
@@ -16,8 +16,8 @@ export const handleOAuthLogin = async (userInfo) => {
             return {user_id, id,code:202}
         }
         // if Eamil is link with another account
-        let [uAccount] = await database.query(`SELECT u.id as user_id, u.username, u.avatar, oa.provider_name FROM users as u 
-            LEFT JOIN oauth_accounts oa ON u.id = oa.user_id
+        let [uAccount] = await database.query(`SELECT u.user_id, u.username, u.avatar, oa.provider_name FROM users as u
+            LEFT JOIN oauth_accounts oa ON u.user_id = oa.user_id
              WHERE u.email = ? LIMIT 1`, [email]);
         if (uAccount.length !== 0) {
            

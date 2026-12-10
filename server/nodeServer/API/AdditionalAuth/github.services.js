@@ -12,13 +12,15 @@ export const githubCallBackHandler = async (rkv, rspo) => {
     try {
         const {state, code} = rkv.query;
 
-        if (!state || state !== rkv.session.githubState) {
-            delete rkv.session.githubState;
+        const expectedState = rkv.session.githubState;
+        delete rkv.session.githubState;
+        if (typeof state !== "string" || !state || state !== expectedState ||
+            typeof code !== "string" || !code) {
             return rspo.redirect(`${process.env.FRONTEND_URL}?err="Something went wrong"`);
         };
 
         const token = await envGithub.validateAuthorizationCode(code);
-        let accessToken = token.data.access_token;
+        let accessToken = token.accessToken();
 
         const userHeaders = {
             Authorization: `Bearer ${accessToken}`,
@@ -70,7 +72,7 @@ export const githubCallBackHandler = async (rkv, rspo) => {
 
          
             if (LoginRkv.err) {
-                return rspo.status(500).session(LoginRkv.err);
+                return rspo.status(500).send(LoginRkv.err);
             }
             rspo.cookie("myAuthToken", LoginRkv, {
                 httpOnly: true,
@@ -137,7 +139,7 @@ export const githubCallBackHandler = async (rkv, rspo) => {
          rspo.redirect(`${process.env.FRONTEND_URL}?err="Something Went wrong"`);
 
     } catch (error) {
-        console.log(error.message);
+        console.error("OAuth callback failed", error.message);
         rspo.redirect(`${process.env.FRONTEND_URL}?err="Something Went wrong"`)
     } finally {
         completeRequest(crntIP, crntAPI);

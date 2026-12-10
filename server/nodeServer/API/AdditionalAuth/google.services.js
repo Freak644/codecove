@@ -12,28 +12,32 @@ export const googleCallBackHandler = async (rkv, rspo) => {
   try {
     const {code, state} = rkv.query;
 
-    // validate state
-    if (!state || state !== rkv.session.googleState || !code) {
-      delete rkv.session.googleState;
-      delete rkv.session.googleCodeVerifier;
-      return rspo.redirect(`${process.env.FRONTEND_URL}?err="Something went wrong"`);
-    };
+    const { googleState, googleCodeVerifier } = rkv.session;
+    delete rkv.session.googleState;
+    delete rkv.session.googleCodeVerifier;
+    if (typeof state !== "string" || !state || state !== googleState ||
+        typeof code !== "string" || !code || !googleCodeVerifier) {
+      return rspo.redirect(`${process.env.FRONTEND_URL}?err=Invalid_callback`);
+    }
 
-    //Arctic magic
-    const tokens = await envGoogle.validateAuthorizationCode(code,rkv.session.googleCodeVerifier);
-    const idToken = tokens.data.id_token;
-    const payload = JSON.parse(Buffer.from(idToken.split(".")[1], "base64").toString());
-
-    
-    let authData = {
+    const tokens = await envGoogle.validateAuthorizationCode(code, googleCodeVerifier);
+    const accessToken = tokens.accessToken();
+    const profile = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    if (!profile.ok) throw new Error("Failed to retrieve Google profile");
+    const payload = await profile.json();
+    if (!payload.sub || !payload.email || payload.email_verified !== true) {
+      return rspo.redirect(`${process.env.FRONTEND_URL}?err=No_verified_email`);
+    }
+    const authData = {
       provider: "Google",
       providerAccount_id: payload.sub,
       email: payload.email,
-      name:payload.name,
+      name: payload.name,
       avatar: payload.picture,
-      expires_at: payload.exp,
-      accessToken: tokens.data.access_token
-    }
+      accessToken
+    };
 
     const OAuthInfo = await handleOAuthLogin(authData);
     
@@ -108,7 +112,7 @@ export const googleCallBackHandler = async (rkv, rspo) => {
     
        rspo.redirect(`${process.env.FRONTEND_URL}?err="Something Went wrong"`);
   } catch (error) {
-    console.log(error.message)
+    console.error("OAuth callback failed", error.message)
     rspo.json({err:"Server side error"})
   } finally {
     completeRequest(crntIP, crntAPI);

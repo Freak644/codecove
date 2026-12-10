@@ -11,14 +11,9 @@ export const MergeRequestData = async (rkv, rspo) => {
             return rspo.status(400).send({err:"Cookie is missing or expired"})
         }
         let decryptedToken = await Decrypt(token);
-        let tokenData = jwt.decode(decryptedToken, process.env.jwt_sec);
-        let decodedTime = Math.floor(Date.now()/1000);
-        if (tokenData.exp<decodedTime) {
-            return rspo.status(504).send({err:"Google Data is now Expire"});
-        }
-        delete tokenData.accessToken;
-        delete tokenData.providerAccount_id;
-        rspo.json({pass:tokenData});
+        let tokenData = jwt.verify(decryptedToken, process.env.jwt_sec, { algorithms: ["HS256"] });
+        const { email, username, provider, provider_name, avatar, accountAv, name } = tokenData;
+        rspo.json({ pass: { email, username, provider, provider_name, avatar, accountAv, name } });
     } catch (error) {
         console.log(error.message)
         rspo.status(500).send({err:"Server Side Error"});

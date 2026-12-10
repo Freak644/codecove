@@ -1,47 +1,25 @@
-import pLimit from 'p-limit';
-import { cloudinary } from './cloudinary.js';
-import { FileChecker, safeUnlink } from './fileChecker.js';
+import { cloudinary } from "./cloudinary.js";
 
-// Returns the error payload if any file fails the check, otherwise null.
-export const checkFiles = async (files) => {
-  for (const file of files) {
-    const result = await FileChecker(file.path, file.size);
-    if (result.err) return result.err;
+export async function removeImages(publicIds, requestId) {
+  for (const publicId of publicIds) {
+    try {
+      const { result } = await cloudinary.uploader.destroy(publicId, {
+        resource_type: "image", invalidate: true, timeout: 5000,
+      });
+      if (!["ok", "not found"].includes(result)) throw new Error("Media cleanup failed");
+    } catch {
+      console.error("post_media_cleanup_failed", { requestId, publicId });
+    }
   }
-  return null;
-};
+}
 
-// Uploads every file into the user's Cloudinary folder.
-// Returns [{ url, publicId }] in the same order as `files`.
-// If any upload fails, the uploads that succeeded are deleted from Cloudinary and the error is thrown.
-export const uploadImages = async (files, username) => {
-  const uploadLimit = pLimit(2);
-
-  const results = await Promise.allSettled(
-    files.map((file) =>
-      uploadLimit(async () => {
-        const result = await cloudinary.uploader.upload(file.path, {
-          folder: username,
-          transformation: [
-            { quality: "auto", fetch_format: "auto" },
-            { width: 800, crop: "scale" }
-          ]
-        });
-        await safeUnlink(file.path);
-        return { url: result.secure_url, publicId: result.public_id };
-      })
-    )
-  );
-
-  const failed = results.find((r) => r.status === "rejected");
-  if (failed) {
-    await Promise.allSettled(
-      results
-        .filter((r) => r.status === "fulfilled")
-        .map((r) => cloudinary.uploader.destroy(r.value.publicId))
-    );
-    throw failed.reason;
-  }
-
-  return results.map((r) => r.value);
-};
+export async function uploadImage(filePath, publicId) {
+  const result = await cloudinary.uploader.upload(filePath, {
+    public_id: publicId,
+    resource_type: "image",
+    overwrite: false,
+    timeout: 8000,
+  });
+  if (result.public_id !== publicId || !result.secure_url) throw new Error("Unexpected media upload response");
+  return result.secure_url;
+}

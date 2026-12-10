@@ -1,4 +1,5 @@
 import { database } from '../../Controllers/myConnectionFile.js';
+import { withTransaction } from "../../Controllers/withTransaction.js";
 import bcrypt from 'bcrypt';
 import sharp from 'sharp';
 import { fileTypeFromBuffer } from 'file-type';
@@ -27,7 +28,8 @@ export const CreateUser = async (rkv, rspo) => {
   //if (!file) return rspo.status(400).send({ err: "Please upload an Avtar" });
   try {
 
-    let isValid = await redis.exists(`emailVerified:${email}`);
+    const proofKey = `emailVerified:${rkv.sessionID}:${email}`;
+    const isValid = rkv.session.registrationEmail === email && await redis.exists(proofKey);
     if (!isValid) {
       return rspo.status(401).send({err:"Your Email Verification is not Valid Or Expired"})
     }
@@ -114,6 +116,9 @@ export const CreateUser = async (rkv, rspo) => {
       await fs.promises.mkdir(dir, { recursive: true });
     }
   
+    if (!await redis.getDel(proofKey)) {
+      return rspo.status(401).send({err:"Verify your email again"});
+    }
     let avatar = null;
 
     if (file) {
@@ -129,13 +134,20 @@ export const CreateUser = async (rkv, rspo) => {
 
     const hashPass = await bcrypt.hash(password + process.env.pepper_sec, 12);
     // console.log(hashPass, name);
-    await redis.sAdd("all:usernames",username);
-    await redis.sAdd("all:emails",email)
-    await database.query(
-      "INSERT INTO users (user_id, name, username,email,password,avatar) VALUES (?,?,?,?,?,COALESCE(?, DEFAULT(avatar)))",
-      [newUserID, name, username, email, hashPass, avatar]
-    );
-    
+    await withTransaction(database, async connection => {
+      await connection.query(
+        "INSERT INTO users (user_id, name, username,email,password,avatar) VALUES (?,?,?,?,?,COALESCE(?, DEFAULT(avatar)))",
+        [newUserID, name, username, email, hashPass, avatar]
+      );
+      await connection.query("INSERT INTO roles (user_id, permoter_id) VALUES (?,?);",[newUserID,"System"]);
+    });
+    try {
+      await redis.sAdd("all:usernames",username);
+      await redis.sAdd("all:emails",email)
+    } catch (error) {
+      console.error("Failed to cache registered user", error.message);
+    }
+
     // Optional: send welcome email
     // await sendTheMail(email, "Welcome to Echo🎉", "Welcome", { username });
 
@@ -143,7 +155,7 @@ export const CreateUser = async (rkv, rspo) => {
 
 
     //await database.query("INSERT INTO userActivety_for_achievements (user_id) VALUE (?)",[uid]);
-    await database.query("INSERT INTO roles (user_id, permoter_id) VALUES (?,?);",[newUserID,"System"]);
+
    
   } catch (error) {
     // anything fails after saving, delete the file

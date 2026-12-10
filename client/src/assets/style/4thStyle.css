@@ -41,3 +41,13 @@
     stroke-dashoffset: -100;
   }
 }
+
+.starAnimActive {
+
+  .svgicon {
+    display: none;
+  }
+  .beatSVG {
+    display: block;
+  }
+}

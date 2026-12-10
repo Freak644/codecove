@@ -13,7 +13,10 @@ export const miniToggleDy = async (rkv,rspo) => {
         if (!validationArray.includes(setting)) return rspo.status(400).send({err:"Invalid Toggle key"});
         let [row] = await database.query(`SELECT ${setting} FROM posts WHERE post_id = ? AND user_id = ?`,[post_id,user_id]);
         if (row.length === 0) return rspo.status(401).send({err:"Something went wrong "});
-        await database.query(`UPDATE posts SET ${setting} = NOT ${setting} WHERE post_id = ? AND user_id=?`,[post_id,user_id])
+        const value = setting === "visibility"
+            ? "CASE WHEN visibility IN ('public','1') THEN 'private' ELSE 'public' END"
+            : `NOT ${setting}`;
+        await database.query(`UPDATE posts SET ${setting} = ${value} WHERE post_id = ? AND user_id=?`,[post_id,user_id])
         rspo.status(200).send({pass:"Update! succesfully"})
     } catch (error) {
         rspo.status(500).send({err:"server side error"});

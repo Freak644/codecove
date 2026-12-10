@@ -1,9 +1,10 @@
+import { getIO } from '../../myServer.js';
 import geoip from 'geoip-lite';
 import {UAParser} from "ua-parser-js";
 import { database } from '../../Controllers/myConnectionFile.js';
 import {nanoid} from 'nanoid'
 import { completeRequest } from '../../Controllers/src/middleware/progressTracker.js';
-export const SaveThisSession = async (rkv,userID) => {
+export const SaveThisSession = async (rkv,userID, connection = database) => {
     let session_id = nanoid();
     const ip = rkv.userIp;
     const userAgent = rkv.headers["user-agent"] || "";
@@ -12,12 +13,12 @@ export const SaveThisSession = async (rkv,userID) => {
     const uAresult = parser.getResult();
 
     try {
-        const [rows] = await database.execute(
+        const [rows] = await connection.execute(
         `INSERT INTO user_sessions (user_id, session_id,ip, country, region, city, latitude, longitude, isp, user_agent, browser, browser_version, os, device_type)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?);`,
          [userID, session_id, ip, geo?.country || null, geo?.region || null, geo?.city || null,
         geo?.ll ? geo.ll[0] : null, geo?.ll ? geo.ll[1] : null, null, userAgent,
-        uAresult.browser.name, uAresult.browser.version, uAresult.os.name,
+        uAresult.browser.name ?? null, uAresult.browser.version ?? null, uAresult.os.name ?? null,
         uAresult.device.type || "desktop"]
          );
          // i am use || null only becuase localhost have 127.0.0.1 so this don't have geo location
@@ -35,6 +36,7 @@ export const loggedMeOut = async (rkv,rspo) => {
         await database.execute("UPDATE user_sessions SET revoked=? WHERE session_id=? AND user_id=?",
             [true,session_id,user_id]
         )
+        getIO().in(`session_${session_id}`).disconnectSockets(true);
         rspo.clearCookie("myAuthToken",{
             httpOnly:true,
             secure:true,

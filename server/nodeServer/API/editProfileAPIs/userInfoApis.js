@@ -14,10 +14,10 @@ export const changeBio = async (rkv,rspo) => {
     let {user_id,bio} = rkv.body || {};
     try {
         if (user_id !== id) return rspo.status(401).send({err:"Auth Failed"});
-        if (bio.length > 100) return rspo.status(406).send({err:"Bio.len > 50"});
-        await database.query("UPDATE users SET bio = ? WHERE id = ?",[bio,id]);
+        if (typeof bio !== "string" || bio.length > 100) return rspo.status(406).send({err:"Bio.len > 50"});
+        await database.query("UPDATE users SET bio = ? WHERE user_id = ?",[bio,id]);
         const io = getIO();
-        io.emit("bioChanged",{newBio:bio,user_id:id});
+        io.to(`profile_${id}`).emit("bioChanged",{newBio:bio,user_id:id});
         rspo.status(200).send({pass:"Done!"});
     } catch (error) {
 
@@ -112,7 +112,7 @@ export const changeDP = async (rkv, rspo) => {
             [avatarURL, user_id]
         );
 
-        io.emit("DPchange", {
+        io.to(`profile_${user_id}`).emit("DPchange", {
             user_id: user_id,
             newAvtar: avatarURL
         });

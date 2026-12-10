@@ -10,7 +10,7 @@ export const SendEmailVerify = async (rkv,rspo) => {
     try {
         if (!username || !username.trim() || !email || !email.trim()) return rspo.status(401).json({err:"Invalid Info"});
         
-        const key = `otp:${email}`;
+        const key = `otp:${rkv.sessionID}:${email}`;
 
         let isBlock = await redis.exists(`emailBlocked:${email}`);
         if (isBlock) {
@@ -44,7 +44,7 @@ export const SendEmailVerify = async (rkv,rspo) => {
         return rspo.status(400).send({err:"Please Enter a valid Email"})
         }
 
-        const otp = Math.floor(100000 + Math.random() * 900000);
+        const otp = crypto.randomInt(100000, 1000000);
         
         await emailQueue.add("mail-job",{
             mail:email,
@@ -67,6 +67,7 @@ export const SendEmailVerify = async (rkv,rspo) => {
             });
 
         
+            rkv.session.registrationEmail = email;
             rspo.status(200).send({pass:"Email Send"});
         
     
@@ -91,10 +92,12 @@ export const verifyEmail = async (rkv,rspo) => {
         ) {
             return rspo.status(401).send({err:"Unauthorized Request"})
         }
-        let storeOtp = await redis.get(`otp:${email}`);
+        if (rkv.session.registrationEmail !== email) return rspo.status(401).send({err:"Request a verification code first"});
+        const key = `otp:${rkv.sessionID}:${email}`;
+        let storeOtp = await redis.get(key);
         
         if (!storeOtp) {
-            rspo.status(400).send({err:"OTP! expired"})
+            return rspo.status(400).send({err:"OTP! expired"})
         }
         const attemps = await redis.incr(`otp_attemps:${email}`);
         if (attemps === 1) {
@@ -112,11 +115,12 @@ export const verifyEmail = async (rkv,rspo) => {
         if (hashInput !== storeOtp) {
             return rspo.status(401).send({err:"Invalid OTP"});
         }
-        await redis.del(`otp:${email}`);
-        await redis.del(`otp_attemps:${email}`);
-        await redis.set(`emailVerified:${email}`, "1", {
-            EX:300
-        })
+        const verified = await redis.eval(
+            "if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end " +
+            "redis.call('DEL', KEYS[1], KEYS[3]); redis.call('SET', KEYS[2], '1', 'EX', 300); return 1",
+            { keys: [key, `emailVerified:${rkv.sessionID}:${email}`, `otp_attemps:${email}`], arguments: [hashInput] }
+        );
+        if (!verified) return rspo.status(401).send({err:"OTP expired"});
 
         rspo.status(201).send({pass:"Otp Verifed"})
       

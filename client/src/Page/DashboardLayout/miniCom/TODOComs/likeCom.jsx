@@ -44,6 +44,8 @@ export default function LikeCom({Data}) {
                     if (element) {
                         element.classList.remove("starAnimActive");
                     }
+
+                    clearTimeout(timeout);
                 }, 1000);
         }
 
@@ -82,17 +84,11 @@ export default function LikeCom({Data}) {
     
     return(
         <div className="underTaker cursor-pointer relative">
-             <div className="underTaker .starAnimActive gap-1.5 " ref={contanerRef} onClick={()=>starDeboun(post_id,isLiked)}>
-                {!isLiked ? <HeartOL className={"svgicon"}/> : <HeartBeat className={"svgicon"} active/>}
+             <div className="underTaker gap-1.5 " ref={contanerRef} onClick={()=>starDeboun(post_id,isLiked)}>
+                {!isLiked ? <HeartOL className={"svgicon"}/> : <HeartBeat className={"svgicon text-red-600!"} active/>}
+                            <BeatLine className="beatSVG font-extrabold hidden text-green-600" />
                     <span>{likeCount ? formatCount(totalLike) : ""}</span>
-                <div className="onHoverDiv">
-                    <div className="underTaker  perspective-midrange transform-3d">
-                        
-                        <div className="starStarHolder">
-                            <BeatLine />
-                        </div>
-                    </div>
-                </div>
+                
             </div>
         </div>
     )

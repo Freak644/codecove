@@ -2,7 +2,7 @@ import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
 import { userReadLimiter, userUploadLimiter, userWriteLimiter } from "../../rateLimits.js";
 import { Auth } from "../../../API/Login/tokenChecker.js";
-import { diskUpload } from "../middleware/diskMulter.js";
+import { withPostUpload } from "../middleware/diskMulter.js";
 import { CreatePost } from "../../../API/Promulgation/createPost.js";
 import { CommentPinned, miniToggleDy } from "../../../API/usersPOSTAPIs/writeThings/miniToggleAPIs.js";
 import { starPost, likeComment, savePost } from "../../../API/usersPOSTAPIs/writeThings/likePost.js";
@@ -30,8 +30,7 @@ writePost.post(
     Auth,
     userWriteLimiter,
     userUploadLimiter,
-    diskUpload.array("postFiles", 5),
-    CreatePost
+    withPostUpload(CreatePost)
 );
 
 writePost.patch("/toggles", ...commonStack, Auth, userWriteLimiter, miniToggleDy);

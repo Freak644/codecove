@@ -1,5 +1,7 @@
+import { visibleToViewer } from "../postAccess.js";
 import { Connection } from "mysql2";
 import { database } from "../../../Controllers/myConnectionFile.js";
+import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 import redis from "../../../Controllers/src/config/redis.js";
 import { likeComment } from "./likePost.js";
@@ -15,20 +17,10 @@ export const disLike = async (rkv, rspo) => {
     try {
         if (!post_id || !post_id.trim()) return rspo.status(401).send({err:"Missing post user_id"});
 
-        let [row] = await database.query(`SELECT p.visibility, 
-                (dl.user_id IS NOT NULL) AS isDisliked
-                FROM posts p
-                LEFT JOIN dislikes dl
-                ON dl.user_id = ? AND dl.post_id = p.post_id
-                WHERE p.post_id = ?`,[user_id,post_id,post_id]);
-        
+        const [row] = await database.query(`SELECT p.post_id FROM posts p WHERE p.post_id = ? AND ${visibleToViewer}`, [post_id, user_id, user_id]);
         if (row.length === 0) {
             return rspo.status(422).send({err:"Somethinng went wrong"});
         }
-
-        let {visibility, isDisliked} = row[0];
-        // console.log(isDisliked, row)
-        if (!visibility) return rspo.status(401).send({err:"This Post is Private"});
 
         const setKey = `post:likes:set:${post_id}`;
         const countKey = `post:likes:count:${post_id}`
@@ -45,19 +37,20 @@ export const disLike = async (rkv, rspo) => {
                 removeOnComplete: 100,
                 removeOnFail:50
             })
-            await database.query("INSERT INTO dislikes (user_id, post_id) VALUE(?, ?);",[user_id,post_id]);
-            await database.query("UPDATE posts SET totalDislike = totalDislike + 1 WHERE post_id = ?",[post_id]);
-        } else if (!isDisliked) {
-            await database.query("INSERT INTO dislikes (user_id, post_id) VALUE(?, ?);",[user_id,post_id]);
-            await database.query("UPDATE posts SET totalDislike = totalDislike + 1 WHERE post_id = ?",[post_id]);
-        } else if (isDisliked) {
-            await database.query("DELETE FROM dislikes WHERE user_id = ? AND post_id = ?",[user_id,post_id]);
-            await database.query("UPDATE posts SET totalDislike = GREATEST(totalDislike - 1,0) WHERE post_id = ?",[post_id]);
         }
-         else {
-            return rspo.status(504).send({err:"Something went wrong"});
-        }
-
+        await withTransaction(database, async connection => {
+            await connection.query("SELECT post_id FROM posts WHERE post_id = ? FOR UPDATE", [post_id]);
+            const [existing] = await connection.query(
+                "SELECT 1 FROM dislikes WHERE post_id = ? AND user_id = ?", [post_id, user_id]
+            );
+            if (!existing.length) {
+                await connection.query("INSERT INTO dislikes (user_id, post_id) VALUES (?, ?)", [user_id, post_id]);
+                await connection.query("UPDATE posts SET totalDislike = totalDislike + 1 WHERE post_id = ?", [post_id]);
+            } else if (!isLiked) {
+                await connection.query("DELETE FROM dislikes WHERE user_id = ? AND post_id = ?", [user_id, post_id]);
+                await connection.query("UPDATE posts SET totalDislike = GREATEST(totalDislike - 1,0) WHERE post_id = ?", [post_id]);
+            }
+        });
 
         rspo.json({pass:"ok"});
     } catch (error) {

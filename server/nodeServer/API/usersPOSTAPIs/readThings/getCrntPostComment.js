@@ -1,3 +1,4 @@
+import { visibleToViewer } from "../postAccess.js";
 // import { clearConfig } from "isomorphic-dompurify";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import redis from "../../../Controllers/src/config/redis.js";
@@ -12,7 +13,7 @@ export const getComment = async (rkv, rspo) => {
     const { post_id } = rkv.query;
 
     const QLimit = parseInt(rkv?.query?.Limit, 10);
-    const limit = Number.isNaN(QLimit) ? 20 : QLimit;
+    const limit = QLimit > 0 ? Math.min(QLimit, 100) : 20;
 
     const cursorComment_sr = rkv.query.cursorComment_sr || null;
     console.log(cursorComment_sr, limit)
@@ -21,7 +22,7 @@ export const getComment = async (rkv, rspo) => {
         /* =========================
            CHECK POST ACCESS
         ========================== */
-        if (post_id.length !== 21) {
+        if (typeof post_id !== "string" || post_id.length !== 21) {
             return rspo.status(401).send({err:"Your Like is broken"})
         }
 
@@ -30,10 +31,10 @@ export const getComment = async (rkv, rspo) => {
                 canComment,
                 visibility,
                 user_id
-            FROM posts
-            WHERE post_id = ?
+            FROM posts p
+            WHERE p.post_id = ? AND ${visibleToViewer}
             LIMIT 1`,
-            [post_id]
+            [post_id, user_id, user_id]
         );
 
         if (rows.length !== 1) {
@@ -42,13 +43,8 @@ export const getComment = async (rkv, rspo) => {
             });
         }
 
-        const {
-            visibility,
-            canComment,
-            user_id
-        } = rows[0];
-
-        if ((!visibility || !canComment) && user_id !== user_id) {
+        const { canComment, user_id: ownerId } = rows[0];
+        if (!Number(canComment) && user_id !== ownerId) {
             return rspo.status(401).send({
                 err: "You don't have access",
                 isComment: false

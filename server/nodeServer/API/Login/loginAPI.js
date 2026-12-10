@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import { database } from '../../Controllers/myConnectionFile.js';
+import { withTransaction } from "../../Controllers/withTransaction.js";
 import { SaveThisSession } from './userSession.js';
 import { nanoid } from 'nanoid';
 import { Encrypt } from '../../utils/Encryption.js';
@@ -50,12 +51,17 @@ export const LoginAPI = async (rkv,rspo) => {
             second: '2-digit',
             hour12: true
         });
-        let {session_id,platform,city,country,region,device_type,ip} = await SaveThisSession(rkv,user_id)
-        
-        await database.query("INSERT INTO validationToken (token_id, user_id, session_id, username, email) VALUES (?,?,?,?,?);"
-            ,[token_id,user_id,session_id,username,email]
-        )
-        
+        const session = await withTransaction(database, async connection => {
+            const saved = await SaveThisSession(rkv, user_id, connection);
+            if (saved.err) throw new Error(saved.details);
+            await connection.query(
+                "INSERT INTO validationToken (token_id, user_id, session_id, username, email) VALUES (?,?,?,?,?)",
+                [token_id, user_id, saved.session_id, username, email]
+            );
+            return saved;
+        });
+        const {session_id,platform,city,country,region,device_type,ip} = session;
+
         let activity_url = `${process.env.FRONTEND_URL}/checkInfo/${token_id}`
         
         

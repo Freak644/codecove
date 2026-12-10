@@ -1,21 +1,43 @@
-import mysql from 'mysql2/promise';
-import chalk from 'chalk';
+import mysql from "mysql2/promise";
+import chalk from "chalk";
+
 async function setConnection() {
+    const pool = mysql.createPool({
+        host: process.env.mySQL_host,
+        user: process.env.mySQL_user,
+        password: process.env.mySQL_password,
+        database: process.env.mySQL_DB,
+
+        waitForConnections: true,
+        connectionLimit: Number(process.env.mySQL_limit || 20),
+        queueLimit: 100,
+
+        enableKeepAlive: true,
+        keepAliveInitialDelay: 0,
+
+        multipleStatements: false,
+    });
+
     try {
-        const connection = await mysql.createConnection({
-            host:process.env.mySQL_host,
-            user:process.env.mySQL_user,
-            password:process.env.mySQL_password,
-            database:process.env.mySQL_DB,
-            waitForConnections:true,
-            multipleStatements:true,
-            connectionLimit:process.env.mySQL_limit
-        })
-        console.log(chalk.green.bold("✅Succesfully build connection with MySQL"))
-        return connection;
+        await pool.query("SELECT 1");
+
+        console.log(
+            chalk.green.bold("✅ Successfully connected to MySQL")
+        );
+
+        return pool;
+
     } catch (error) {
-        console.log(chalk.red("something went wrong"+error.message))
+        await pool.end();
+
+        console.log(
+            chalk.red("MySQL connection failed: " + error.message)
+        );
+
+        throw error;
     }
 }
+
 const database = await setConnection();
-export {database}
+
+export { database };

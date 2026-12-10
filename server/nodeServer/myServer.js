@@ -43,8 +43,16 @@ async function startServer() {
         const myServer = http.createServer(myApp);
 
         // 5. Initialize Socket.IO
+        const allowedOrigins = new Set(
+            (process.env.FRONTEND_URLS || process.env.FRONTEND_URL || "").split(",")
+                .map(value => value.trim()).filter(Boolean).map(value => new URL(value).origin)
+        );
         io = new Server(myServer, {
-            path: "/socket.io"
+            path: "/socket.io",
+            allowRequest(req, callback) {
+                const origin = req.headers.origin;
+                callback(null, !origin || allowedOrigins.has(origin));
+            }
         });
 
         initSockets(io);

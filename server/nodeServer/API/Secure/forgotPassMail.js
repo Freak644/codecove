@@ -13,7 +13,7 @@ export const forgotPass = async (rkv,rspo) => {
     const uAresult = parser.getResult();
     let {Email,e_mail} = rkv.body || {};
     if (!Email) {
-        Email = rkv.body || {}.email;
+        Email = rkv.body?.email;
     }
     try {
         if(!Email?.trim()) return rspo.status(401).send({err:"Field is requird"});
@@ -26,11 +26,11 @@ export const forgotPass = async (rkv,rspo) => {
         let {email,username,user_id,avatar} = row[0];
         const [user,domain] = email.split("@");
         const visible = user.slice(-3);
-        const mask = "*".repeat(user.length-3);
+        const mask = "*".repeat(Math.max(0, user.length-3));
         const mail = mask +visible +"@"+domain;
         if (!Email?.trim() || !e_mail?.trim()) {
             function askFor() {
-                if (Email.endsWith("@gmail.com")) {
+                if (Email.includes("@")) {
                     return "Username"
                 }else{
                     return "Email"
@@ -38,8 +38,8 @@ export const forgotPass = async (rkv,rspo) => {
             }
             return rspo.status(202).send({find:askFor(),mail});
         }
-        let tempArray = [email,username];
-        if (!tempArray.includes(email) || !tempArray.includes(e_mail)) {
+        const expected = Email.includes("@") ? username : email;
+        if (e_mail !== expected) {
             return rspo.status(401).send({err:"Sorry we can't verify that account belongs to you "})
         }
         let token_id = nanoid(32) 
@@ -71,7 +71,7 @@ export const forgotPass = async (rkv,rspo) => {
         await database.query("INSERT INTO validationToken (token_id, user_id, session_id, username, email) VALUES (?,?,?,?,?);"
             ,[token_id,user_id,"",username,email]
         )
-        await emailQueue("mail-job",{
+        await emailQueue.add("mail-job",{
             mail:email,
             subject:"Reset Password ?",
             tempLate:"forgot",

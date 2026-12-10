@@ -24,16 +24,13 @@ export const VerifyUserMail = async (rkv, rspo) => {
         }
         
         // decoding the token
-        let decryptedToken = await Decrypt(token);
-        let tokenData = jwt.decode(decryptedToken, process.env.jwt_sec);
-        let decodedTime = Math.floor(Date.now()/1000);
-        let isExist = await redis.exists(`isCoolDown:${tokenData.email}`)
-        if (isExist) {
-            return rspo.status(400).send({err:"An Verification Email is already Sent"});
+        const tokenData = jwt.verify(await Decrypt(token), process.env.jwt_sec, { algorithms: ["HS256"] });
+        if (!tokenData.user_id || !tokenData.providerAccount_id) {
+            return rspo.status(400).send({ err: "Invalid merge request" });
         }
-        if (tokenData.exp<decodedTime) {
-            return rspo.status(504).send({err:"Google Data is now Expire"});
-        }
+        const cooldownKey = `oauth:merge-mail:${tokenData.user_id}`;
+        const reserved = await redis.set(cooldownKey, request_id, { NX: true, EX: 60 });
+        if (!reserved) return rspo.status(429).send({ err: "A verification email was recently requested" });
         // console.log(uAresult)
         //save the token is Database;
 
@@ -79,13 +76,13 @@ export const VerifyUserMail = async (rkv, rspo) => {
                 sameSite:"lax",
                 maxAge:6 * 60 * 1000 // 6m
             });
-            return rspo.redirect(process.env.FRONTEND_URL);
+            return rspo.json({ pass: "Verification email queued" });
        
 
         
     } catch (error) {
         console.log(error.message)
-        return rspo.json({err:"Server side error"})
+        return rspo.status(400).json({err:"Unable to send verification email"})
     } finally {
         completeRequest(crntIP, crntAPI);
     }

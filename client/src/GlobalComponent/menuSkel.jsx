@@ -1,50 +1,46 @@
+import MenuLayout from "./menuLayout";
+
+export function ProfileSkeleton() {
+    return (
+        <div role="status" className="flex items-center gap-2 rounded-lg bg-indigo-600/10 p-2 motion-safe:animate-pulse">
+            <span className="sr-only">Loading profile</span>
+            <span className="size-8 shrink-0 rounded-full bg-gray-500/20" />
+            <div className="w-full space-y-2 max-[1025px]:hidden">
+                <div className="h-3 w-2/3 rounded bg-gray-500/20" />
+                <div className="h-2 w-1/2 rounded bg-gray-500/20" />
+                <div className="h-3 w-full rounded bg-gray-500/20" />
+            </div>
+        </div>
+    );
+}
+
 export default function MenuSkeleton() {
-  return (
-    <div className="menuDiv relative left-0 border-r h-[91vh] border-gray-400 lg:h-[93.5vh] w-[13vw]
-      flex items-center flex-col gap-5
-      bg-blue-800/10 backdrop-blur-lg overflow-hidden">
-
-      {/* Logo Area */}
-      <div className="Logotxt flex items-center lg:mt-3.5! flex-col w-30">
-        <div className="h-12 w-12 rounded-xl bg-gray-500/20 animate-pulse"></div>
-        <div className="h-5 w-24 rounded-md bg-gray-500/20 mt-3 animate-pulse"></div>
-      </div>
-
-      {/* Menu Container */}
-      <div className="menuContainer flex items-center flex-col gap-10 lg:text-[18px] sm:text-2xl text-skin-text">
-
-        {/* Top menu skeleton list */}
-        <ul className="topU flex items-start flex-col gap-5 border-b-2 border-gray-400 pb-2">
-          {Array(6).fill(0).map((_, i) => (
-            <li key={i} className="flex items-center gap-3">
-              <div className="h-6 w-6 rounded-md bg-gray-500/20 animate-pulse"></div>
-              <div className="h-4 w-24 rounded-md bg-gray-500/20 animate-pulse"></div>
-            </li>
-          ))}
-
-          {/* Profile icon */}
-          <li className="flex items-center gap-3">
-            <div className="imgDiv h-8 w-8 md:h-9 md:w-9 rounded-full bg-gray-500/20 animate-pulse"></div>
-            <div className="h-4 w-20 rounded-md bg-gray-500/20 animate-pulse"></div>
-          </li>
-        </ul>
-
-        {/* Bottom section */}
-        <ul className="secul flex items-start flex-col gap-5">
-          {/* Setting */}
-          <li className="flex items-center gap-3">
-            <div className="h-6 w-6 rounded-md bg-gray-500/20 animate-pulse"></div>
-            <div className="h-4 w-20 rounded-md bg-gray-500/20 animate-pulse"></div>
-          </li>
-
-          {/* Tools */}
-          <li className="flex items-center gap-3">
-            <div className="h-6 w-6 rounded-md bg-gray-500/20 animate-pulse"></div>
-            <div className="h-4 w-20 rounded-md bg-gray-500/20 animate-pulse"></div>
-          </li>
-        </ul>
-
-      </div>
-    </div>
-  );
+    return (
+        <MenuLayout mobileContent={
+            <div role="status" className="flex w-full justify-around motion-safe:animate-pulse">
+                <span className="sr-only">Loading navigation</span>
+                {Array.from({ length: 5 }, (_, i) => (
+                    <span key={i} className="size-7 rounded-full bg-gray-500/20" />
+                ))}
+            </div>
+        }>
+            <div role="status" className="my-scroll flex min-h-0 w-full flex-1 flex-col gap-2 p-1 motion-safe:animate-pulse">
+                <span className="sr-only">Loading navigation</span>
+                <div className="my-1 size-8 shrink-0 rounded bg-gray-500/20" />
+                {[1, 5, 4, 2].map(count => (
+                    <div key={count} className="shrink-0">
+                        {count > 1 && <div className="my-2 h-2 w-1/3 rounded bg-gray-500/20 max-[1025px]:hidden" />}
+                        {Array.from({ length: count }, (_, i) => (
+                            <div key={i} className="flex h-10 items-center gap-2 px-2" aria-hidden="true">
+                                <span className="size-5 rounded bg-gray-500/20" />
+                                <span className="h-3 w-1/2 rounded bg-gray-500/20 max-[1025px]:hidden" />
+                            </div>
+                        ))}
+                    </div>
+                ))}
+                <div className="mt-auto"><ProfileSkeleton /></div>
+                <div className="h-8 shrink-0 rounded bg-gray-500/20" />
+            </div>
+        </MenuLayout>
+    );
 }

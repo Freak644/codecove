@@ -1,64 +1,20 @@
-import {lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react";
 import { univPostStore, UnivuUserInfo } from "../../../lib/basicUserinfo";
-import {Link, useLocation} from 'react-router-dom';
-
-
-import { BookmarkHeartIcon, BookmarkIcon, CommentIcon, DownloadIcon, ShareIcon, StarFilledIcon, StarIcon } from "../../../utils/SVG/SVG";
-
+import { Link, useLocation } from "react-router-dom";
+import { CommentIcon, DownloadIcon } from "../../../utils/SVG/SVG";
 import { SendSvg } from "../../../utils/SVG/menuSVG";
-
-const LikeCom = lazy(()=> import('./TODOComs/likeCom'));
-const DisLikeCom = lazy(()=> import('./TODOComs/disLike'));
-const SvCom = lazy(()=> import('./TODOComs/saveCom'));
-
+import { formatCount } from "../../../utils/formatCount";
+import LikeCom from "./TODOComs/likeCom";
+import DisLikeCom from "./TODOComs/disLike";
+import SvCom from "./TODOComs/saveCom";
 
 export default function TODOList({crntPost_id, isOnComment}) {
     const toggleRef = useRef(null);
-    // const [crntPost,setCrntPost] = useState({})
     const postData = univPostStore(stat=>stat.postsById[crntPost_id]);
     const crntLocation = useLocation();
     let {post_id,images_url, username,canComment, canSave, likeCount, totalComment} = postData || {};
-    const index = UnivuUserInfo(stat=>stat.index);
+
     const [isToggle,setToggle] = useState(false);
-
-
-
-    // useEffect(()=>{
-    //     console.log(crntLocation);
-    // },[])
-
-
-    // useEffect(()=>{
-    //     let {post_id} = crntPost;
-
-    //     socket.emit("joinPost",post_id);
-        
-    //     return () => socket.emit("leavePost",post_id);
-    // },[crntPost]);
-
-        function formatCount(value) {
-            if (value == null || isNaN(value)) return "0";
-
-            const abs = Math.abs(value);
-            const units = [
-                { limit: 1e9, suffix: "B" },
-                { limit: 1e6, suffix: "M" },
-                { limit: 1e3, suffix: "K" }
-            ];
-
-            for (const { limit, suffix } of units) {
-                if (abs >= limit) {
-                    // 👇 truncate instead of round
-                    const truncated = Math.floor((abs / limit) * 10) / 10;
-
-                    return (value < 0 ? "-" : "") +
-                        truncated.toString().replace(/\.0$/, "") +
-                        suffix;
-                }
-            }
-
-            return value.toString();
-        }
 
 
 
@@ -66,7 +22,7 @@ export default function TODOList({crntPost_id, isOnComment}) {
         setToggle(false)
         if (choice) {
             try {
-                let rkv = await fetch(images_url[index]);
+                let rkv = await fetch(images_url[UnivuUserInfo.getState().index] ?? images_url[0]);
                 let blog = await rkv.blob();
 
                 let link = document.createElement("a");
@@ -100,6 +56,7 @@ export default function TODOList({crntPost_id, isOnComment}) {
     }
 
     useEffect(()=>{
+        if (!isToggle) return;
         const handleClick = evnt=>{
             const el = toggleRef.current;
             if (el && !el.contains(evnt.target)) {
@@ -109,12 +66,12 @@ export default function TODOList({crntPost_id, isOnComment}) {
 
         document.addEventListener("click",handleClick);
         return ()=> document.removeEventListener("click", handleClick);
-    },[])
+    },[isToggle])
 
     
 
     const handleShare = async (post_id) => {
-        let url = location.href+"post/"+post_id
+        let url = new URL("/post/" + post_id, window.location.origin).href
         const shareData = {
             title: "EchoNexy",
             text: "Check this post on EchoNexy!",
@@ -155,9 +112,7 @@ export default function TODOList({crntPost_id, isOnComment}) {
             <div name="" className="TodoInner">
                 
                 {postData && <div className="anmIcon">
-                    <Suspense fallback={<div className="miniLoader"/>}>
-                        <LikeCom Data={postData} />
-                    </Suspense>
+                    <LikeCom Data={postData} />
                 </div>}
                 
             </div>
@@ -165,28 +120,25 @@ export default function TODOList({crntPost_id, isOnComment}) {
             {!isOnComment && <><div name="" className="TodoInner">
                 
                 {postData && <div className="anmIcon">
-                    <Suspense fallback={<div className="miniLoader"/>}>
-                        <DisLikeCom Data={postData} />
-                    </Suspense>
+                    <DisLikeCom Data={postData} />
                 </div>}
                 
             </div>
              </>}
             <div className={`TodoInner ${canComment ? "" : "cursor-none pointer-events-none"}`}> <Link className="flex items-center justify-center gap-1" to={`/post/${post_id}`}
-                state={{background:crntLocation}}
+                onClick={event => { if (isOnComment) event.preventDefault(); }}
+                state={{background:crntLocation.state?.background || crntLocation}}
             >
                 <CommentIcon className={`svgicon`} />
                     <span>{(canComment && likeCount) ? formatCount(totalComment) : ""}</span>
                 </Link>
             </div>
-            <div className={`TodoInner ${!canSave && "pointer-events-none"}`}  >
-                {postData &&<Suspense fallback={<div className="miniLoader"/>}>
-                        <SvCom Data={postData} />
-                    </Suspense>}
+            <div className={`TodoInner ${(!canSave || canSave === "0") ? "pointer-events-none" : ""}`}  >
+                {postData &&<SvCom Data={postData} />}
                 {/* <span>{likeCount ? formatCount(totalSave) : ""}</span> */}
             </div>
             
-            {!isOnComment && <>
+            {!isOnComment && images_url?.length > 0 && <>
                 <div ref={toggleRef} className="TodoInner relative">
                 <i onClick={()=>{
                     images_url.length === 1 ? downloadAll() : setToggle(prev=>!prev);

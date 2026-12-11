@@ -1,74 +1,42 @@
 import { Virtuoso } from "react-virtuoso";
 import PostsCon from "./postContainer";
-import { Loader } from "../../lib/loader";
-import { useRef, useState } from "react";
 
+function FeedFooter({ context: { status, error, retry } }) {
+  return (
+    <div className="h-20 w-full flex justify-center items-center">
+      {status === "more" && <div role="status" aria-label="Loading more posts" className="miniLoader" />}
+      {status === "error" && <button className="text-skin-text" onClick={retry}>{error} · Retry</button>}
+      {status === "end" && (
+        <div className="Logotxt flex items-center justify-center w-full">
+          <i className="bx bxs-check-circle text-5xl transition-all duration-500 ease-in-out bg-size-[200%_200%] bg-linear-to-tl from-pink-500 via-purple-500 to-yellow-500 bg-clip-text text-transparent" />
+          <h2 className="font-bold text-2xl transition-all duration-500 ease-in-out bg-size-[200%_200%] bg-linear-to-tl from-pink-500 via-purple-500 to-yellow-500 bg-clip-text text-transparent">
+            You Watch All Posts
+          </h2>
+        </div>
+      )}
+    </div>
+  );
+}
 
+const components = { Footer: FeedFooter };
+const postKey = (_, post) => post.post_id;
+const renderPost = (_, post) => (
+  <div className="w-full flex justify-center"><PostsCon posts={post} /></div>
+);
 
-export default function PostFeedMGMT({ posts, fetcher, isEnd }) {
-  const isLoader = Loader(stat => stat.isTrue);
-  
-
-  const fechingHelper = async () => {
-    if (isEnd) return;
-    try {
-      await fetcher();
-    } catch (err) {
-      console.log("Error fetching posts:", err);
-    }
-  };
-
+export default function PostFeedMGMT({ posts, paging }) {
+  if (!posts.length) return <FeedFooter context={paging} />;
   return (
     <Virtuoso
-      style={{
-        height: "100%",
-        width: "100%",
-      }}
+      style={{ height: "100%", width: "100%" }}
       className="my-scroll"
-
       data={posts}
-
-      itemContent={(index, post) => { 
-        return (
-        <div className="w-full flex justify-center">
-          <PostsCon posts={post} />
-        </div>
-      )}}
-
-      endReached={() => {
-        if (!isEnd) {
-          fechingHelper();
-        }
-      }}
-
-      components={{
-        Footer: () => (
-          <div className="h-20 w-full flex justify-center items-center">
-            {isLoader ? (
-              <div className="miniLoader"></div>
-            ) : (
-              <div className="Logotxt flex items-center justify-center w-full">
-                <i
-                  className={`bx bxs-check-circle text-5xl
-                    transition-all duration-500 ease-in-out bg-size-[200%_200%]
-                    bg-linear-to-tl from-pink-500 via-purple-500 to-yellow-500
-                    bg-clip-text text-transparent`}
-                ></i>
-
-                <h2
-                  className={`font-bold text-2xl transition-all duration-500 ease-in-out bg-size-[200%_200%]
-                    bg-linear-to-tl from-pink-500 via-purple-500 to-yellow-500
-                    bg-clip-text text-transparent`}
-                >
-                  You Watch All Posts
-                </h2>
-              </div>
-            )}
-          </div>
-        ),
-      }}
-
-      increaseViewportBy={400} // loads posts earlier for smoother scroll
+      computeItemKey={postKey}
+      itemContent={renderPost}
+      endReached={paging.loadMore}
+      components={components}
+      context={paging}
+      increaseViewportBy={400}
     />
   );
 }

@@ -15,9 +15,15 @@ export const getComment = async (rkv, rspo) => {
     const QLimit = parseInt(rkv?.query?.Limit, 10);
     const limit = QLimit > 0 ? Math.min(QLimit, 100) : 20;
 
-    const cursorComment_sr = rkv.query.cursorComment_sr || null;
-    console.log(cursorComment_sr, limit)
+    const { cursorComment_sr: serial, cursorScore } = rkv.query;
     try {
+        if ((serial !== undefined && (typeof serial !== "string" || !/^[1-9]\d{0,18}$/.test(serial)
+                || BigInt(serial) > 9223372036854775807n))
+            || (cursorScore !== undefined && (serial === undefined || typeof cursorScore !== "string"
+                || !/^-?\d{1,10}$/.test(cursorScore) || Number(cursorScore) < -2147483648
+                || Number(cursorScore) > 2147483647))) {
+            return rspo.status(400).send({ err: "Invalid comment cursor" });
+        }
 
         /* =========================
            CHECK POST ACCESS
@@ -55,10 +61,26 @@ export const getComment = async (rkv, rspo) => {
            FETCH COMMENTS
         ========================== */
 
+        let score = cursorScore;
+        if (serial !== undefined && score === undefined) {
+            // Older clients send just the serial. Resolve its position in the ranked list.
+            const [boundary] = await database.query(
+                "SELECT score FROM comments WHERE post_id = ? AND comment_sr = CAST(? AS SIGNED)",
+                [post_id, serial]
+            );
+            if (!boundary.length) return rspo.status(409).send({ err: "Reopen comments to refresh this page" });
+            score = boundary[0].score;
+        }
+
+        const afterCursor = serial === undefined ? "" :
+            "AND (c.score < ? OR (c.score = ? AND c.comment_sr < CAST(? AS SIGNED)))";
+        const cursorValues = serial === undefined ? [] : [Number(score), Number(score), serial];
+
         let [commentrows] = await database.query(
             `
           SELECT
             c.*,
+            CAST(c.comment_sr AS CHAR) AS cursorSerial,
 
             u.username,
             u.avatar,
@@ -88,7 +110,7 @@ export const getComment = async (rkv, rspo) => {
 
         WHERE c.post_id = ?
         AND c.isBlocked = 0
-        AND (? IS NULL OR c.comment_sr < ?)
+        ${afterCursor}
 
         ORDER BY c.score DESC, c.comment_sr DESC
         LIMIT ?
@@ -97,14 +119,13 @@ export const getComment = async (rkv, rspo) => {
                 user_id,
                 user_id,
                 post_id,
-                cursorComment_sr,
-                cursorComment_sr,
+                ...cursorValues,
                 limit + 1
             ]
         );
 
         let postInfo;
-        if (!cursorComment_sr) {
+        if (serial === undefined) {
             
             const [userRow] = await database.query(`SELECT 
                 p.post_moment, u.username AS Ouser, u.avatar AS Oavatar,
@@ -145,6 +166,8 @@ export const getComment = async (rkv, rspo) => {
         const hasMore = commentrows.length > limit;
 
         commentrows = commentrows.slice(0, limit);
+        const last = commentrows.at(-1);
+        const cursorObj = last ? { cursorComment_sr: last.cursorSerial, cursorScore: last.score } : null;
 
         /* =========================
            REDIS PIPELINE
@@ -170,7 +193,7 @@ export const getComment = async (rkv, rspo) => {
         const hydratePipeline = redis.multi();
         let needHydration = false;
 
-        commentrows = commentrows.map((comment) => {
+        commentrows = commentrows.map(({ cursorSerial, ...comment }) => {
 
             let totalLikeRedis = results[z++];
             let isLikedRedis = results[z++];
@@ -196,12 +219,6 @@ export const getComment = async (rkv, rspo) => {
         if (needHydration) {
             await hydratePipeline.exec();
         }
-
-        const cursorObj = commentrows.length ? {
-                  cursorComment_sr:
-                      commentrows[commentrows.length - 1].comment_sr
-              }
-            : null;
 
         rspo.status(200).send({
             pass: "Done",

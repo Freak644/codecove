@@ -1,14 +1,15 @@
 import { motion, useMotionValue, useDragControls, animate } from "framer-motion";
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import CommentEl from "./commentContainer";
 
 const CLOSE_THRESHOLD = 220;
 
-export default function SheetMiddleWhare() {
+export default function SheetMiddleWhare({ pID }) {
   const y = useMotionValue(0);
   const controls = useDragControls();
   const scrollRef = useRef(null);
+  const setScroller = useCallback(node => { scrollRef.current = node; }, []);
   const navigate = useNavigate();
 
   const handleDragEnd = (_, info) => {
@@ -31,7 +32,7 @@ export default function SheetMiddleWhare() {
 
   const startDrag = (event) => {
     // Only allow drag if scroll is at top
-    if (scrollRef.current?.scrollTop === 0) {
+    if ((scrollRef.current?.scrollTop ?? 0) <= 0) {
       controls.start(event);
     }
   };
@@ -57,10 +58,9 @@ export default function SheetMiddleWhare() {
 
       {/* Scrollable Content */}
       <div
-        ref={scrollRef}
-        className="h-full w-full overflow-y-auto"
+        className="h-full w-full overflow-hidden"
       >
-        <CommentEl />
+        <CommentEl pID={pID} scrollerRef={setScroller} />
       </div>
     </motion.div>
   );

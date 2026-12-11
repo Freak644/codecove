@@ -9,7 +9,7 @@ const TEXT_CLASSES =
 /**
  * @param {Object} props
  * @param {string} [props.markdown=""] - Raw caption text.
- * @param {number} [props.collapsedLines=2] - Whole lines shown when collapsed (integer).
+ * @param {number|null} [props.collapsedLines=2] - Whole lines shown when collapsed. Pass null for full text.
  * @param {number} [props.lineHeight=1.5] - Must match the applied line-height.
  * @param {string} [props.className=""] - Extra classes for the wrapper.
  */
@@ -24,11 +24,11 @@ export function Caption({
   const measurerRef = useRef(null);
   const contentId = useId();
 
-  const lines = Math.max(1, Math.floor(collapsedLines));
+  const lines = collapsedLines === null ? null : Math.max(1, Math.floor(collapsedLines));
 
   const html = useMemo(() => {
     const raw = marked.parse(markdown ?? "", { async: false, breaks: true });
-    return DOMPurify.sanitize(raw);
+    return DOMPurify.sanitize(raw, { USE_PROFILES: { html: true } });
   }, [markdown]);
 
   // The hidden measurer is never clamped, so its height is always the full
@@ -61,19 +61,19 @@ export function Caption({
     };
   }, [html, measure]);
 
-  const isClamped = !expanded && isOverflowing;
+  const isClamped = lines !== null && !expanded && isOverflowing;
 
   return (
     <div className={`relative ${className}`}>
       {/* Hidden, unclamped copy used only for measuring */}
-      <div
+      {lines !== null && <div
         ref={measurerRef}
         aria-hidden="true"
         inert
         className={`${TEXT_CLASSES} invisible pointer-events-none absolute inset-x-0 top-0`}
         style={{ lineHeight }}
         dangerouslySetInnerHTML={{ __html: html }}
-      />
+      />}
 
       <div
         id={contentId}
@@ -92,7 +92,7 @@ export function Caption({
         dangerouslySetInnerHTML={{ __html: html }}
       />
 
-      {(isOverflowing || expanded) && (
+      {lines !== null && (isOverflowing || expanded) && (
         <button
           type="button"
           aria-expanded={expanded}

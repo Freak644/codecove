@@ -1,241 +1,44 @@
-import React, { Suspense, useEffect, useRef, useState, useContext, useMemo, lazy } from "react"
-import { useParams } from "react-router-dom";
-const EmojiPicker = React.lazy(()=>import("emoji-picker-react"));
-import {toast} from 'react-toastify'
-import { univPostStore, UnivuUserInfo } from "../../../lib/basicUserinfo";
-import { Loader } from "../../../lib/loader";
-import {starAudio} from '../../../utils/sound.js'
-import CommentsContainer from "./comment";
+import { lazy, memo, Suspense, useCallback, useRef, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
-import socket from "../../../utils/socket";
+import { toast } from "react-toastify";
+import { univPostStore, UnivuUserInfo } from "../../../lib/basicUserinfo";
+import { starAudio } from "../../../utils/sound";
+import { KeyBoardSvg, SendSvg } from "../../../utils/SVG/menuSVG";
+import { CrossIcon, SmileEmoji } from "../../../utils/SVG/TODOsvg";
+import { useCursorPages } from "../useCursorPages";
+import CommentsContainer from "./comment";
+import { CommentListSkeleton } from "./commentSkeL";
 
-import {btnContext} from './baseContainer.jsx';
-import { debouncerGlob } from "../../../utils/debounceFun.js";
+const EmojiPicker = lazy(() => import("emoji-picker-react"));
+const CommentRow = memo(CommentsContainer);
+const commentKey = (_, comment) => comment.commentID;
 
+function CommentFooter({ context: { status, error, retry, manualNext, loadMore } }) {
+    return (
+        <div className="h-20 w-full flex justify-center items-center">
+            {status === "more" && <div role="status" aria-label="Loading more comments" className="miniLoader" />}
+            {status === "ready" && manualNext && <button onClick={loadMore} className="text-skin-text">Load more comments</button>}
+            {status === "end" && <p className="text-skin-text/20">No more Comment</p>}
+            {status === "error" && <button onClick={retry} className="text-skin-text">{error} · Retry</button>}
+        </div>
+    );
+}
 
-import CommentSkeleton from "./commentSkeL.jsx";
-import { KeyBoardSvg, PuchiSvg, SendSvg } from "../../../utils/SVG/menuSVG.jsx";
-import { CrossIcon, SmileEmoji } from "../../../utils/SVG/TODOsvg.jsx";
+const components = { Footer: CommentFooter };
 
-
-export default function CommentEl() {
-    const [isEmoji,setEmoji] = useState(false);
-    const [OwnerInfo,setOwnerInfo] = useState({})
-    const toggelBtn = useContext(btnContext);    
-    const [noComments,toggleNoCommetn] = useState(false);
-    const toggleMe = toggelBtn?.setToggel || ((arg) => console.log(arg));
-    let {pID} = useParams();
-    if (!pID) {
-        pID = useContext(paramPost);
+function updateCount(postID, delta) {
+    const { postsById, setUnivPost } = univPostStore.getState();
+    if (postsById[postID]) {
+        setUnivPost({ [postID]: { totalComment: Math.max(0, Number(postsById[postID].totalComment || 0) + delta) } });
     }
-    const isLoader = Loader(stat => stat.isTrue);
-    const [cursor,setCursor] = useState({});
-    const [commentData,setComment] = useState({
-            commentIds: [],
-            commentsById: {}
-        });
-    const [isOver,setOver] = useState(false);
-    const [firstOpen, setFOppen] = useState(true)
-    const commentRef = useRef(null);
-    let {setUnivPost} = univPostStore();
-    const crntPostData = univPostStore(stat=>stat.postsById[pID]) || {};
-    
-    const [canComment,setCanComnt] = useState(true);
+}
 
+function playStar() {
+    starAudio.currentTime = 0;
+    starAudio.play().catch(() => {});
+}
 
-    const {id:uID, avatar} = UnivuUserInfo(stat=>stat.userInfo);
-    let  {toggleLoader}  = Loader();
-
-    function optimizeComment(prevState, newArray, isPush) {
-            const newIds = [...prevState.commentIds];
-            const newById = { ...prevState.commentsById };
-
-            const idsToAdd = [];
-
-            for (const cmnt of newArray) {
-                if (!newById[cmnt.commentID]) {
-                    idsToAdd.push(cmnt.commentID);
-                }
-
-                newById[cmnt.commentID] = {
-                    ...newById[cmnt.commentID],
-                    ...cmnt
-                };
-            }
-
-
-
-            return {
-                commentIds: isPush
-                    ? [...idsToAdd, ...newIds]   // top
-                    : [...newIds, ...idsToAdd],  // bottom
-
-                commentsById: newById
-            };
-    }
-
-    
-    const getComments = async (postID) => {
-        if (isOver) return;
-        toggleLoader(true);
-        try {
-            let rqst = await fetch(`/myServer/readPost/getComment?limit=20&&post_id=${postID}`);
-            let result = await rqst.json();
-            if (result.err) {
-                if (!result.isComment) setCanComnt(result.isComment)
-                throw new Error(result.err);
-            }
-
-            
-                setOwnerInfo(result.OwnerInfo[0]);
-                
-                setCursor(result.cursorObj)
-                if (result.commentrows.length === 0) toggleNoCommetn(true);
-                setComment(prev=>optimizeComment(prev,result.commentrows,false));
-            
-            if (!result.hasMore) {
-                setOver(true);
-            }
-        } catch (error) {
-            toast.error(error.message);
-        }finally{
-            toggleLoader(false);
-        }
-    }
-    const getMoreComments = async (postID) => {
-        logicObj = {
-            isFeching:true
-        }
-        if (isOver) return;
-        if(isLoader) return;
-        toggleLoader(true);
-        try {
-            let rqst = await fetch(`/myServer/readPost/getComment?limit=20&cursorComment_sr=${cursor.cursorComment_sr}&post_id=${postID}`);
-            let result = await rqst.json();
-            if (result.err) throw new Error(result.err);
-            // setComment(prev=>[...prev,...result.commentrows]);
-            setComment(prev=>optimizeComment(prev,result.commentrows,false));
-            setCursor(result.cursorObj)
-            if (result.commentrows.length < 20) {
-                setOver(true);
-            }
-        } catch (error) {
-            toast.warning(error.message);
-        }finally{
-            toggleLoader(false);
-        }
-    }
-    
-    useEffect(()=>{
-        if (commentData?.commentIds?.length > 1) return;
-        // console.log("here");
-        getComments(pID)
-    },[pID]);
-
-    const handleLikes = ({commentID: CId, like}) =>{
-    
-            setComment(prev => {
-                const current = prev.commentsById[CId];
-                if (!current) return prev;
-
-                return {
-                    ...prev,
-                    commentsById: {
-                        ...prev.commentsById,
-                        [CId]: {
-                            ...current,
-                            isLiked: like,
-                            totalLike: like
-                                ? current.totalLike + 1
-                                : current.totalLike - 1
-                        }
-                    }
-                };
-            });
-
-                starAudio.currentTime = 0;
-                starAudio.play();
-        };
-
-
-
-        const handleDelete = (newData) => {
-            let {commentID,post_id} = newData;
-            setComment(prev=>{
-                let {[commentID]:_,...rest} = prev.commentsById;
-                
-                return {
-                    commentIds: prev.commentIds.filter(id=> id !== commentID),
-                    commentsById:rest
-                }
-            })
-            let {totalComment} = postsById[post_id]
-            setUnivPost({
-                [post_id]:{
-                    totalComment: totalComment - 1
-                }
-            })
-        }
-
-    const handleComments = (newData) => {
-                
-                if (crntPostData) {
-                    let {totalComment} = crntPostData;
-                    setUnivPost({
-                    [pID]:{
-                            totalComment: totalComment + 1
-                        }
-                    });
-                }
-            
-                setComment(prev=>optimizeComment(prev,[newData],true));
-            
-            starAudio.currentTime = 0;
-            starAudio.play();
-    }
-
-
-    
-    const handleSubmit = async () => {
-        setEmoji(false)
-        let text = commentRef.current.value
-        try {
-            if (text.length > 400) throw new Error("Comment is too big only 400 L Allow");
-            
-            if(text.length<1) throw new Error("Text.length will be > 0");
-            
-            let rqst = await fetch("/myServer/writePost/addComment",{
-                method:"POST",
-                headers:{
-                    "Content-Type":"application/json"
-                },
-                body:JSON.stringify({text,pID})
-            });
-            let result = await rqst.json();
-            if (result.err) throw new Error(result.err);
-            handleComments(result.pass)
-            starAudio.currentTime = 0;
-            starAudio.play();
-            commentRef.current.value = ""
-        } catch (error) {
-            toast.error(error.message);
-        }
-    }
-
-    const bounceNewComment = useMemo(()=> {
-        return debouncerGlob(handleSubmit);
-    },[])
-    const handleApprove = (comment_id) => {
-        setComment(prev => ({
-            ...prev,
-            ...prev.commentsById,
-            [comment_id]:{
-                isAccepted:true
-            }
-        }))
-    }
-
-    const MODERATION_LEVELS = {
+const MODERATION_LEVELS = {
         0: {
             label: "Relaxed",
             description: "Only extreme abuse is hidden with ****.",
@@ -263,7 +66,7 @@ export default function CommentEl() {
         },
     };
 
-function ModerationWarning(level) {
+function ModerationWarning({ level }) {
   const { label, description, styles } = MODERATION_LEVELS[level];
 
   return (
@@ -277,63 +80,125 @@ function ModerationWarning(level) {
   );
 }
 
-    console.log(commentData);
-    
+
+export default function CommentEl({ pID, scrollerRef }) {
+    const [isEmoji, setEmoji] = useState(false);
+    const [warningOpen, setWarningOpen] = useState(true);
+    const [ownerInfo, setOwnerInfo] = useState({});
+    const [canComment, setCanComment] = useState(true);
+    const [comments, setComments] = useState([]);
+    const seenIDs = useRef(new Set());
+    const [pageAddedRows, setPageAddedRows] = useState(true);
+    const commentRef = useRef(null);
+    const sending = useRef(false);
+    const level = univPostStore(state => state.postsById[pID]?.moderationLevel);
+    const showWarning = warningOpen && MODERATION_LEVELS[level];
+    const avatar = UnivuUserInfo(state => state.userInfo.avatar);
+
+    const readPage = useCallback(async (cursor, signal) => {
+        const params = new URLSearchParams(cursor ?? "");
+        params.set("post_id", pID);
+        params.set("Limit", 20);
+        const response = await fetch(`/myServer/readPost/getComment?${params}`, { signal });
+        const data = await response.json();
+        if (signal.aborted) return null;
+        if (data.isComment === false) {
+            setCanComment(false);
+            return null;
+        }
+        if (!response.ok || data.err) throw new Error(data.err || "Could not load comments");
+        if (cursor == null) setOwnerInfo(data.OwnerInfo?.[0] ?? {});
+        if (!Array.isArray(data.commentrows)) throw new Error("Could not load comments");
+        const incoming = [];
+        for (const comment of data.commentrows) {
+            if (seenIDs.current.has(comment.commentID)) continue;
+            seenIDs.current.add(comment.commentID);
+            incoming.push(comment);
+        }
+        setPageAddedRows(incoming.length > 0);
+        if (incoming.length) setComments(previous => [...previous, ...incoming]);
+        if (!data.hasMore || data.cursorObj?.cursorComment_sr == null) return null;
+        const next = new URLSearchParams({ cursorComment_sr: data.cursorObj.cursorComment_sr });
+        const score = data.cursorObj.cursorScore ?? data.commentrows.at(-1)?.score;
+        if (score != null) next.set("cursorScore", score);
+        return next.toString();
+    }, [pID]);
+
+    const paging = useCursorPages(readPage);
+    const listContext = { ...paging, manualNext: !comments.length || !pageAddedRows };
+
+    const updateComment = useCallback((commentID, changes) => {
+        setComments(previous => previous.map(comment =>
+            comment.commentID === commentID ? { ...comment, ...changes } : comment
+        ));
+    }, []);
+
+    const removeComment = useCallback(commentID => {
+        setComments(previous => previous.filter(comment => comment.commentID !== commentID));
+        updateCount(pID, -1);
+    }, [pID]);
+
+    const handleSubmit = async () => {
+        if (sending.current) return;
+        const input = commentRef.current;
+        const text = input.value;
+        if (!text.trim() || text.length > 400) {
+            toast.error("Enter a comment between 1 and 400 characters.");
+            return;
+        }
+        sending.current = true;
+        setEmoji(false);
+        try {
+            const response = await fetch("/myServer/writePost/addComment", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text, pID }),
+            });
+            const data = await response.json();
+            if (!response.ok || data.err) throw new Error(data.err || "Could not send comment");
+            updateCount(pID, 1);
+            if (commentRef.current !== input) return;
+            seenIDs.current.add(data.pass.commentID);
+            setComments(previous => [data.pass, ...previous.filter(row => row.commentID !== data.pass.commentID)]);
+            if (input.value === text) input.value = "";
+            playStar();
+        } catch (error) {
+            toast.error(error.message);
+        } finally {
+            sending.current = false;
+        }
+    };
     return(
          <div className="underTaker">
             {canComment ? <div 
-             className={`h-full w-full mainInnerCC comment-sheet flex items-center flex-col p-1 touch-none`}>
-                {(firstOpen && Object.keys(crntPostData).length !== 0) && <div className="h-1/15 w-full relative comment-warn">
-                    {ModerationWarning(crntPostData.moderationLevel)}
-                    <p onClick={()=>setFOppen(false)} className="text-amber-200 h-6 flex items-center justify-center w-6 rounded-md border-amber-300 hover:border
+             className={`h-full w-full mainInnerCC comment-sheet flex items-center flex-col p-1 min-h-0`}>
+                {showWarning && <div className="h-1/15 w-full relative comment-warn">
+                    <ModerationWarning level={level} />
+                    <p onClick={()=>setWarningOpen(false)} className="text-amber-200 h-6 flex items-center justify-center w-6 rounded-md border-amber-300 hover:border
                      absolute right-[2%] top-3/10 cursor-pointer duration-300">
                         <CrossIcon/>
                     </p>
                 </div>}
-                <div className={`virtuoso mt-2 relative ${firstOpen ? "h-13/15" : "h-14/15"} w-full bg-black/50 rounded-lg flex items-start justify-start flex-wrap gap-4 `}>
-                    {
-                       (commentData.commentIds.length !== 0 || noComments) ?
-                       <Virtuoso 
-                        style={{
-                            height:"100%",
-                            width:"100%"
-                        }}
-                        className="my-scroll pointer-events-none"
-                        totalCount={commentData.commentIds.length}
-                       
-
-                        itemContent={(index) => {
-                            const comment_id = commentData.commentIds[index];
-                            const cmnt = commentData.commentsById[comment_id];
-                            return (
-                                <div className="h-full w-full flex justify-center">
-                                    <CommentsContainer commentData={cmnt} crntPost={OwnerInfo} likeFun={handleLikes} delComment={handleDelete} acceptFun={handleApprove} />
+                <div className={`virtuoso mt-2 relative ${showWarning ? "h-13/15" : "h-14/15"} w-full bg-black/50 rounded-lg flex items-start justify-start flex-wrap gap-4 `}>
+                    {paging.status === "initial" && comments.length === 0 ? <CommentListSkeleton /> :
+                        comments.length === 0 ? <CommentFooter context={listContext} /> :
+                        <Virtuoso
+                            style={{ height: "100%", width: "100%" }}
+                            className="my-scroll"
+                            scrollerRef={scrollerRef}
+                            data={comments}
+                            computeItemKey={commentKey}
+                            itemContent={(_, comment) => (
+                                <div className="w-full flex justify-center">
+                                    <CommentRow commentData={comment} crntPost={ownerInfo}
+                                        updateComment={updateComment} removeComment={removeComment} />
                                 </div>
-                            )
-                        }}
-
-                        endReached={()=> {
-                            if (!isOver) {
-                                getMoreComments(pID)
-                            }
-                        }}
-                        components={{
-                            Footer: ()=>(
-                                <div className="h-20 w-full flex justify-center items-center">
-                                    {isLoader ? (
-                                        <div className="miniLoader"></div>
-                                    ):(
-                                        <p className="text-skin-text/20">No more Comment</p>
-                                    )}
-                                </div>
-                            )
-                        }}
-                        increaseViewportBy={400}
-                      /> : [...Array(10)].map((_,index)=> (
-                        <div className="p-px w-full" key={index}>
-                            <CommentSkeleton/>
-                        </div>
-                      ))
+                            )}
+                            endReached={paging.loadMore}
+                            components={components}
+                            context={listContext}
+                            increaseViewportBy={200}
+                        />
                     }
                 </div>
                 <div className="w-full h-7/100 absolute bottom-0 shadow rounded-md">
@@ -356,7 +221,7 @@ function ModerationWarning(level) {
                             </Suspense>
                         }
                         
-                        <div className="absolute  right-1/7  text-[20px] flex items-center justify-center cursor-pointer text-white" onClick={()=> {setEmoji(prev=>!prev), toggleMe(true)}}>
+                        <div className="absolute  right-1/7  text-[20px] flex items-center justify-center cursor-pointer text-white" onClick={()=> setEmoji(prev=>!prev)}>
                              {isEmoji ? <KeyBoardSvg/> : <SmileEmoji/>}
                         </div>
                         <div className="avtDiv rounded-full h-10 w-10 relative">
@@ -369,7 +234,7 @@ function ModerationWarning(level) {
                             </textarea>
                         </form>
                         <button
-                        onClick={bounceNewComment}
+                        onClick={handleSubmit}
                         className={`flex items-center justify-center w-15 rounded-md border border-blue-800/50
                     cursor-pointer hover:text-white hover:scale-95 duration-300 bg-indigo-900/50`}
                         

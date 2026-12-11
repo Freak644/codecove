@@ -1,0 +1,55 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+const countFormat = new Intl.NumberFormat(undefined, { notation: "compact" });
+
+export default function MenuProfile({ userInfo }) {
+    const { username, name, bio, avatar } = userInfo;
+    const [stats, setStats] = useState(null);
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        async function loadStats() {
+            try {
+                const response = await fetch(
+                    `/myServer/readUser/getUserInfo?username=${encodeURIComponent(username)}`,
+                    { signal: controller.signal }
+                );
+                if (!response.ok) throw new Error("Profile unavailable");
+                const { userInfo: profile } = await response.json();
+                if (!controller.signal.aborted) setStats(profile ?? {});
+            } catch {
+                if (!controller.signal.aborted) setStats({});
+            }
+        }
+
+        loadStats();
+        return () => controller.abort();
+    }, [username]);
+
+    return (
+        <Link to={`/Lab/${encodeURIComponent(username)}`} aria-label={`View profile for @${username}`}
+            className="block rounded-lg border border-cyan-500/10 bg-indigo-600/10 p-2 text-skin-text hover:bg-indigo-600/20 max-[1025px]:p-1">
+            <div className="flex items-center gap-2 max-[1025px]:justify-center">
+                <img src={avatar || "/myServer/Images/Avtar/default.png"} alt=""
+                    className="size-8 shrink-0 rounded-full object-cover" />
+                <div className="min-w-0 max-[1025px]:hidden">
+                    <p className="truncate text-xs font-semibold">{name || username}</p>
+                    <p className="truncate text-[11px] text-skin-ptext">@{username}</p>
+                    {bio && <p className="truncate text-[11px] text-skin-ptext" title={bio}>{bio}</p>}
+                </div>
+            </div>
+            <div className="mt-2 flex flex-wrap justify-between gap-x-2 text-[11px] max-[1025px]:hidden" aria-busy={stats === null}>
+                {[["Followers", stats?.follower_count], ["Following", stats?.following_count]].map(([label, count]) => (
+                    <span key={label}>
+                        {stats === null
+                            ? <span className="inline-block h-2 w-5 rounded bg-gray-500/30 motion-safe:animate-pulse" />
+                            : count == null ? "—" : countFormat.format(count)} {label}
+                    </span>
+                ))}
+            </div>
+            <span className="mt-1 block text-center text-xs font-semibold max-[1025px]:hidden">View Profile</span>
+        </Link>
+    );
+}

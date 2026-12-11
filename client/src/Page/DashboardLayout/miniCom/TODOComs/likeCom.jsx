@@ -1,95 +1,31 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { univPostStore } from "../../../../lib/basicUserinfo"
-import { HeartOL} from "../../../../utils/SVG/TODOsvg";
-import {starAudio} from '../../../../utils/sound';
-import { debouncerGlob } from "../../../../utils/debounceFun";
+import { useEffect, useRef } from "react";
+import { HeartOL } from "../../../../utils/SVG/TODOsvg";
 import { formatCount } from "../../../../utils/formatCount";
 import { BeatLine, HeartBeat } from "../../../../utils/SVG/menuSVG";
-export default function LikeCom({Data}) {
-    let {setUnivPost} = univPostStore();
-    // const [postInfo,setInfo] = useState({});
-    const contanerRef = useRef(null);
-    let {totalLike, isLiked, post_id,likeCount, totalDislike, isDisliked} = Data || {};
-    
-    // useEffect(()=>{
-    //     setInfo(Data);
-    // },[Data])
-    // useEffect(()=>{
-    //     console.log(postInfo)
-    // },[postInfo])
+import { reactToPost } from "./postReaction";
 
-    const handelCount = ({likeStat}) => {
-        setUnivPost({
-            [post_id]:{
-                totalLike: likeStat ? totalLike + 1 : totalLike -1,
-                totalDislike: isDisliked ? totalDislike - 1 : totalDislike,
-                isDisliked: false,
-                isLiked:likeStat
-            }
-        });
-        // setInfo(prev=>({
-        //     ...prev,
-        //         isLiked:likeStat
-        // }))
-        
-        if (likeStat) {
-            const element = contanerRef.current;
+export default function LikeCom({ Data }) {
+    const { post_id, totalLike, isLiked, likeCount } = Data;
+    const container = useRef(null);
+    const timeout = useRef(null);
+    useEffect(() => () => clearTimeout(timeout.current), []);
 
-                    if (element) {
-                        element.classList.add("starAnimActive");
-                    }
-                const timeout = setTimeout(() => {
-                    const element = contanerRef.current;
-
-                    if (element) {
-                        element.classList.remove("starAnimActive");
-                    }
-
-                    clearTimeout(timeout);
-                }, 1000);
+    function toggleLike() {
+        if (!isLiked) {
+            container.current?.classList.add("starAnimActive");
+            clearTimeout(timeout.current);
+            timeout.current = setTimeout(() => container.current?.classList.remove("starAnimActive"), 1000);
         }
-
-        starAudio.currentTime = 0;
-        starAudio.play();
-  
+        reactToPost(post_id, "like");
     }
 
-    const handleStar = async (post_id, isLiked) => {
-        let likeStat = !isLiked;
-        // console.log(post_id,likeStat)
-        try {
-            if (!post_id) return;
-            handelCount({likeStat})
-            let rqst = await fetch("/myServer/writePost/addStar",{
-                method:"POST",
-                headers:{
-                    "Content-Type": "application/json"
-                },
-                body:JSON.stringify({post_id})
-            })
-            let result = await rqst.json();
-            if (result.err) {
-                throw new Error("Server side error");
-                
-            }
-        } catch (error) {
-            console.log(error);
-        }
-    }
-
-    const starDeboun = useMemo(()=> {
-        return debouncerGlob(handleStar);
-    },[])
-
-    
-    return(
+    return (
         <div className="underTaker cursor-pointer relative">
-             <div className="underTaker gap-1.5 " ref={contanerRef} onClick={()=>starDeboun(post_id,isLiked)}>
-                {!isLiked ? <HeartOL className={"svgicon"}/> : <HeartBeat className={"svgicon text-red-600!"} active/>}
-                            <BeatLine className="beatSVG font-extrabold hidden text-green-600" />
-                    <span>{likeCount ? formatCount(totalLike) : ""}</span>
-                
+            <div className="underTaker gap-1.5" ref={container} onClick={toggleLike}>
+                {isLiked ? <HeartBeat className="svgicon text-red-600!" active /> : <HeartOL className="svgicon" />}
+                <BeatLine className="beatSVG font-extrabold hidden text-green-600" />
+                <span>{likeCount ? formatCount(totalLike) : ""}</span>
             </div>
         </div>
-    )
+    );
 }

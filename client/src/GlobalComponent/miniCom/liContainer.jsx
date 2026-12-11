@@ -4,7 +4,7 @@ export default function MenuLICon ({crntLiInfo, crntTab}) {
     let {expPath, pTxt, svgCom:Icon,svgClass, isDot = false, count = null} = crntLiInfo;
     return(
         <li className={crntTab === expPath ? "activeLiContainer" : ""}>
-            <Link to={`/${expPath}`}>
+            <Link to={`/${expPath}`} aria-label={expPath}>
                 <Icon className={svgClass ? svgClass : "svgAnim"} />
                 <div className="menuTxtDiv">
                     <span>{expPath}</span>

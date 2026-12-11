@@ -1,0 +1,38 @@
+import axios from "axios";
+import { toast } from "react-toastify";
+import { univPostStore } from "../../../../lib/basicUserinfo";
+import { starAudio } from "../../../../utils/sound";
+
+const pending = new Set();
+
+export async function reactToPost(postID, action, onlyLike = false) {
+    const { postsById, setUnivPost } = univPostStore.getState();
+    const post = postsById[postID];
+    if (!post || pending.has(postID) || (onlyLike && post.isLiked)) return;
+    const wasLiked = Boolean(post.isLiked);
+    const wasDisliked = Boolean(post.isDisliked);
+    const isLiked = action === "like" && !wasLiked;
+    const isDisliked = action === "dislike" && !wasDisliked;
+    const previous = {
+        isLiked: post.isLiked, isDisliked: post.isDisliked,
+        totalLike: post.totalLike, totalDislike: post.totalDislike,
+    };
+    pending.add(postID);
+    setUnivPost({ [postID]: {
+        isLiked, isDisliked,
+        totalLike: Math.max(0, Number(post.totalLike || 0) + Number(isLiked) - Number(wasLiked)),
+        totalDislike: Math.max(0, Number(post.totalDislike || 0) + Number(isDisliked) - Number(wasDisliked)),
+    } });
+    try {
+        if (action === "like") {
+            starAudio.currentTime = 0;
+            starAudio.play().catch(() => {});
+        }
+        await axios.post(action === "like" ? "/myServer/writePost/addStar" : "/myServer/writePost/addDislike", { post_id: postID });
+    } catch (error) {
+        if (univPostStore.getState().postsById[postID]) setUnivPost({ [postID]: previous });
+        toast.error(error.response?.data?.err || error.message);
+    } finally {
+        pending.delete(postID);
+    }
+}

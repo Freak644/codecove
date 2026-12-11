@@ -1,142 +1,58 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 const NewsComp = lazy(()=> import("./miniCom/newsTech"));
-import { univPostStore, UnivuUserInfo } from '../../lib/basicUserinfo';
+import { UnivuUserInfo } from '../../lib/basicUserinfo';
 const ChartsEL = lazy(()=>import("./miniCom/miniCharts"))
 import { toggleSlider } from '../../lib/tabToggle';
 import CompAnim from '../../assets/animations/compAnimation'; 
-const PostFeedMGMT = lazy(()=> import("./postFeed"));
+import PostFeedMGMT from "./postFeed";
+import { useCursorPages } from "./useCursorPages";
+import PostSkeleton from "./skeleton/postSkeleton";
 import { toast } from 'react-toastify';
-import { Loader } from '../../lib/loader';
 const NotificaitonMini = lazy(()=>import("../Notification/Components/notificationFeed"));
 import axios from 'axios';
 import NotificationSkeleton from '../Notification/notiSkel';
-export default function HonePage() {
-  const [Posts,setPosts] = useState([]);
-
-  const [isEnd,setEnd] = useState(false)
-  const userInfo = UnivuUserInfo(stat=>stat.userInfo);
-  const crntTab = toggleSlider(stat=>stat.isMiniTab);
-  let {toggleMiniTab} = toggleSlider();
-  let {toggleLoader} = Loader();
-  const [cursor,setCursor] = useState({});
-
-  async function requestNotificationPermission() {
-        if (!("Notification" in window)) {
-            alert("This browser does not support notifications");
-            return;
-        }
-
-        if (Notification.permission === "granted") {
-            console.log("Notification already granted");
-            return;
-        }
-
-        if (Notification.permission === "denied") {
-            alert("You have blocked notifications in browser settings");
-            return;
-        }
-
-        const permission = await Notification.requestPermission();
-
-        if (permission === "granted") {
-            new Notification("EchoNexy",{
-                body:"Notificaiton are now enabled🎉",
-                icon:"https://i.postimg.cc/L4kDbPrj/favicon.png"
-            })
-        } else {
-            console.log("Notification permission denied");
-        }
-    }
-
-  const fetchPost = async () => {
-   
-    try {
-      let rqst = await axios.get("/myServer/readPost/getPost");
-      
-      setPosts(rqst.data.post);
-      setCursor(rqst.data.cursorObj);
-      
-      if (!rqst.data.hasMore) {
-        setEnd(true)
-      }
-      
-      await requestNotificationPermission()
-    } catch (error) {
-      
-       toast.error(error.response.data.err);;
-    }
+async function requestNotificationPermission() {
+  if (!("Notification" in window) || Notification.permission !== "default") return;
+  if (await Notification.requestPermission() === "granted") {
+    new Notification("EchoNexy", {
+      body: "Notifications are now enabled🎉",
+      icon: "https://i.postimg.cc/L4kDbPrj/favicon.png",
+    });
   }
+}
 
-  let isTrue = true
+export default function HomePage() {
+  const [posts, setPosts] = useState([]);
+  const seenIDs = useRef(new Set());
+  const userInfo = UnivuUserInfo(state => state.userInfo);
+  const crntTab = toggleSlider(state => state.isMiniTab);
+  const toggleMiniTab = toggleSlider(state => state.toggleMiniTab);
 
-  useEffect(()=>{
-        if ((Posts && Posts.length === 0) && isTrue) {
-          fetchPost();
-        }
-        console.table(Posts)
-        isTrue = false;
-  },[Posts])
-
-
-
-
-
-  
-  const fetchMorePost = async () => {
-    if (isEnd) return;
-   
-    
-    try {
-      let rqst = await fetch(`/myServer/readPost/getPost?cursorAt=${cursor.cursorAt}&cursorPost_sr=${cursor.cursorPost_sr}`); 
-      let data = await rqst.json();
-      if (data.err) {
-        throw new Error("");
-        
-      }
-
-      if (!data.hasMore) {
-        setEnd(true)
-      }
-
-      setPosts(prev=>[...prev,...data.post]);
-      setCursor(data.cursorObj)
-    } catch (error) {
-      toast.info(error.message)
+  const readPage = useCallback(async (cursor, signal) => {
+    const { data, status } = await axios.get("/myServer/readPost/getPost", {
+      params: cursor == null ? {} : { cursorPost_sr: cursor },
+      signal,
+      validateStatus: status => status === 200 || status === 404,
+    });
+    if (signal.aborted || (status === 404 && data.count === 0)) return null;
+    if (!Array.isArray(data.post)) throw new Error(data.err || "Could not load posts");
+    const incoming = [];
+    for (const post of data.post) {
+      if (seenIDs.current.has(post.post_id)) continue;
+      seenIDs.current.add(post.post_id);
+      incoming.push(post);
     }
-  }
+    if (incoming.length) setPosts(previous => [...previous, ...incoming]);
+    if (cursor == null) requestNotificationPermission().catch(error => toast.error(error.message));
+    return data.hasMore ? data.cursorObj?.cursorPost_sr : null;
+  }, []);
+
+  const paging = useCursorPages(readPage);
     return (
       <div className="underTaker no-copy">
         <div className="leftHome h-full w-full flex-1 lg:flex-2 flex items-center justify-center flex-wrap">
-          <Suspense fallback={<>
-
-             <div className="activst w-full flex justify-center items-center gap-2.5">
-                    {   [1,2,3,4,5].map(index=>{
-                        return(<div key={index} className="flex items-center justify-center gap-2.5">
-                                    <div className="taker flex items-center justify-center gap-2.5">
-                                    <div className="circle h-20 w-20 rounded-full bg-gray-500 animate-pulse"></div>
-                            </div>
-                        </div>)
-                    })
-
-                }
-                </div>
-                {
-                    [1,2,3,4].map(index=>{
-                        return(<div key={index} className="flex items-start flex-col gap-2">
-                                <div className="ownInfo w-40 h-5 rounded-lg bg-gray-500 animate-pulse"></div>
-                                <div className="imgCOn w-105 h-100 bg-gray-500 animate-pulse rounded-lg"></div>
-                                <div className="caption flex items-center w-26 justify-start flex-wrap gap-2">
-                                    <p className="w-25 h-5 bg-gray-500 rounded-lg animate-pulse"></p>
-                                    <p className="w-22 h-5 bg-gray-500 rounded-lg animate-pulse"></p>
-                                    <p className="w-20 h-5 bg-gray-500 rounded-lg animate-pulse"></p>
-                                </div>
-                        </div>)
-                    })
-                }
-          
-          </>} >
-              <PostFeedMGMT posts={Posts} fetcher={fetchMorePost} isEnd={isEnd} />
-          </Suspense>
+          {paging.status === "initial" ? <PostSkeleton /> :
+            <PostFeedMGMT posts={posts} paging={paging} />}
         </div>
 
         <div className="rightHome flex-1 h-full mr-5 p-2 bg-linear-to-br

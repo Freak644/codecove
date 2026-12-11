@@ -81,19 +81,19 @@ export default function GetTag ({setTab}) {
     
 
     return(
-        <div className="h-9/10 border border-gray-800 bg-violet-950/2 p-2! w-full flex items-center flex-col rounded-lg relative">
-                <div className="headingContainer h-1/4   w-full text-skin-text">
+        <div className="gap-2 border border-gray-800 bg-violet-950/2 p-2! w-full flex items-center flex-col rounded-lg relative">
+                <div className="headingContainer w-full text-skin-text">
                     <p><span className="text-purple-700">#</span> Tags</p>
                     
                 </div>
-                <div className="h-1/2 w-full  text-skin-text p-1 pl-1 pr-2.5 flex items-start gap-5">
-                    <input onKeyUp={(evnt)=>getTags(evnt.target.value)} type="text" placeholder="# Type to get..."  className="border pl-2.5 border-purple-500/40 rounded-md w-1/2 "/>
+                <div className="flex w-full items-center gap-2 text-skin-text">
+                    <input onKeyUp={(evnt)=>getTags(evnt.target.value)} type="text" placeholder="# Type to get..."  className="border pl-2.5 border-purple-500/40 rounded-md flex-1 min-w-0 py-1"/>
                     <button className="p-1 bg-violet-900/30 rounded-md HoverMe" onClick={()=>setTab(false)}>{isCalling ? <div className="miniLoader"/>: "Go back"}</button>
                 </div>
-                <div className="tags h-1/3 w-[35vw] gap-2.5 p-1.5 flex items-center flex-row my-scroll-x absolute left-1 bottom-2">
+                <div className="tags my-scroll flex max-h-32 w-full flex-wrap items-center gap-2.5 p-1.5">
                     {
                        tags.length===0 ? <p className="miniLoader"></p> : tags.map((obj,index) => (
-                            <div key={index} onClick={()=>handleSelecting(index)} className="shrink-0 tagsHolder HoverMe flex items-center justify-center text-skin-text">
+                            <div key={index} onClick={()=>handleSelecting(index)} className="max-w-full wrap-anywhere tagsHolder HoverMe text-skin-text">
                                 <span className="text-purple-700">#</span>
                                     {obj.tag_name}
                             </div>

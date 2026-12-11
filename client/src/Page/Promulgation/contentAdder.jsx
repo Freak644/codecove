@@ -1,13 +1,12 @@
-import { useState } from "react";
 import { Content, DeleteForever } from "../../utils/SVG/menuSVG";
 import DragDropBox from "./dropBox.jsx";
-import { CodeBlock, DangerHIcon, ImageIcon, LinkIcon, PenCileIcon, PollIcon } from "../../utils/SVG/TODOsvg";
+import { CodeBlock, LinkIcon, PenCileIcon, PollIcon } from "../../utils/SVG/TODOsvg";
 import { usePostStore } from "../../lib/basicUserinfo.js";
 import { toast } from "react-toastify";
 
 export default function ContentAdder () {
     const image_url = usePostStore(stat=> stat.postOBJ.images_url) || [] ;
-    const postType = usePostStore(stat => stat.postOBJ.postType) || "";
+    const uploadingAttachments = usePostStore(state => state.postOBJ.uploadingAttachments);
     const {setPostOBJ} = usePostStore();
 
     const replaceFile = (index) => {
@@ -16,7 +15,7 @@ export default function ContentAdder () {
         inpCon.accept = "image/*";
         inpCon.multiple = false;
 
-        const allowTypes = ["png", "jpeg", "jpg"]
+        const allowTypes = ["png", "jpeg", "jpg", "webp"]
 
         inpCon.addEventListener("change", (e)=> {
             const file = e.target.files?.[0];
@@ -58,26 +57,18 @@ export default function ContentAdder () {
     
 
     return(
-        <div className="h-6/10 rounded-lg gap-2 border border-gray-800 bg-blue-950/10 p-2.5! w-full flex items-center flex-col!">
-            <div className="h-2/10 w-full">
-                <p className="porUserInfo p-2.4 h-1/2 w-full flex items-start flex-row text-skin-text font-bold gap-2.5">
+        <div className="rounded-lg gap-2 border border-gray-800 bg-blue-950/10 p-2.5! w-full flex items-center flex-col!">
+            <div className="w-full">
+                <p className="porUserInfo w-full flex items-start flex-row text-skin-text font-bold gap-2.5">
                     <Content className="text-green-500"/> Add Content
                 </p>
-                <p className="p-2.4 h-1/2 w-full flex items-start flex-row text-skin-ptext/80 text-sm font-light gap-2.5">
-                    Add images,  code snippets,  links or a combination.
+                <p className="w-full flex items-start flex-row text-skin-ptext/80 text-sm font-light gap-2.5">
+                    Attach images. Add links or code in the Markdown editor.
                 </p>
             </div>
-            <div className="h-4/10 w-full adderBoxContainer">
-                <div className="adderBox HoverMe " onClick={()=>{
-                    if (postType !== "moment") {
-                        toast.info("Only for Moment Type posts ")
-                    }}}>
-                    { postType === "moment" ? <DragDropBox inHidden={true}/> :<>
-                    <div><ImageIcon className="imgIcon"/> Image</div>
-                    <p>Upload or drag and drop</p> 
-                    </>
-                    }
-                    
+            <div className="w-full flex-wrap adderBoxContainer">
+                <div className="adderBox HoverMe">
+                    <DragDropBox/>
                 </div>
                 <div className="adderBox HoverMe" onClick={()=>{
                     if (postType !== "project") {
@@ -97,20 +88,26 @@ export default function ContentAdder () {
                 </div>
             </div>
                        
-            <div className="imgMGmtContainer flex items-start flex-row h-4/10 w-full border my-scroll border-gray-900 rounded-lg">
+            <div className="my-scroll flex min-h-16 max-h-64 w-full flex-wrap items-center gap-2 rounded-lg border border-gray-900 p-1.5">
                 {   
                     image_url.length !== 0 ? image_url.map((imgFile,index)=>(
-                        <div key={index} className="attachmentHolder relative h-full w-auto ">
-                            <div className="imgInfoPrev">
-                                <img className="dybtn" src={imgFile.preview} title={imgFile.file.name} alt="" />
-                                    <button className="dybtn" onClick={()=>replaceFile(index)}><PenCileIcon className="dybtn"/></button>
-                                    <button className="dybtn" onClick={()=> deleteImage(index)}><DeleteForever className="dybtn"/></button>
+                        <div key={imgFile.preview} className="flex shrink-0 flex-col items-center rounded-lg border border-gray-800">
+                            <div className="relative">
+                                <img className="h-16 w-24 rounded-t-lg object-contain" src={imgFile.preview} title={imgFile.file.name} alt={imgFile.file.name} />
+                                {uploadingAttachments?.includes(imgFile) && (
+                                    <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-t-lg bg-black/75 text-xs text-white">
+                                        <span aria-hidden="true" className="size-5 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" />
+                                        <span>Uploading<span className="sr-only"> {imgFile.file.name}</span>…</span>
+                                    </div>
+                                )}
                             </div>
-
-                            <div className="abLdiv absolute w-2/10  border border-gray-800/70 bottom-0 left-4/10"/>
+                            <div className="flex w-full text-skin-text">
+                                <button type="button" className="dybtn grid min-h-11 flex-1 place-items-center" aria-label={`Replace ${imgFile.file.name}`} onClick={()=>replaceFile(index)}><PenCileIcon /></button>
+                                <button type="button" className="dybtn grid min-h-11 flex-1 place-items-center" aria-label={`Remove ${imgFile.file.name}`} onClick={()=>deleteImage(index)}><DeleteForever /></button>
+                            </div>
                         </div>
                     )) :
-                            <p title="Add something to see the preview" className="mt-3 ml-[12vw] text-skin-ptext/80">Nothing there to preview</p> 
+                            <p title="Add something to see the preview" className="mx-auto text-center text-skin-ptext/80">Nothing there to preview</p> 
                 }
 
             </div>

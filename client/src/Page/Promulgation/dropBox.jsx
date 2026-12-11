@@ -1,18 +1,18 @@
 import { motion } from 'framer-motion';
-import { useCallback, useEffect} from 'react';
+import { useCallback} from 'react';
 import {useDropzone} from 'react-dropzone';
 import {toast} from 'react-toastify'
 
 import { usePostStore } from '../../lib/basicUserinfo';
 import { ImageIcon } from '../../utils/SVG/TODOsvg';
-export default function DragDropBox({inHidden}) {
+export default function DragDropBox() {
 
 
     const onDrop = useCallback((acceptedFiles) => {
-        if (acceptedFiles.length > 5) return toast.info("You can only attach 5 file in single Post")
-        const allowTypes = ["png", "jpeg", "jpg"];
+        if (acceptedFiles.length + usePostStore.getState().postOBJ.images_url.length > 5) return toast.info("You can only attach 5 file in single Post")
+        const allowTypes = ["png", "jpeg", "jpg", "webp"];
       
-        const maxSize = 3 * 1024 * 1024; // 5MB per file
+        const maxSize = 3 * 1024 * 1024;
 
         const validFiles = [];
         const errors = [];
@@ -62,7 +62,7 @@ export default function DragDropBox({inHidden}) {
 
 
 return (
-  <div className={`${inHidden ? "hidden" : "flex"} h-full w-full relative items-start justify-center`}>
+  <div className="flex h-full w-full relative items-start justify-center">
 
     {<motion.div
       {...getRootProps()}

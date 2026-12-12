@@ -1,6 +1,5 @@
 import { completeRequest } from "../../../../Controllers/src/middleware/progressTracker.js";
 import { readPosts, addTags } from "./queries.js";
-import { applyLikeCache } from "./likes.js";
 
 export async function GetPostForFeed(req, res) {
     try {
@@ -12,7 +11,7 @@ export async function GetPostForFeed(req, res) {
 
         const posts = rows.slice(0, limit);
         await addTags(posts);
-        await applyLikeCache(posts, userId);
+        for (const post of posts) post.isLiked = Boolean(post.isLiked);
 
         return res.status(200).send({
             pass: "Found",

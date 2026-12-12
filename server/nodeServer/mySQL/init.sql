@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS posts (
   caption TEXT,
   moderationLevel TINYINT NOT NULL,
   visibility VARCHAR(10) NOT NULL DEFAULT "public",
+  totalViews BIGINT UNSIGNED NOT NULL DEFAULT 0,
   totalLike BIGINT DEFAULT 0,
   totalComment BIGINT DEFAULT 0,
   totalDislike BIGINT DEFAULT 0,
@@ -132,13 +133,28 @@ CREATE TABLE IF NOT EXISTS posts (
   likeCount BOOLEAN DEFAULT 1,
   canSave VARCHAR(50) DEFAULT "Everyone",
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  status VARCHAR(10) NOT NULL DEFAULT "publiced",
+  status VARCHAR(10) NOT NULL DEFAULT "published",
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
   INDEX idx_user_id (user_id),
   INDEX idx_feed_cursor (visibility, post_sr DESC),
-  INDEX idx_moments (visibility, post_moment)
+  INDEX idx_moments (visibility, post_moment),
+  explore_public TINYINT GENERATED ALWAYS AS (visibility IN ('public','1') AND status IN ('published','publiced')) VIRTUAL,
+  explore_score BIGINT GENERATED ALWAYS AS (COALESCE(totalLike,0) + 2 * COALESCE(totalComment,0) + 3 * COALESCE(totalSave,0)) VIRTUAL,
+  INDEX idx_explore_trending (explore_public, explore_score DESC, post_sr DESC),
+  INDEX idx_explore_latest (explore_public, post_sr DESC),
+  INDEX idx_explore_week (explore_public, created_at),
+  FULLTEXT INDEX ft_explore_caption (caption)
 );
 
+
+CREATE TABLE post_views (
+    post_id CHAR(36) NOT NULL,
+    user_id CHAR(36) NOT NULL,
+    watch_source ENUM('feed','detail') NOT NULL DEFAULT 'detail',
+    PRIMARY KEY (post_id, user_id),
+    FOREIGN KEY (post_id) REFERENCES posts(post_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
 
 CREATE TABLE IF NOT EXISTS likes (
   like_id BIGINT AUTO_INCREMENT PRIMARY KEY,

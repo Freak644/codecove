@@ -1,3 +1,4 @@
+import { publicExplorePost } from "../postAccess.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 
@@ -13,8 +14,8 @@ export const GetPostForExport = async (rkv, rspo) => {
     try {
         let [rows] = await database.query(`SELECT
             p.post_id, p.post_sr, p.user_id, p.images_url,
-            p.visibility FROM posts p
-            WHERE p.visibility IN ('public','1')
+            p.visibility FROM posts p JOIN users u ON u.user_id = p.user_id
+            WHERE ${publicExplorePost}
             AND (? IS NULL OR post_sr < ?)
             
             ORDER BY p.post_sr DESC LIMIT ?`, [cursorPost_sr, cursorPost_sr, limit + 1]);

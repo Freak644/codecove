@@ -63,12 +63,14 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
             const response = await fetch(endpoints[action], {
                 method: action === "delete" ? "DELETE" : "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(action === "accept" ? { commentID } : { commentID, post_id }),
+                body: JSON.stringify(action === "accept" ? { commentID } : { commentID, post_id,
+                    ...(action === "like" && { active: !isLiked }),
+                }),
             });
             const data = await response.json();
             if (!response.ok || data.err) throw new Error(data.err || "Comment action failed");
             if (action === "like") {
-                updateComment(commentID, { isLiked: !isLiked, totalLike: Math.max(0, Number(totalLike) + (isLiked ? -1 : 1)) });
+                updateComment(commentID, { isLiked: data.isLiked, totalLike: data.totalLike });
                 starAudio.currentTime = 0;
                 starAudio.play().catch(() => {});
             } else {

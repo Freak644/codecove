@@ -19,17 +19,20 @@ const discoverLiArray = [
     },
     {
         expPath:"Trending",
+        to:"/Explore?sort=trending",
         pTxt:"What's hot in dev",
         svgCom:FireSvg,
         isDot:true
     },
     {
         expPath:"Projects",
+        to:"/Explore?type=project",
         pTxt:"Open Source & side projects",
         svgCom:CodeBlock
     },
     {
         expPath:"Articles",
+        to:"/Explore?type=article",
         pTxt:"Read & share knowledge",
         svgCom:FileSvg
     },

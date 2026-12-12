@@ -1,7 +1,6 @@
 import { visibleToViewer } from "../postAccess.js";
 // import { clearConfig } from "isomorphic-dompurify";
 import { database } from "../../../Controllers/myConnectionFile.js";
-import redis from "../../../Controllers/src/config/redis.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 // import { sendTokenRequest } from "arctic/dist/request.js";
 
@@ -169,56 +168,9 @@ export const getComment = async (rkv, rspo) => {
         const last = commentrows.at(-1);
         const cursorObj = last ? { cursorComment_sr: last.cursorSerial, cursorScore: last.score } : null;
 
-        /* =========================
-           REDIS PIPELINE
-        ========================== */
-
-        const pipeline = redis.multi();
-
-        commentrows.forEach((row) => {
-            const commentSet = `post:commentLike:set:${row.commentID}`
-            const cLikeCount = `post:commentLike:like:${row.commentID}`
-            
-            pipeline.get(cLikeCount);
-            pipeline.sIsMember(commentSet, user_id);
-        });
-
-        const results = await pipeline.exec();
-
-        /* =========================
-           Floating Data
-        ========================== */
-
-        let z = 0;
-        const hydratePipeline = redis.multi();
-        let needHydration = false;
-
-        commentrows = commentrows.map(({ cursorSerial, ...comment }) => {
-
-            let totalLikeRedis = results[z++];
-            let isLikedRedis = results[z++];
-
-            const commentSet = `post:commentLike:set:${comment.commentID}`
-            const cLikeCount = `post:commentLike:like:${comment.commentID}`
-            if (totalLikeRedis === null) {
-               needHydration = true;
-               hydratePipeline.set(cLikeCount,comment.totalLike);
-               if (comment.isLiked) {
-                    hydratePipeline.sAdd(commentSet,user_id) ;
-               }
-               isLikedRedis = comment.isLiked;
-               totalLikeRedis = comment.totalLike;
-            }
-
-            return {
-                ...comment,
-                totalLike: Number(totalLikeRedis),
-                isLiked: Boolean(isLikedRedis)
-            };
-        });
-        if (needHydration) {
-            await hydratePipeline.exec();
-        }
+        commentrows = commentrows.map(({ cursorSerial, ...comment }) => ({
+            ...comment, isLiked: Boolean(comment.isLiked), totalLike: Number(comment.totalLike),
+        }));
 
         rspo.status(200).send({
             pass: "Done",

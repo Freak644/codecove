@@ -3,9 +3,10 @@ import { database } from "../../../../Controllers/myConnectionFile.js";
 export async function readPosts(userId, cursor, pageSize) {
     const [rows] = await database.query(`
         SELECT p.post_id, p.post_sr, p.user_id, p.images_url, p.caption, p.visibility,
-               p.totalLike, p.totalComment, p.totalDislike, p.totalSave, p.post_moment,
+               p.totalViews, p.totalLike, p.totalComment, p.totalDislike, p.totalSave, p.post_moment,
                p.canComment, p.likeCount, p.canSave, p.moderationLevel,
                u.username, u.avatar, u.name AS ownerName,
+               EXISTS (SELECT 1 FROM post_views v WHERE v.post_id = p.post_id AND v.user_id = ?) AS hasWatched,
                (f.follower_id IS NOT NULL) AS isFollowing,
                (li.user_id IS NOT NULL) AS isLiked,
                (sp.user_id IS NOT NULL) AS isSaved,
@@ -21,7 +22,7 @@ export async function readPosts(userId, cursor, pageSize) {
         WHERE p.visibility = 'public' AND (? IS NULL OR p.post_sr < ?)
         ORDER BY p.post_sr DESC
         LIMIT ?
-    `, [userId, userId, userId, userId, userId, cursor, cursor, pageSize]);
+    `, [userId, userId, userId, userId, userId, userId, cursor, cursor, pageSize]);
     return rows;
 }
 

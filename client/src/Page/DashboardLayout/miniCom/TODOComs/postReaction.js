@@ -28,7 +28,15 @@ export async function reactToPost(postID, action, onlyLike = false) {
             starAudio.currentTime = 0;
             starAudio.play().catch(() => {});
         }
-        await axios.post(action === "like" ? "/myServer/writePost/addStar" : "/myServer/writePost/addDislike", { post_id: postID });
+        const { data } = await axios.post(action === "like" ? "/myServer/writePost/addStar" : "/myServer/writePost/addDislike", {
+            post_id: postID, active: action === "like" ? isLiked : isDisliked,
+        });
+        if (univPostStore.getState().postsById[postID] && typeof data.isDisliked === "boolean") {
+            setUnivPost({ [postID]: {
+                isLiked: data.isLiked, isDisliked: data.isDisliked,
+                totalLike: data.totalLike, totalDislike: data.totalDislike,
+            } });
+        }
     } catch (error) {
         if (univPostStore.getState().postsById[postID]) setUnivPost({ [postID]: previous });
         toast.error(error.response?.data?.err || error.message);

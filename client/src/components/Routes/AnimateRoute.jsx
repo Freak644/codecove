@@ -24,7 +24,7 @@ export default function AnimateRoute({location}) {
                   <PageTransition location={background || location} key={(background || location).pathname} shouldAnimat={shouldAnimate} >
                     <Routes location={background || location}>
                         <Route path='/' element={<Suspense fallback={<HomeSkeleton/>}>
-                            <HomePage/>
+                            <HomePage trackWatches={!background} />
                         </Suspense>} />
 
                         {/* <Route path='/Commit' element={<Suspense fallback={null}>
@@ -36,7 +36,7 @@ export default function AnimateRoute({location}) {
                         </Suspense>} />
 
                         <Route path='/post/:pID' element={<Suspense fallback={<POSTSkeloten/>}>
-                            <PostANDComment/>
+                            <PostANDComment trackWatches={!background} />
                         </Suspense>} />
 
                         <Route path='/Explore' element={<Suspense fallback={<ExplorSkel/>}>

@@ -1,5 +1,6 @@
 import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import PostMedia from "./miniCom/postMedia";
+import { usePostWatch } from "../../hooks/usePostWatch";
 import TODOList from "./miniCom/TODOCompunent";
 const MiniDropDown = lazy(()=> import("./miniCom/threedotDropDown"));
 import { univPostStore } from "../../lib/basicUserinfo";
@@ -8,7 +9,8 @@ import { ThreeDot } from "../../utils/SVG/menuSVG";
 import { Caption } from "./showCaption";
 
 
-function PostsCon({posts}) {
+function PostsCon({posts, watchSource}) {
+    const watchRef = usePostWatch(posts.post_id, watchSource);
     let {caption,canComment,images_url,canSave, ownerName, tags,post_id,username,avatar,post_moment,likeCount, isLiked,visibility,totalLike,id,isFollowing} = posts;
     const [isDropDown, setDropDown] = useState(false);
     const menuRef = useRef(null);
@@ -31,7 +33,7 @@ function PostsCon({posts}) {
         
             <>
 
-                <div key={post_id} className="flex items-start flex-col h-auto gap-3 w-120 rounded-lg m-3 relative">
+                <div ref={watchRef} key={post_id} className="flex items-start flex-col h-auto gap-3 w-120 rounded-lg m-3 relative">
                     <div className="singlePost text-skin-text rounded-xl w-full flex items-center flex-col gap-2 p-4">
                         <div className="ownerInfo h-12 flex items-center justify-center gap-2.5 w-full">
                             <div className="imgDiv rounded-full h-10 w-10 ">

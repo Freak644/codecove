@@ -1,6 +1,5 @@
 import { visibleToViewer } from "../postAccess.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
-import redis from "../../../Controllers/src/config/redis.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 export { GetPostForFeed } from "./getPostFeed/index.js";
 
@@ -11,33 +10,27 @@ export const getPost = async (rkv, rspo) => {
     let {post_id} = rkv.query;
     try {
         if (!post_id || post_id.length !== 21) return rspo.status(400).send({err:"Link is Broken"});
-        let [row] = await database.query(`SELECT p.post_id, p.post_sr, p.user_id, p.images_url, p.caption, p.moderationLevel, p.visibility, p.totalComment, p.totalSave, p.post_moment, p.canComment, p.likeCount, p.canSave,
+        let [row] = await database.query(`SELECT p.post_id, p.post_sr, p.user_id, p.images_url, p.caption, p.moderationLevel, p.visibility, p.totalViews, p.totalLike, p.totalDislike, p.totalComment, p.totalSave, p.post_moment, p.canComment, p.likeCount, p.canSave,
                         u.username, u.avatar, u.user_id,
                         u.name as ownerName,
+                        EXISTS (SELECT 1 FROM post_views v WHERE v.user_id = ? AND v.post_id = p.post_id) AS hasWatched,
+                        EXISTS (SELECT 1 FROM savePost s WHERE s.user_id = ? AND s.post_id = p.post_id) AS isSaved,
+                        EXISTS (SELECT 1 FROM likes l WHERE l.user_id = ? AND l.post_id = p.post_id) AS isLiked,
+                        EXISTS (SELECT 1 FROM dislikes d WHERE d.user_id = ? AND d.post_id = p.post_id) AS isDisliked,
                         EXISTS (
                         SELECT 1 FROM follows 
                         WHERE follower_id = ?
                         AND following_id = u.user_id) AS isFollowing FROM posts p
                         INNER JOIN users u ON u.user_id = p.user_id
-                        WHERE p.post_id = ? AND ${visibleToViewer}`,[crntUser,post_id,crntUser,crntUser]);
+                        WHERE p.post_id = ? AND ${visibleToViewer}`,[crntUser,crntUser,crntUser,crntUser,crntUser,post_id,crntUser,crntUser]);
         if (row.length !== 1) return rspo.status(400).send({err:"Something went wrong"});
         const [tagRow] = await database.query(`
             SELECT pt.post_id, t.tag_id, t.tag_name FROM post_tags AS pt
             INNER JOIN tags AS t ON t.tag_id = pt.tag_id WHERE pt.post_id = ?`, [post_id])
         row[0].tags = tagRow
-        // console.log("i ma here");
-        if (row[0].likeCount) {
-            const setkey = `post:likes:set:${post_id}`;
-            const countKey = `post:likes:count:${post_id}`;
-            
-            row[0].totalLike = await redis.get(countKey);
-            row[0].isLiked = await redis.sIsMember(setkey,crntUser);
-        } else {
-            row[0].totalLike = 0;
-            row[0].totalComment = 0;
-        }
- 
-        
+        row[0].isLiked = Boolean(row[0].isLiked);
+        if (!row[0].likeCount) row[0].totalLike = null;
+
         rspo.status(200).send({pass:row[0]})
     } catch (error) {
         // console.log(error.message);

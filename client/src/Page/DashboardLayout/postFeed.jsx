@@ -10,7 +10,7 @@ function FeedFooter({ context: { status, error, retry } }) {
         <div className="Logotxt flex items-center justify-center w-full">
           <i className="bx bxs-check-circle text-5xl transition-all duration-500 ease-in-out bg-size-[200%_200%] bg-linear-to-tl from-pink-500 via-purple-500 to-yellow-500 bg-clip-text text-transparent" />
           <h2 className="font-bold text-2xl transition-all duration-500 ease-in-out bg-size-[200%_200%] bg-linear-to-tl from-pink-500 via-purple-500 to-yellow-500 bg-clip-text text-transparent">
-            You Watch All Posts
+            No More Posts
           </h2>
         </div>
       )}
@@ -20,11 +20,11 @@ function FeedFooter({ context: { status, error, retry } }) {
 
 const components = { Footer: FeedFooter };
 const postKey = (_, post) => post.post_id;
-const renderPost = (_, post) => (
-  <div className="w-full flex justify-center"><PostsCon posts={post} /></div>
+const renderPost = (_, post, context) => (
+  <div className="w-full flex justify-center"><PostsCon posts={post} watchSource={context.trackWatches ? "feed" : null} /></div>
 );
 
-export default function PostFeedMGMT({ posts, paging }) {
+export default function PostFeedMGMT({ posts, paging, trackWatches }) {
   if (!posts.length) return <FeedFooter context={paging} />;
   return (
     <Virtuoso
@@ -35,7 +35,7 @@ export default function PostFeedMGMT({ posts, paging }) {
       itemContent={renderPost}
       endReached={paging.loadMore}
       components={components}
-      context={paging}
+      context={{ ...paging, trackWatches }}
       increaseViewportBy={400}
     />
   );

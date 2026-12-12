@@ -109,7 +109,7 @@ export default function ChangePassword({toggle}) {
                 headers:{
                     "Content-Type":"application/json"
                 },
-                method:"PUT",
+                method:"PATCH",
                 body:JSON.stringify({pass,conPass,token})
             })
             let result = await rqst.json();

@@ -47,7 +47,7 @@ export default function MyApp() {
   const location = useLocation();
   const isChecking = useRouteCheck(location.pathname, toggleLoader);
 
-  const uID = UnivuUserInfo((stat) => stat.userInfo?.id);
+  const uID = UnivuUserInfo((stat) => stat.userInfo?.user_id);
   useSocketManager(socket, uID);
 
   const { fileURL } = mngCrop();

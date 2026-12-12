@@ -21,7 +21,7 @@ async function requestNotificationPermission() {
   }
 }
 
-export default function HomePage() {
+export default function HomePage({ trackWatches }) {
   const [posts, setPosts] = useState([]);
   const seenIDs = useRef(new Set());
   const userInfo = UnivuUserInfo(state => state.userInfo);
@@ -52,7 +52,7 @@ export default function HomePage() {
       <div className="underTaker no-copy">
         <div className="leftHome h-full w-full flex-1 lg:flex-2 flex items-center justify-center flex-wrap">
           {paging.status === "initial" ? <PostSkeleton /> :
-            <PostFeedMGMT posts={posts} paging={paging} />}
+            <PostFeedMGMT posts={posts} paging={paging} trackWatches={trackWatches} />}
         </div>
 
         <div className="rightHome flex-1 h-full mr-5 p-2 bg-linear-to-br

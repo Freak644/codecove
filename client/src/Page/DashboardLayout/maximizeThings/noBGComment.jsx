@@ -3,18 +3,18 @@ import PostsCon from "../postContainer";
 import PostSkeleton from "../skeleton/postSkeleton";
 import { useCurrentPost } from "./useCurrentPost";
 
-function StandalonePost({ postID }) {
+function StandalonePost({ postID, trackWatches }) {
     const { post, error, retry } = useCurrentPost(postID);
     return (
         <div className="underTaker p-10!">
-            {post ? <PostsCon posts={post} /> : error ?
+            {post ? <PostsCon posts={post} watchSource={trackWatches ? "detail" : null} /> : error ?
                 <button onClick={retry} className="text-skin-text">{error} · Retry</button> :
                 <PostSkeleton />}
         </div>
     );
 }
 
-export default function PostANDComment() {
+export default function PostANDComment({ trackWatches }) {
     const { pID } = useParams();
-    return <StandalonePost key={pID} postID={pID} />;
+    return <StandalonePost key={pID} postID={pID} trackWatches={trackWatches} />;
 }

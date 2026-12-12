@@ -5,6 +5,7 @@ import TODOList from "../miniCom/TODOCompunent";
 import { Caption } from "../showCaption";
 import SheetMiddleWhare from "./slideMiddleWr";
 import PostSkeleton from "../skeleton/postSkeleton";
+import { usePostWatch } from "../../../hooks/usePostWatch";
 import { useCurrentPost } from "./useCurrentPost";
 
 import PostMedia from "../miniCom/postMedia";
@@ -16,13 +17,14 @@ export default function MaximizeContainer({ pramPost }) {
 
 function PostDialog({ pID }) {
     const { post: crntPostData, error, retry } = useCurrentPost(pID);
+    const watchRef = usePostWatch(crntPostData?.post_id, "detail");
     const hasImages = crntPostData?.images_url?.length > 0;
     const navigate = useNavigate();
     const [isFull, setFull] = useState(false);
     return(
             <div className="underTaker" onClick={event => { if (event.target === event.currentTarget) navigate(-1); }}>
                 
-                <div className="commentAndImage h-9/10 w-5/6 rounded-lg p-2 flex items-center justify-center flex-wrap" style={{backgroundColor: "rgb(9, 9, 29)" }}>
+                <div ref={watchRef} className="commentAndImage h-9/10 w-5/6 rounded-lg p-2 flex items-center justify-center flex-wrap" style={{backgroundColor: "rgb(9, 9, 29)" }}>
                    
                     <div className="ImageCon flex-1  flex items-center flex-col h-full relative transition-all duration-200 ">
                         {hasImages && (isFull ? <ZoomOutSvg className={`absolute bottom-2 right-2 z-20 text-skin-ptext text-4xl bg-black p-2 cursor-pointer rounded-full`} onClick={()=>setFull(prev=>!prev)} /> : <ZoomSvg className={`absolute bottom-2 right-2 z-20 text-skin-ptext text-4xl bg-black p-2 cursor-pointer rounded-full`} onClick={()=>setFull(prev=>!prev)} />)}

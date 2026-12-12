@@ -13,7 +13,7 @@ export default function MyProfile({validation}) {
     const {finalIMG,setURL} = mngCrop();
     const {username} = useParams();
     let {toggleLoader} = Loader();
-    const uID = UnivuUserInfo(stat=>stat.userInfo?.id);
+    const uID = UnivuUserInfo(stat=>stat.userInfo?.user_id);
 
     const handelImg = evnt=>{
         let myFIle = evnt.target.files[0];
@@ -32,7 +32,7 @@ export default function MyProfile({validation}) {
         toggleLoader(true);
         try {
             let formData = new FormData();
-            formData.append("avatar",img);
+            formData.append("file",img);
             let rqst = await fetch("/myServer/writeUser/changeDP",{
                 method:"PUT",
                 body:formData
@@ -54,9 +54,12 @@ export default function MyProfile({validation}) {
     },[finalIMG])
 
     useEffect(()=>{
-        let {id:user_id} = crntData;
+        const { user_id } = crntData;
+        if (!user_id) return;
         
-        socket.emit("joinProfile",user_id);
+        const joinProfile = () => socket.emit("joinProfile", user_id);
+        socket.on("connect", joinProfile);
+        if (socket.connected) joinProfile();
         
         let handleChangeBio = (data)=>{
             if (user_id !== data.user_id) return;
@@ -94,12 +97,13 @@ export default function MyProfile({validation}) {
         socket.on("fnf",handleFollow);
 
         return ()=>{
-            socket.emit("leaveProfile",user_id);
+            socket.off("connect", joinProfile);
+            if (socket.connected) socket.emit("leaveProfile",user_id);
             socket.off("DPchange",handleDPchange);
             socket.off("bioChanged",handleChangeBio);
             socket.off("fnf",handleFollow)
         }
-    },[crntData])
+    },[crntData.user_id, crntData.isFollowing, uID])
 
     const getData = async (username) => {
         try {
@@ -137,11 +141,11 @@ export default function MyProfile({validation}) {
             if (tempBio.length > 100) throw new Error("Bio.len will not be > 50");
             
             let rqst = await fetch("/myServer/writeUser/changeBio",{
-                method:"PUT",
+                method:"PATCH",
                 headers:{
                     "Content-Type":"application/json"
                 },
-                body:JSON.stringify({bio:tempBio,user_id:crntData.id})
+                body:JSON.stringify({bio:tempBio,user_id:crntData.user_id})
             })            
             let result = await rqst.json();
             if (result.err) throw new Error(result.err);
@@ -161,7 +165,7 @@ export default function MyProfile({validation}) {
                 headers:{
                     "Content-Type":"application/json"
                 },
-                body:JSON.stringify({user_id:crntData.id})
+                body:JSON.stringify({user_id:crntData.user_id})
             })
             let result = await rqv.json();
             if (result.err) {
@@ -217,11 +221,11 @@ export default function MyProfile({validation}) {
                     {isEditing && <span onClick={()=>setEdit(false)} className="cursor-pointer ml-2 text-2xl text-skin-text">x</span>}
 
                     <div className="followFollowing h-1/12 w-3/5 flex items-center flex-row gap-4 relative">
-                        {crntData?.id !== uID  && <><i className='bx bxs-info-circle text-2xl activaterIcon cursor-help  text-gray-600'></i>
+                        {crntData?.user_id !== uID  && <><i className='bx bxs-info-circle text-2xl activaterIcon cursor-help  text-gray-600'></i>
                         <p id="elementEl" className="backdrop-blur-xl z-20 bg-blue-900/50 font-bold">{getRelation(crntData)}</p></> }
-                        {crntData?.id === uID ? < button onClick={()=>setEdit(true)} className="cursor-pointer hover:text-blue-500 w-full  outline-2 outline-gray-600/50 rounded-lg border-none hover:outline-blue-600/20 text-skin-text p-1.5">Edit Profile</button> : 
+                        {crntData?.user_id === uID ? < button onClick={()=>setEdit(true)} className="cursor-pointer hover:text-blue-500 w-full  outline-2 outline-gray-600/50 rounded-lg border-none hover:outline-blue-600/20 text-skin-text p-1.5">Edit Profile</button> :
                         <button onClick={followUser} className={`cursor-pointer ${crntData?.isFollowing ? "outline-2 tracking-wide outline-gray-600/50" : "tracking-wide hover:tracking-wider hover:font-bold bg-linear-to-r from-purple-500 via-blue-500 to-purple-600 p-1 cursor-pointer bg-size-[200%_200%] hover:bg-position-[100%_150%] transition-all duration-700 ease-in-out outline-none"} border-none pl-2 pr-2 rounded-lg text-skin-text p-1.5`}>{crntData?.isFollowing ? "Unfollow" : "Follow"}</button>}
-                        {crntData?.id !== uID &&  <button className={`cursor-pointer bg-linear-to-l  ${crntData?.isFollowing ? "bg-linear-to-r from-purple-500 via-blue-500 to-purple-600 postCommitBtn p-1 cursor-pointer bg-size-[200%_200%] hover:bg-position-[100%_150%] transition-all duration-700 ease-in-out overflow-hidden" : "hover:text-blue-500"}  outline-2 outline-gray-600/50 rounded-lg border-none text-skin-text p-1.5`}>
+                        {crntData?.user_id !== uID &&  <button className={`cursor-pointer bg-linear-to-l  ${crntData?.isFollowing ? "bg-linear-to-r from-purple-500 via-blue-500 to-purple-600 postCommitBtn p-1 cursor-pointer bg-size-[200%_200%] hover:bg-position-[100%_150%] transition-all duration-700 ease-in-out overflow-hidden" : "hover:text-blue-500"}  outline-2 outline-gray-600/50 rounded-lg border-none text-skin-text p-1.5`}>
                                 <div className="text-md h-full w-full font-bold">
                                     <span>Connect</span> <i className="bx bxs-inbox"></i>
                                 </div>

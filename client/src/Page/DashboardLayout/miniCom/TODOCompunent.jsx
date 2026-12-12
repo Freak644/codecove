@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { univPostStore, UnivuUserInfo } from "../../../lib/basicUserinfo";
+import { Eye } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { CommentIcon, DownloadIcon } from "../../../utils/SVG/SVG";
 import { SendSvg } from "../../../utils/SVG/menuSVG";
@@ -109,6 +110,9 @@ export default function TODOList({crntPost_id, isOnComment}) {
     
     return(
         <div className="crntTodo h-1/10 w-full flex items-center justify-around text-skin-ptext">
+            {postData?.totalViews != null && <span className="TodoInner flex items-center gap-1" aria-label={postData.totalViews + " unique viewers"} title="Unique viewers">
+                <Eye size={17} aria-hidden="true" />{formatCount(postData.totalViews)}
+            </span>}
             <div name="" className="TodoInner">
                 
                 {postData && <div className="anmIcon">

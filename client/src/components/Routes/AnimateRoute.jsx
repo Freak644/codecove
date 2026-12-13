@@ -9,6 +9,7 @@ import CreatePostContainer from '../../Page/Promulgation/mainCreateCom';
 const HomePage = lazy(() => import('../../Page/DashboardLayout/HomePage'));
 const MainLapCom = lazy(() => import('../../Page/userProfile/mainLap'));
 const PostANDComment = lazy(() => import('../../Page/DashboardLayout/maximizeThings/noBGComment'));
+const ChatPage = lazy(() => import("../../Page/ChatElemets/ChatPage"));
 const BaseExplore = lazy(() => import('../../Page/Explore/baseExplore'));
 const NotFound = lazy(() => import('../../GlobalComponent/404NotFound'));
 const MaximizeContainer = lazy(()=> import("../../Page/DashboardLayout/maximizeThings/baseContainer"))
@@ -39,6 +40,7 @@ export default function AnimateRoute({location}) {
                             <PostANDComment trackWatches={!background} />
                         </Suspense>} />
 
+                        <Route path='/Chat' element={<Suspense fallback={null}><ChatPage/></Suspense>} />
                         <Route path='/Explore' element={<Suspense fallback={<ExplorSkel/>}>
                             <BaseExplore/>
                         </Suspense>} />

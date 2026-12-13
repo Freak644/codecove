@@ -51,8 +51,36 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  mongodb:
+    image: mongo:8.0
+    container_name: echonexy-mongodb
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:3225:27017"
+
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Required}
+
+    volumes:
+      - mongodb_data:/data/db
+
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "db.adminCommand('ping').ok"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
 volumes:
   redis-data:
+  mongodb_data:
 
 networks:
   codecove-network:

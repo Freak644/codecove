@@ -60,10 +60,11 @@ const connectLiArray = [
         svgCom:CodeBlock
     },
     {
-        expPath:"Mesages",
+        expPath:"Messages",
+        to:"/Chat",
+        tab:"Chat",
         pTxt:"Chats & conversations",
-        svgCom:ChatIcon,
-        count:"10+"
+        svgCom:ChatIcon
     }
 ];
 

@@ -10,6 +10,7 @@ import PostSkeleton from "./skeleton/postSkeleton";
 import { toast } from 'react-toastify';
 const NotificaitonMini = lazy(()=>import("../Notification/Components/notificationFeed"));
 import axios from 'axios';
+import { Link } from "react-router-dom";
 import NotificationSkeleton from '../Notification/notiSkel';
 async function requestNotificationPermission() {
   if (!("Notification" in window) || Notification.permission !== "default") return;
@@ -70,7 +71,7 @@ export default function HomePage({ trackWatches }) {
                  <div className="miniDropSwitch">
                   <button onClick={()=>toggleMiniTab("charts")}>📈</button>
                   <button onClick={()=>toggleMiniTab("news")}>🗞️</button>
-                  <button onClick={()=>toggleMiniTab("msg")}>💬</button>
+                  <Link to="/Chat" aria-label="Open messages">💬</Link>
                 </div>
                 </div>
             </div>
@@ -91,9 +92,7 @@ export default function HomePage({ trackWatches }) {
               {crntTab.charts && <Suspense fallback={null}>
                     <ChartsEL/>
                 </Suspense>}
-              {crntTab.message && <Suspense fallback={null}>
-                
-                </Suspense>}
+              {crntTab.message && <Link to="/Chat">Open messages</Link>}
 
             </CompAnim>
         </div>

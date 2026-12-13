@@ -2,7 +2,7 @@ import ThemeButton from "../components/toggleButton";
 import React, { useEffect, useMemo, useState } from 'react'
 import { handleLogoutGlobal } from "../hooks/useLogout";
 import { UnivuUserInfo } from "../lib/basicUserinfo";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {toggleABMenu} from '../lib/toggleTheme';
 import {getColor} from '../utils/getGradnt'
 import { GradientSVG } from "../utils/getSVG";
@@ -59,9 +59,9 @@ export default function Header() {
                         <ReportIcon title="Report an issue" className=" m-0.5"/>
                     </div>
                   
-                    <div className=" cursor-pointer p-1 miniMenuDiv m-2 text-2xl border-2 border-skin-ptext/30 rounded-lg flex items-center justify-center">
+                    <Link to="/Chat" aria-label="Messages" className=" cursor-pointer p-1 miniMenuDiv m-2 text-2xl border-2 border-skin-ptext/30 rounded-lg flex items-center justify-center">
                         <CommentSvg/>
-                    </div>
+                    </Link>
                 </div>
                 <div className="userMenu relative flex items-center lg:hidden text-skin-text!">
                     <div onClick={()=>setToggle(prev=>!prev)} className=" h-10 w-10 bg-black rounded-full flex items-center justify-center border-2 border-amber-200">

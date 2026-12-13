@@ -79,6 +79,7 @@ export const getComment = async (rkv, rspo) => {
             `
           SELECT
             c.*,
+            GREATEST(0, COALESCE(c.totalLike, 0) + COALESCE(r.like_delta, 0)) AS viewerTotalLike,
             CAST(c.comment_sr AS CHAR) AS cursorSerial,
 
             u.username,
@@ -104,6 +105,7 @@ export const getComment = async (rkv, rspo) => {
         INNER JOIN users u
         ON u.user_id = c.user_id
 
+        LEFT JOIN comment_reaction_pending r ON r.target_id = c.commentID AND r.user_id = ?
         LEFT JOIN posts p
         ON p.post_id = c.post_id
 
@@ -115,6 +117,7 @@ export const getComment = async (rkv, rspo) => {
         LIMIT ?
             `,
             [
+                user_id,
                 user_id,
                 user_id,
                 post_id,
@@ -168,8 +171,8 @@ export const getComment = async (rkv, rspo) => {
         const last = commentrows.at(-1);
         const cursorObj = last ? { cursorComment_sr: last.cursorSerial, cursorScore: last.score } : null;
 
-        commentrows = commentrows.map(({ cursorSerial, ...comment }) => ({
-            ...comment, isLiked: Boolean(comment.isLiked), totalLike: Number(comment.totalLike),
+        commentrows = commentrows.map(({ cursorSerial, viewerTotalLike, ...comment }) => ({
+            ...comment, isLiked: Boolean(comment.isLiked), totalLike: Number(viewerTotalLike),
         }));
 
         rspo.status(200).send({

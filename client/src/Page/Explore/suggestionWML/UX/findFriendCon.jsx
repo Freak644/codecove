@@ -41,7 +41,7 @@ export default function FindFriends () {
                     headers:{
                         "Content-Type":"application/json"
                     },
-                    body:JSON.stringify({user_id})
+                    body:JSON.stringify({user_id, active: true, surface: "suggestions"})
                 });
                 let result = await rqv.json();
                 if (result.err) {
@@ -75,7 +75,7 @@ export default function FindFriends () {
                 <div className="flex items-center flex-col gap-2! text-skin-text w-full h-9/11">
                     {userSuggestion.map((uInfo, index) => (
                         <div className="h-12 p-2 pb-2 w-full border-b z-1 border-gray-500/15 flex items-center justify-between" key={index}>
-                            <Link to={`/Lab/${uInfo.username}`} className='flex items-center flex-row gap-2.5'>
+                            <Link to={`/Lab/${uInfo.username}`} state={{ surface: "suggestions" }} className='flex items-center flex-row gap-2.5'>
                                 <img src={uInfo.avatar+"?size=48"} alt=""  className="h-10 w-10 rounded-full border border-yellow-300"/>
                                 <p  className='text-skin-ptest hover:text-skin-text hover:underline underline-offset-1'>{uInfo.username}</p>
                             </Link>

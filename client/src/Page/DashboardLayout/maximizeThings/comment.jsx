@@ -92,7 +92,7 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                 <div key={commentID} className="h-auto border-b border-gray-500/20 mt-2.5 w-full text-skin-text flex items-center flex-col pointer-events-auto">
                     <div className="layerOne flex items-center justify-start w-full h-auto">
                         <div className="userAndComment text-sm flex items-start gap-2 w-[93%] p-2">
-                            <Link className="flex items-start" to={`/Lab/${username}`}>
+                            <Link className="flex items-start" to={`/Lab/${username}`} state={{ surface: "detail", sourcePostId: post_id, sourceCommentId: commentID }}>
                                 <img
                                     loading="lazy"
                                     src={avatar+"?size=34"}
@@ -101,7 +101,7 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                                 />
                             </Link>
                             <div className="flex flex-col gap-1">
-                                <Link className="flex items-center gap-1.5" to={`/Lab/${username}`}>
+                                <Link className="flex items-center gap-1.5" to={`/Lab/${username}`} state={{ surface: "detail", sourcePostId: post_id, sourceCommentId: commentID }}>
                                     <span className="font-semibold">{username}</span>
                                     {isAccepted ? <AchievementsI title="Comment accept by Post Owner" className="text-green-400"/> : ""}
                                     {warnCategory.length !== 0 && <div className="comment-warn warnCat ml-1">

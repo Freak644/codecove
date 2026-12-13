@@ -1,13 +1,8 @@
-/*
-===================================
-    🗄️database: if not exists;
-===================================
-*/
-
-DROP DATABASE IF EXISTS echonexy_db;
-
+-- Fresh setup. The runner substitutes the configured database name.
+DROP  DATABASE IF EXISTS echonexy_db;
 CREATE DATABASE IF NOT EXISTS echonexy_db;
 USE echonexy_db;
+
 
 /*
 ===================================
@@ -147,7 +142,7 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 
 
-CREATE TABLE post_views (
+CREATE TABLE IF NOT EXISTS post_views (
     post_id CHAR(36) NOT NULL,
     user_id CHAR(36) NOT NULL,
     watch_source ENUM('feed','detail') NOT NULL DEFAULT 'detail',
@@ -178,6 +173,17 @@ CREATE TABLE IF NOT EXISTS dislikes (
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
   INDEX idx_like (post_id, user_id),
   INDEX idx_user_id (user_id)
+);
+
+CREATE TABLE IF NOT EXISTS post_reaction_pending (
+    target_id CHAR(36) NOT NULL,
+    user_id CHAR(36) NOT NULL,
+    like_delta TINYINT NOT NULL,
+    dislike_delta TINYINT NOT NULL DEFAULT 0,
+    queued_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (target_id, user_id),
+    INDEX oldest_pending (queued_at),
+    FOREIGN KEY (target_id) REFERENCES posts(post_id) ON DELETE CASCADE
 );
 
 /*
@@ -216,6 +222,17 @@ CREATE TABLE IF NOT EXISTS commentLikes (
   FOREIGN KEY (commentID) REFERENCES comments(commentID) ON DELETE CASCADE,
   INDEX idx_commentLike (commentID, post_id, user_id),
   INDEX idx_commentByPost (post_id)
+);
+
+CREATE TABLE IF NOT EXISTS comment_reaction_pending (
+    target_id CHAR(36) NOT NULL,
+    user_id CHAR(36) NOT NULL,
+    like_delta TINYINT NOT NULL,
+    dislike_delta TINYINT NOT NULL DEFAULT 0,
+    queued_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (target_id, user_id),
+    INDEX oldest_pending (queued_at),
+    FOREIGN KEY (target_id) REFERENCES comments(commentID) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS postReports (
@@ -300,12 +317,12 @@ CREATE TABLE IF NOT EXISTS notification (
   FOREIGN KEY (actor_id) REFERENCES users(user_id)
 );
 
-CREATE TABLE tags (
+CREATE TABLE IF NOT EXISTS tags (
     tag_id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
     tag_name VARCHAR(50) NOT NULL UNIQUE
 );
 
-CREATE TABLE post_tags (
+CREATE TABLE IF NOT EXISTS post_tags (
     post_id CHAR(21) NOT NULL,
     tag_id BIGINT UNSIGNED NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -316,7 +333,7 @@ CREATE TABLE post_tags (
 );
 
 /* MGMT Interactions by post tags */
-CREATE TABLE user_tag_interactions (
+CREATE TABLE IF NOT EXISTS user_tag_interactions (
     user_id CHAR(36) NOT NULL,
     tag_id BIGINT UNSIGNED NOT NULL,
 
@@ -324,6 +341,7 @@ CREATE TABLE user_tag_interactions (
     comment_count INT UNSIGNED NOT NULL DEFAULT 0,
     save_count INT UNSIGNED NOT NULL DEFAULT 0,
     view_count INT UNSIGNED NOT NULL DEFAULT 0,
+    profile_open_count INT UNSIGNED NOT NULL DEFAULT 0,
 
     updated_at TIMESTAMP NOT NULL
         DEFAULT CURRENT_TIMESTAMP
@@ -343,30 +361,38 @@ CREATE TABLE user_tag_interactions (
 
 
 /* like and comment all other interaction data */
-CREATE TABLE interaction_events (
+CREATE TABLE IF NOT EXISTS interaction_events (
     event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
 
-    interaction_id BIGINT NOT NULL,
-    post_id CHAR(21),
+    interaction_id BIGINT NULL, -- retained for legacy events
+    user_id CHAR(36),
+    target_user_id CHAR(36),
+    comment_id CHAR(36),
+    visit_id CHAR(36),
+    post_id CHAR(36),
 
     event_type VARCHAR(30),
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
+    UNIQUE KEY uniq_profile_visit (user_id, visit_id),
+    INDEX idx_actor_post_event (user_id, post_id, event_type),
     INDEX(interaction_id),
     INDEX(post_id),
     INDEX(event_type)
 );
 
-CREATE TABLE follow_sources (
+CREATE TABLE IF NOT EXISTS follow_sources (
     source_id BIGINT AUTO_INCREMENT PRIMARY KEY,
 
-    follower_id BIGINT NOT NULL,
-    following_id BIGINT NOT NULL,
+    follower_id CHAR(36) NOT NULL,
+    following_id CHAR(36) NOT NULL,
 
-    source_post_id CHAR(21),
-    source_moment VARCHAR(50),
+    source_post_id CHAR(36),
+    source_moment VARCHAR(100),
+    source_surface VARCHAR(16),
+    INDEX idx_follow_source (follower_id, following_id),
+    INDEX idx_source_post (source_post_id, created_at),
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-

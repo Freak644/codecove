@@ -1,62 +1,62 @@
+import { createHash } from "node:crypto";
+import { nanoid } from "nanoid";
+import { recordInteraction } from "../../../Controllers/src/services/interactions.js";
 import { visibleToViewer } from "../postAccess.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { getIO } from "../../../myServer.js";
-import {nanoid} from 'nanoid';
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 import { moderateContent } from "../../../Controllers/src/services/moderateContent.js";
 
-
-
-export const CommentAPI = async (rkv,rspo) => {
-    const crntIP = rkv.userIp;
-    const crntAPI = rkv.originalUrl.split("?")[0];
-    let {user_id} = rkv.authData;
-    let {text,pID:post_id} = rkv.body || {};
-    let commentID = nanoid();
+export async function CommentAPI(req, res) {
+    const viewer = req.authData.user_id;
+    const { text, pID: postId, requestId } = req.body ?? {};
     try {
-        if (!text || !post_id || !text.trim() || !post_id.trim()) return rspo.status(400).send({err:"Something went Wrong"});
-        if (text.length<1 || text.length > 400) return rspo.status(400).send({err:"Invalid Comment Length"});
-        let [rows] = await database.query(`SELECT p.user_id, p.moderationLevel FROM posts p WHERE p.post_id = ? AND p.canComment = 1 AND ${visibleToViewer} LIMIT 1`,[post_id,user_id,user_id]);
-        if (rows.length === 0 ) return rspo.status(401).send({err:"The Link is broken"});
-        const { moderationLevel } = rows[0];
-        const isComment = moderateContent(text, moderationLevel);
-  
-        
-        if (isComment.reject) {
-            return rspo.status(422).send({err:"Comment rejected by moderation"});
+        if (typeof text !== "string" || !text.trim() || text.length > 400 ||
+            typeof postId !== "string" || !postId.trim() || postId.length > 36) {
+            return res.status(400).json({ err: "Invalid comment" });
         }
+        if (requestId !== undefined && (typeof requestId !== "string" || !/^[a-f0-9]{32}$/.test(requestId))) {
+            return res.status(400).json({ err: "Invalid comment request" });
+        }
+        const commentId = requestId
+            ? createHash("sha256").update(JSON.stringify([viewer, postId, requestId])).digest("base64url").slice(0, 21)
+            : nanoid();
+        const result = await withTransaction(database, async connection => {
+            await connection.execute("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE", [viewer]);
+            const [[post]] = await connection.execute(`SELECT p.user_id, p.moderationLevel FROM posts p
+                WHERE p.post_id = ? AND p.canComment = 1 AND ${visibleToViewer} FOR UPDATE`, [postId, viewer, viewer]);
+            if (!post) return { status: 404, err: "Post unavailable" };
 
-        const warnCategorys = isComment.matches.map(obj => obj.category);
-       
-        await withTransaction(database, async connection => {
-            await connection.query("INSERT INTO comments (commentID, post_id, user_id, comment, warnCategory) VALUES (?,?,?,?,?)",
-                [commentID,post_id,user_id,isComment.safeString, JSON.stringify(warnCategorys)]
-            )
-
-            await connection.query("UPDATE posts SET totalComment = totalComment + 1 WHERE post_id = ?",[post_id])
+            let added = true;
+            if (requestId) {
+                const [existing] = await connection.execute(
+                    "SELECT commentID FROM comments WHERE commentID = ? AND user_id = ? AND post_id = ?",
+                    [commentId, viewer, postId]);
+                added = existing.length === 0;
+            }
+            if (added) {
+                const moderation = moderateContent(text, post.moderationLevel);
+                if (moderation.reject) return { status: 422, err: "Comment rejected by moderation" };
+                const warnings = moderation.matches.map(match => match.category);
+                await connection.execute(
+                    "INSERT INTO comments (commentID, post_id, user_id, comment, warnCategory) VALUES (?, ?, ?, ?, ?)",
+                    [commentId, postId, viewer, moderation.safeString, JSON.stringify(warnings)]);
+                await recordInteraction(connection, "comment", viewer, { postId, commentId });
+                await connection.execute("UPDATE posts SET totalComment = totalComment + 1 WHERE post_id = ?", [postId]);
+            }
+            const [[comment]] = await connection.execute(`SELECT u.username, u.avatar, c.*,
+                EXISTS (SELECT 1 FROM commentLikes li WHERE li.user_id = ? AND li.commentID = c.commentID) AS isLiked
+                FROM comments c JOIN users u ON u.user_id = c.user_id WHERE c.commentID = ?`, [viewer, commentId]);
+            return { added, owner: post.user_id, comment };
         });
-        const [commentRows] = await database.query(`SELECT 
-                        u.username,
-                        u.avatar,
-                        c.*,
-                        EXISTS (
-                            SELECT 1
-                            FROM commentLikes li
-                            WHERE li.user_id = ?
-                            AND li.commentID = c.commentID
-                        ) AS isLiked
-                    FROM comments c
-                    INNER JOIN users u 
-                        ON u.user_id = c.user_id
-                    WHERE c.commentID = ?;`,[user_id,commentID]);
-
-        getIO().to(`user_${rows[0].user_id}`).emit("newComment", commentRows[0]);
-        rspo.status(200).send({pass:commentRows[0]});
+        if (result.err) return res.status(result.status).json({ err: result.err });
+        if (result.added) getIO().to(`user_${result.owner}`).emit("newComment", result.comment);
+        return res.json({ pass: result.comment });
     } catch (error) {
-        console.log(error.message)
-        rspo.status(500).send({err:"Server Side Error"});
+        console.error("Create comment", error.code ?? error.name);
+        return res.status(500).json({ err: "Could not add comment" });
     } finally {
-        completeRequest(crntIP,crntAPI)
+        completeRequest(req.userIp, req.originalUrl.split("?")[0]);
     }
 }

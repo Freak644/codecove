@@ -11,12 +11,12 @@ export default function SvCom({ Data }) {
         if (!canSave || canSave === "0" || saving.has(post_id)) return;
         saving.add(post_id);
         try {
-            await axios.post("/myServer/writePost/savePost", { pst_id: post_id });
+            const { data } = await axios.post("/myServer/writePost/savePost", { pst_id: post_id, active: !isSaved });
             const { postsById, setUnivPost } = univPostStore.getState();
             const post = postsById[post_id];
             if (post) setUnivPost({ [post_id]: {
-                isSaved: !isSaved,
-                totalSave: Math.max(0, Number(post.totalSave || 0) + (isSaved ? -1 : 1)),
+                isSaved: data.isSaved,
+                totalSave: Math.max(0, Number(post.totalSave || 0) + Number(data.isSaved) - Number(Boolean(post.isSaved))),
             } });
         } catch (error) {
             toast.error(error.response?.data?.err || error.message);

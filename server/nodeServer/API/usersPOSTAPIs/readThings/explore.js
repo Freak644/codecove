@@ -64,15 +64,16 @@ export async function explore(req, res) {
         const [rows] = await database.query(`SELECT p.post_id, CAST(p.post_sr AS CHAR) AS serial,
             CAST(p.explore_score AS CHAR) AS ranking, p.created_at, p.post_moment,
             LEFT(p.caption, 350) AS excerpt, JSON_UNQUOTE(JSON_EXTRACT(p.images_url,'$[0]')) AS cover,
-            p.totalViews, p.totalLike, p.totalComment, p.likeCount, p.canSave,
+            p.totalViews, GREATEST(0, COALESCE(p.totalLike, 0) + COALESCE(r.like_delta, 0)) AS totalLike, p.totalComment, p.likeCount, p.canSave,
             u.username, u.name AS ownerName, u.avatar,
             EXISTS (SELECT 1 FROM roles r WHERE r.user_id = u.user_id AND r.role_name = 'verified') AS verified,
             EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.post_id AND l.user_id = ?) AS isLiked,
             EXISTS (SELECT 1 FROM savePost s WHERE s.post_id = p.post_id AND s.user_id = ?) AS isSaved
             FROM posts p JOIN users u ON u.user_id = p.user_id
+            LEFT JOIN post_reaction_pending r ON r.target_id = p.post_id AND r.user_id = ?
             WHERE ${where.join(" AND ")}
             ORDER BY ${trending ? "p.explore_score DESC," : ""} p.post_sr DESC LIMIT 25`,
-            [viewer, viewer, ...values]);
+            [viewer, viewer, viewer, ...values]);
         const posts = rows.slice(0, 24);
         const last = posts.at(-1);
         const nextCursor = rows.length > posts.length

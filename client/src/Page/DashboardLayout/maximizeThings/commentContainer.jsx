@@ -1,3 +1,4 @@
+import { interactionRequestId } from "../../../utils/interactionRequestId";
 import { lazy, memo, Suspense, useCallback, useRef, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { toast } from "react-toastify";
@@ -90,6 +91,7 @@ export default function CommentEl({ pID, scrollerRef }) {
     const seenIDs = useRef(new Set());
     const [pageAddedRows, setPageAddedRows] = useState(true);
     const commentRef = useRef(null);
+    const draftRequest = useRef(null);
     const sending = useRef(false);
     const level = univPostStore(state => state.postsById[pID]?.moderationLevel);
     const showWarning = warningOpen && MODERATION_LEVELS[level];
@@ -149,14 +151,18 @@ export default function CommentEl({ pID, scrollerRef }) {
         sending.current = true;
         setEmoji(false);
         try {
+            if (draftRequest.current?.text !== text || draftRequest.current?.pID !== pID) {
+                draftRequest.current = { pID, text, requestId: interactionRequestId() };
+            }
             const response = await fetch("/myServer/writePost/addComment", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ text, pID }),
+                body: JSON.stringify(draftRequest.current),
             });
             const data = await response.json();
             if (!response.ok || data.err) throw new Error(data.err || "Could not send comment");
-            updateCount(pID, 1);
+            draftRequest.current = null;
+            if (!seenIDs.current.has(data.pass.commentID)) updateCount(pID, 1);
             if (commentRef.current !== input) return;
             seenIDs.current.add(data.pass.commentID);
             setComments(previous => [data.pass, ...previous.filter(row => row.commentID !== data.pass.commentID)]);

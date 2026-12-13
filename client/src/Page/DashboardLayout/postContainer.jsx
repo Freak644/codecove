@@ -3,8 +3,9 @@ import PostMedia from "./miniCom/postMedia";
 import { usePostWatch } from "../../hooks/usePostWatch";
 import TODOList from "./miniCom/TODOCompunent";
 const MiniDropDown = lazy(()=> import("./miniCom/threedotDropDown"));
-import { univPostStore } from "../../lib/basicUserinfo";
-import { Link } from "react-router-dom";
+import { toast } from "react-toastify";
+import { UnivuUserInfo, univPostStore } from "../../lib/basicUserinfo";
+import { Link, useLocation } from "react-router-dom";
 import { ThreeDot } from "../../utils/SVG/menuSVG";
 import { Caption } from "./showCaption";
 
@@ -12,6 +13,31 @@ import { Caption } from "./showCaption";
 function PostsCon({posts, watchSource}) {
     const watchRef = usePostWatch(posts.post_id, watchSource);
     let {caption,canComment,images_url,canSave, ownerName, tags,post_id,username,avatar,post_moment,likeCount, isLiked,visibility,totalLike,id,isFollowing} = posts;
+    const viewer = UnivuUserInfo(state => state.userInfo?.user_id);
+    const following = univPostStore(state => state.postsById[post_id]?.isFollowing) ?? isFollowing;
+    const [followingBusy, setFollowingBusy] = useState(false);
+    const { pathname } = useLocation();
+    const surface = pathname.startsWith("/post/") ? "detail" : pathname.toLowerCase().startsWith("/explore") ? "explore" : "feed";
+    async function followAuthor() {
+        setFollowingBusy(true);
+        try {
+            const response = await fetch("/myServer/writeUser/follow", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: posts.user_id, active: true, sourcePostId: post_id, surface }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.err || "Could not follow author");
+            const store = univPostStore.getState();
+            const updates = Object.fromEntries(Object.values(store.postsById)
+                .filter(post => post.user_id === posts.user_id)
+                .map(post => [post.post_id, { isFollowing: data.isFollowing }]));
+            store.setUnivPost(updates);
+        } catch (error) {
+            toast.error(error.message);
+        } finally {
+            setFollowingBusy(false);
+        }
+    }
     const [isDropDown, setDropDown] = useState(false);
     const menuRef = useRef(null);
     const cached = univPostStore(state => Boolean(state.postsById[post_id]?.post_id));
@@ -39,7 +65,7 @@ function PostsCon({posts, watchSource}) {
                             <div className="imgDiv rounded-full h-10 w-10 ">
                                 <img loading="lazy" decoding="async" src={avatar+"?size=40"} className="rounded-full" alt="DP" />
                             </div>
-                            <Link to={"/Lab/"+username} className="nameCat w-4/6 text-sm font-medium gap-1 flex items-start flex-col">
+                            <Link to={"/Lab/"+username} state={{ surface, sourcePostId: post_id }} className="nameCat w-4/6 text-sm font-medium gap-1 flex items-start flex-col">
                                 <p className="tracking-wide hover:underline underline-offset-1">{ownerName}</p>
                                 <div className="flex items-center hover:underline underline-offset-1 flex-row gap-1.5 text-[10px] tracking-wider">{"@"+username} <span className="h-1 bg-skin-text w-1 rounded-full "></span> 
                                     <div className="text-white rounded-md tracking-wider p-1 bg-[rgb(57,0,156)]/70">{post_moment && post_moment.charAt(0).toUpperCase() + post_moment.slice(1)}</div>
@@ -48,7 +74,7 @@ function PostsCon({posts, watchSource}) {
 
                             <div className="fDot text-sm w-3/13 flex items-center flex-row">
                                 <div className="btnDiv h-8 w-16">
-                                    {!isFollowing && <button className="bg-indigo-900/50 h-full w-full  rounded-md border border-blue-800/50
+                                    {posts.user_id && posts.user_id !== viewer && !following && <button onClick={followAuthor} disabled={followingBusy} className="bg-indigo-900/50 h-full w-full  rounded-md border border-blue-800/50
                                     cursor-pointer hover:text-white hover:scale-95 duration-300">Follow</button>}
                                 </div>
                                 <div ref={menuRef} className="w-2 flex-1 flex items-center justify-end">

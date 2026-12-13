@@ -13,6 +13,7 @@ export async function recordView(req, res) {
     }
     try {
         const views = await withTransaction(database, async connection => {
+            await connection.execute("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE", [viewer]);
             const [rows] = await connection.execute(`SELECT p.totalViews FROM posts p
                 WHERE p.post_id = ? AND ${visibleToViewer} FOR UPDATE`, [postId, viewer, viewer]);
             if (!rows.length) return null;

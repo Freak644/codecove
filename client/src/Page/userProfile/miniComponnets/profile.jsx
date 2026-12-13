@@ -1,17 +1,34 @@
 import { useEffect, useState } from "react";
-import {data, useParams} from "react-router-dom"
+import {useLocation, useParams} from "react-router-dom"
 import { toast } from "react-toastify";
 import { UnivuUserInfo } from "../../../lib/basicUserinfo";
+import { interactionRequestId } from "../../../utils/interactionRequestId";
 import {Loader} from '../../../lib/loader'
 import MainAchievments from "./abElement";
 import socket from "../../../utils/socket";
 import { mngCrop } from "../../../lib/toggleTheme";
+async function recordProfileOpen(visit) {
+    const request = { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(visit), keepalive: true };
+    // A response can be lost after commit. The same visit ID makes one retry safe.
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const response = await fetch("/myServer/writeUser/profileOpen", request);
+            if (response.ok || response.status < 500) return;
+        } catch {
+            // The profile itself has already loaded.
+        }
+    }
+}
+
 export default function MyProfile({validation}) {
     const [isEditing,setEdit] = useState(false);
     const [crntData,setData] = useState({});
     const [tempBio,setBio] = useState("");
     const {finalIMG,setURL} = mngCrop();
     const {username} = useParams();
+    const location = useLocation();
+    const { sourcePostId, sourceCommentId, surface } = location.state ?? {};
     let {toggleLoader} = Loader();
     const uID = UnivuUserInfo(stat=>stat.userInfo?.user_id);
 
@@ -105,26 +122,32 @@ export default function MyProfile({validation}) {
         }
     },[crntData.user_id, crntData.isFollowing, uID])
 
-    const getData = async (username) => {
-        try {
-            let rqst = await fetch(`/myServer/readUser/getUserInfo?username=${username}`);
-            let result = await rqst.json();
-            console.log(result)
-            if (result.err) throw new Error(result.err);
-            setData(result.userInfo);
-            setBio(result.userInfo.bio);
-        } catch (error) {
-            validation(prev=>({
-                ...prev,
-                isUser:false,
-            }))
-            toast.error(error.message);
+    useEffect(() => {
+        const controller = new AbortController();
+        setData({});
+        async function loadProfile() {
+            try {
+                const response = await fetch(`/myServer/readUser/getUserInfo?username=${encodeURIComponent(username)}`, {
+                    signal: controller.signal,
+                });
+                const result = await response.json();
+                if (controller.signal.aborted) return;
+                if (!response.ok || result.err) throw new Error(result.err || "Could not load profile");
+                setData(result.userInfo);
+                setBio(result.userInfo.bio);
+                if (result.userInfo.user_id !== UnivuUserInfo.getState().userInfo?.user_id) {
+                    void recordProfileOpen({ user_id: result.userInfo.user_id, visitId: interactionRequestId(),
+                        sourcePostId, sourceCommentId, surface });
+                }
+            } catch (error) {
+                if (controller.signal.aborted) return;
+                validation(prev => ({ ...prev, isUser: false }));
+                toast.error(error.message);
+            }
         }
-    }
-    useEffect(()=>{
-        getData(username)
-    },[username]);
-
+        void loadProfile();
+        return () => controller.abort();
+    }, [username, location.key, sourcePostId, sourceCommentId, surface, validation]);
 
     function formatCount(num) {
         if(num === null || num === undefined) return;
@@ -165,13 +188,12 @@ export default function MyProfile({validation}) {
                 headers:{
                     "Content-Type":"application/json"
                 },
-                body:JSON.stringify({user_id:crntData.user_id})
+                body:JSON.stringify({user_id:crntData.user_id, active: !crntData.isFollowing, sourcePostId, sourceCommentId, surface})
             })
             let result = await rqv.json();
-            if (result.err) {
-                throw new Error(result.err);
-                
-            }
+            if (result.err) throw new Error(result.err);
+            setData(current => current.user_id === crntData.user_id
+                ? { ...current, isFollowing: result.isFollowing } : current);
         } catch (error) {
             toast.error(error.message)
         } finally {

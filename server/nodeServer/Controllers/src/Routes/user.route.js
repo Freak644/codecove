@@ -17,6 +17,7 @@ import { changePassSecure } from "../../../API/Secure/SecureAccount.js";
 import { verification, resetPassword } from "../../../API/Secure/userVerification/verificationAPI.js";
 import { Auth } from "../../../API/Login/tokenChecker.js";
 import { getUserinfo } from "../../../API/getUsers/prifileAPIs.js";
+import { profileOpen } from "../../../API/editProfileAPIs/profileOpen.js";
 import { followAPI } from "../../../API/editProfileAPIs/followUnfollow.js";
 import { changeBio, changeDP } from "../../../API/editProfileAPIs/userInfoApis.js";
 import { upload } from "../middleware/upload.js";
@@ -45,6 +46,7 @@ readRoutes.get("/getUserInfo", ...commonStack, Auth, userReadLimiter, getUserinf
 readRoutes.get("/findFriends", ...commonStack, Auth, userReadLimiter, FindFriends);
 
 const writeRoutes = Router();
+writeRoutes.post("/profileOpen", ...commonStack, Auth, userWriteLimiter, profileOpen);
 writeRoutes.post("/follow", ...commonStack, Auth, userWriteLimiter, followAPI);
 writeRoutes.patch("/changeBio", ...commonStack, Auth, userWriteLimiter, changeBio);
 writeRoutes.put(

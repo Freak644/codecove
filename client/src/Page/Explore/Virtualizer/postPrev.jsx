@@ -36,7 +36,7 @@ export default function PostPreview({ post, onTag, onUpdate }) {
         try {
             const like = action === "like";
             const { data } = await axios.post("/myServer/writePost/" + (like ? "addStar" : "savePost"),
-                like ? { post_id: id, active: !post.isLiked } : { pst_id: id });
+                like ? { post_id: id, active: !post.isLiked } : { pst_id: id, active: !post.isSaved });
             const changes = like ? {
                 isLiked: data.isLiked,
                 isDisliked: data.isDisliked, totalDislike: data.totalDislike, totalLike: data.totalLike,
@@ -53,7 +53,7 @@ export default function PostPreview({ post, onTag, onUpdate }) {
     }
     return <article className={'ex-card ex-' + type}>
         <div className="ex-byline">
-            <Link to={'/Lab/' + encodeURIComponent(username)} className="ex-author">
+            <Link to={'/Lab/' + encodeURIComponent(username)} state={{ surface: "explore", sourcePostId: id }} className="ex-author">
                 <span className="ex-avatar">{ownerName?.[0]}{post.avatar && <img src={post.avatar + "?size=36"} alt="" loading="lazy" onError={event => {event.currentTarget.hidden = true;}} />}</span>
                 <span><strong>{ownerName}{Boolean(post.verified) && <BadgeCheck size={14} aria-label="Verified" />}</strong>
                     <small>@{username} · <time dateTime={created_at}>{age(created_at)}</time></small>

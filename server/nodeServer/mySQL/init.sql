@@ -67,42 +67,56 @@ CREATE TABLE IF NOT EXISTS merge_request (
 
 
 CREATE TABLE IF NOT EXISTS user_sessions (
-  session_id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
-  user_id CHAR(36) NOT NULL,
-  ip VARCHAR(45),
-  country VARCHAR(64),
-  region VARCHAR(128),
-  city VARCHAR(128),
-  latitude DECIMAL(10,7),
-  longitude DECIMAL(10,7),
-  isp VARCHAR(255),
-  user_agent TEXT,
-  browser VARCHAR(64),
-  browser_version VARCHAR(32),
-  os VARCHAR(64),
-  device_type VARCHAR(64) DEFAULT 'desktop',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  revoked BOOLEAN DEFAULT FALSE,
-  last_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
-  INDEX idx_user_id (user_id)
+    session_id CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
+    user_id CHAR(36) NOT NULL,
+    ip VARCHAR(45),
+    country VARCHAR(64),
+    region VARCHAR(128),
+    city VARCHAR(128),
+    latitude DECIMAL(10,7),
+    longitude DECIMAL(10,7),
+    isp VARCHAR(255),
+    user_agent TEXT,
+    browser VARCHAR(64),
+    browser_version VARCHAR(32),
+    os VARCHAR(64),
+    device_type VARCHAR(64) DEFAULT 'desktop',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    revoked BOOLEAN NOT NULL DEFAULT FALSE,
+    revoked_at TIMESTAMP NULL DEFAULT NULL,
+    last_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    INDEX idx_user_active_sessions (user_id, revoked, last_seen_at),
+    INDEX idx_revoked_sessions (revoked, revoked_at)
 );
 
-/*
- recovery like
-*/
+CREATE TABLE IF NOT EXISTS session_credentials (
+    session_id CHAR(36) PRIMARY KEY,
+    device_id CHAR(36) NOT NULL,
+    refresh_token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    expires_at BIGINT UNSIGNED NOT NULL,
+    FOREIGN KEY (session_id) REFERENCES user_sessions(session_id) ON DELETE CASCADE,
+    UNIQUE KEY uq_refresh_token_hash (refresh_token_hash),
+    INDEX idx_session_expiry (expires_at),
+    INDEX idx_device_id (device_id)
+);
 
 CREATE TABLE IF NOT EXISTS validationToken (
-  token_id CHAR(36) NOT NULL PRIMARY KEY,
-  user_id CHAR(36) NOT NULL,
-  session_id CHAR(36) NOT NULL,
-  username CHAR(50) NOT NULL,
-  email VARCHAR(100) NOT NULL,
-  isUsed TINYINT DEFAULT 0,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+    token_id CHAR(36) NOT NULL PRIMARY KEY,
+    user_id CHAR(36) NOT NULL,
+    session_id CHAR(36) NOT NULL,
+    username CHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    isUsed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP NOT NULL,
+    used_at TIMESTAMP NULL DEFAULT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    UNIQUE KEY uq_validation_token_hash (token_hash),
+    INDEX idx_user_validation (user_id, isUsed, expires_at),
+    INDEX idx_validation_expiry (expires_at)
 );
-
 
 /*
 ===================================

@@ -7,6 +7,7 @@ import bat from '../../assets/Images/bat.gif';
 import { debouncerGlob } from "../../utils/debounceFun";
 import { GitHubIcon, GoogleSvg, UserFI, UserShield } from "../../utils/SVG/SVG";
 import { EyeOpn, EyeSl } from "../../utils/SVG/menuSVG";
+import { getDeviceId } from "../../utils/deviceId";
 
 export default function LoginCon({toggle}) {
     const pwdRef = useRef();
@@ -81,7 +82,7 @@ export default function LoginCon({toggle}) {
                     "Content-Type":"application/json"
                 },
                 method:"POST",
-                body:JSON.stringify({Email,Password,clientInfo})
+                body:JSON.stringify({Email,Password,clientInfo,"device_id":getDeviceId()})
             })
             let result = await rkv.json();
             console.log(result)

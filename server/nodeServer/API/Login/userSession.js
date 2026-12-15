@@ -1,3 +1,5 @@
+import { removeSessions } from "./sessionStore.js";
+import { cookieOptions } from "./accessTokens.js";
 import { getIO } from '../../myServer.js';
 import geoip from 'geoip-lite';
 import {UAParser} from "ua-parser-js";
@@ -36,6 +38,8 @@ export const loggedMeOut = async (rkv,rspo) => {
         await database.execute("UPDATE user_sessions SET revoked=? WHERE session_id=? AND user_id=?",
             [true,session_id,user_id]
         )
+        await removeSessions(user_id, [session_id]);
+        rspo.clearCookie("myRefreshToken", cookieOptions);
         getIO().in(`session_${session_id}`).disconnectSockets(true);
         rspo.clearCookie("myAuthToken",{
             httpOnly:true,

@@ -1,10 +1,9 @@
-import jwt from 'jsonwebtoken';
+import { issueSession } from './activeSession.js';
 import bcrypt from 'bcrypt';
 import { database } from '../../Controllers/myConnectionFile.js';
 import { withTransaction } from "../../Controllers/withTransaction.js";
 import { SaveThisSession } from './userSession.js';
 import { nanoid } from 'nanoid';
-import { Encrypt } from '../../utils/Encryption.js';
 import { completeRequest } from '../../Controllers/src/middleware/progressTracker.js';
 import { emailQueue } from '../../Controllers/src/queue/myQue.js';
 export const LoginAPI = async (rkv,rspo) => {
@@ -14,29 +13,25 @@ export const LoginAPI = async (rkv,rspo) => {
     let {Email,Password,clientInfo} = rkv.body || {};
     
     try {
-        if (!Email?.trim() || !Password?.trim() || Object.keys(clientInfo).length !== 2) {
+        if (typeof Email !== "string" || !Email.trim() || typeof Password !== "string" || !Password.trim() || !clientInfo || typeof clientInfo.timeZone !== "string") {
             return rspo.status(400).send({ err: "Please Provide proper information"})
         }
         let [isUser] = await database.query(
             "SELECT username,password,user_id,email,acStatus,avatar FROM users WHERE username=? OR email=?",
             [Email,Email]
         )
-        if (!isUser.length>0) {
-            if (Email.endsWith("@gmail.com")) {
-                return rspo.status(401).send({ err: "Please check your Email"})
-            } else {
-                return rspo.status(401).send({ err: "Please check your username"})
-            }
+        if (isUser.length === 0) {
+            return rspo.status(401).send({ err: "Invalid credentials" });
         }
         const pepper = process.env.pepper_sec
         let {password,username,email,user_id,acStatus,avatar} = isUser[0];
-        if (acStatus !== 1) return rspo.status(401).send({err:"Your account Block"});
+        if (acStatus !== 1) return rspo.status(401).send({err:"Invalid credentials"});
         if (!password) {
-            return rspo.status(404).send({err:"You have an OAuth service account"});
+            return rspo.status(401).send({err:"Invalid credentials"});
         }
         let isPassMatch = await bcrypt.compare(Password + pepper ,password);
         if (!isPassMatch) {
-            return rspo.status(401).send({ err: "Check your Password"})
+            return rspo.status(401).send({ err: "Invalid credentials"})
         }
         let [rows] = await database.query("SELECT ip FROM user_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1",[user_id])
         const loginTime = new Date();
@@ -65,11 +60,6 @@ export const LoginAPI = async (rkv,rspo) => {
         let activity_url = `${process.env.FRONTEND_URL}/checkInfo/${token_id}`
         
         
-        let authToken = jwt.sign({user_id,session_id},process.env.jwt_sec,{expiresIn:"1d"});
-        
-        let encryptedToken = await Encrypt(authToken);
-        console.log("here");
-        
         if (rows[0]?.ip !== crntIP) {
                 await emailQueue.add("mail-job",{
                         mail:email,
@@ -86,17 +76,13 @@ export const LoginAPI = async (rkv,rspo) => {
                                 removeOnFail: 50
                             })
         }
-        rspo.cookie("myAuthToken",encryptedToken,{
-            httpOnly:true,
-            secure:true,
-            sameSite:"strict",
-            maxAge: 24 * 60 * 60 *1000 //  1day
-        })
+        await issueSession(rkv, rspo, user_id, session_id);
         rspo.status(200).send({ pass: "Login",authToken:isUser[0].username,session_id})
         
     } catch (error) {
         console.log(error.message)
-        rspo.clearCookie("myAuthToken");
+        rspo.clearCookie("myAuthToken", { httpOnly: true, secure: true, sameSite: "strict", path: "/" });
+        rspo.clearCookie("myRefreshToken", { httpOnly: true, secure: true, sameSite: "strict", path: "/" });
         await database.query("DELETE v,s FROM validationToken v JOIN user_sessions s ON v.session_id = s.session_id WHERE v.token_id = ?",[token_id]);
         rspo.status(500).send({ err: "Sever Side Error"});
     } finally {

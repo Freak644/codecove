@@ -25,7 +25,7 @@ export async function issueSession(req, res, userId, sessionId) {
         const access = await signAccess(row);
         return { ...access, row };
     });
-    await cacheSession(access.row, access, req.userIp);
+    await cacheSession(access.row, access, req.userIp, true);
     res.cookie("myRefreshToken", refresh.cookie, { ...cookieOptions, maxAge: sessionSeconds * 1000 });
     setAccess(res, access);
 }
@@ -33,23 +33,8 @@ export async function issueSession(req, res, userId, sessionId) {
 export async function activeSession(cookie, audience = api, ip) {
     const access = await verifyAccess(cookie, audience);
     if (!access) return null;
-    if (!access.legacy && await recentlyCached(access.claims)) {
-        const claims = access.claims;
-        const [[row]] = await database.execute(
-            `SELECT s.revoked FROM user_sessions s JOIN session_credentials c ON c.session_id=s.session_id
-             WHERE s.session_id=? AND s.user_id=? AND c.device_id=? AND c.expires_at>?`,
-            [claims.session_id, claims.user_id, claims.device_id, nowSeconds()]);
-        return row && !Number(row.revoked) ? claims : null;
-    }
-    const result = await withTransaction(database, async db => {
-        const [[row]] = await db.execute(select, [access.claims.session_id]);
-        if (!row || Number(row.revoked) || row.user_id !== access.claims.user_id) return null;
-        if (access.legacy) return row.device_id == null ? { claims: access.claims } : null;
-        if (row.device_id !== access.claims.device_id || Number(row.expires_at) <= nowSeconds()) return null;
-        return { row, claims: access.claims };
-    });
-    if (result?.row) await cacheSession(result.row, access, ip);
-    return result?.claims ?? null;
+    if (access.legacy) return null;
+    return await recentlyCached(access.claims) ? access.claims : null;
 }
 
 export async function renewSession(req, res) {
@@ -58,6 +43,7 @@ export async function renewSession(req, res) {
     const access = await withTransaction(database, async db => {
         const [[row]] = await db.execute(select.replace("FOR SHARE", "FOR UPDATE"), [match[1]]);
         if (!row || Number(row.revoked) || Number(row.expires_at) <= nowSeconds() ||
+            !await recentlyCached({user_id: row.user_id, session_id: row.session_id, device_id: row.device_id}) ||
             !validRefresh(match[2], row.refresh_token_hash)) return null;
         const refresh = newRefresh(row.session_id);
         await db.execute("UPDATE session_credentials SET refresh_token_hash=? WHERE session_id=?", [refresh.hash, row.session_id]);
@@ -65,7 +51,7 @@ export async function renewSession(req, res) {
         return { ...access, row, refresh };
     });
     if (!access) return null;
-    await cacheSession(access.row, access, req.userIp);
+    if (!await recentlyCached(access.claims)) return null;
     res.cookie("myRefreshToken", access.refresh.cookie, { ...cookieOptions, maxAge: Math.max(0, (Number(access.row.expires_at) - nowSeconds()) * 1000) });
     setAccess(res, access);
     return access.claims;

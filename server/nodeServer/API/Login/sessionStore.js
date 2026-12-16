@@ -1,62 +1,38 @@
 import redis from "../../Controllers/src/config/redis.js";
 import { nowSeconds } from "./accessTokens.js";
 
-// SQL owns revocation and refresh credentials. Redis mirrors active records and can be rebuilt on use.
-const mirror = `
-local now, expiry, accessExpiry = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
-if expiry <= now then return 0 end
-local last = tonumber(redis.call('HGET',KEYS[1],'last_active') or '0')
-local previous = tonumber(redis.call('HGET',KEYS[1],'access_expires_at') or '0')
-if last + 60 > now and previous >= accessExpiry and redis.call('ZSCORE',KEYS[2],ARGV[5]) and redis.call('EXISTS',KEYS[3]) == 1 then return 0 end
-redis.call('HSET',KEYS[1],'user_id',ARGV[4],'session_id',ARGV[5],'device_id',ARGV[6],
-    'created_at',ARGV[7],'expires_at',expiry,'last_active',now)
-if accessExpiry >= previous then
-    redis.call('HSET',KEYS[1],'access_expires_at',accessExpiry)
-end
-redis.call('HDEL',KEYS[1],'jwt','refresh_token_hash')
-redis.call('EXPIREAT',KEYS[1],expiry)
-redis.call('ZREMRANGEBYSCORE',KEYS[2],'-inf',now)
-redis.call('ZADD',KEYS[2],expiry,ARGV[5])
-redis.call('HSETNX',KEYS[3],'first_seen',now)
-redis.call('HSET',KEYS[3],'device_name',ARGV[10],'browser',ARGV[11],'os',ARGV[12],'last_ip',ARGV[13],'last_seen',now)
-for i=2,3 do
-    local ttl=redis.call('TTL',KEYS[i])
-    if ttl < expiry-now then redis.call('EXPIREAT',KEYS[i],expiry) end
-end
-return 1`;
-
-async function updateMirror(action) {
-    if (!redis.isReady) return;
-    try { await action(); }
-    catch { console.warn("Auth session Redis update unavailable"); }
+// node-redis API, standalone Redis. Never rebuild a missing session from SQL.
+function ready() {
+    if (!redis.isReady) throw new Error("Session store unavailable");
 }
-export async function cacheSession(row, access, ip) {
-    const uid = row.user_id, sid = row.session_id, device = row.device_id;
-    await updateMirror(async () => redis.eval(mirror, {
-        keys: ["auth:session:" + sid, "auth:user:" + uid + ":sessions", "auth:device:" + uid + ":" + device],
-        arguments: [nowSeconds(), row.expires_at, access.claims.exp, uid, sid, device, row.created_epoch,
-            "", "", row.device_type || "Browser", row.browser || "", row.os || "", ip || row.ip || ""].map(String)
-    }));
+export async function cacheSession(row, access, ip, create = false) {
+    ready();
+    if (!create) throw new Error("Only login may create a session");
+    const expiry = Number(row.expires_at);
+    if (expiry <= nowSeconds()) throw new Error("Session expired");
+    const key = `auth:session:${row.session_id}`;
+    const index = `auth:user:${row.user_id}:sessions`;
+    await redis.eval(`
+      redis.call('HSET',KEYS[1],'user_id',ARGV[1],'session_id',ARGV[2], 'device_id',ARGV[3],'expires_at',ARGV[4])
+      redis.call('EXPIREAT',KEYS[1],ARGV[4])
+      redis.call('ZREMRANGEBYSCORE',KEYS[2],'-inf',ARGV[5])
+      redis.call('ZADD',KEYS[2],ARGV[4],ARGV[2])
+      local last=redis.call('ZRANGE',KEYS[2],-1,-1,'WITHSCORES')
+      redis.call('EXPIREAT',KEYS[2],last[2])
+      return 1`, {keys:[key,index], arguments:[row.user_id,row.session_id,row.device_id,expiry,nowSeconds()].map(String)});
 }
-// A fresh mirror needs no writes. SQL still decides revocation after an outage or snapshot restore.
 export async function recentlyCached(claims) {
-    if (!redis.isReady) return false;
-    try {
-        const [uid, device, last, exp] = await redis.hmGet("auth:session:" + claims.session_id,
-            ["user_id", "device_id", "last_active", "access_expires_at"]);
-        return uid === claims.user_id && device === claims.device_id &&
-            Number(last) + 60 > nowSeconds() && Number(exp) >= claims.exp;
-    } catch {
-        return false;
-    }
+    ready();
+    const [uid, sid, device, expiry] = await redis.hmGet(`auth:session:${claims.session_id}`, ['user_id','session_id','device_id','expires_at']);
+    return uid === claims.user_id && sid === claims.session_id && device === claims.device_id && Number(expiry)>nowSeconds();
 }
-
 export async function removeSessions(uid, ids) {
-    if (!ids.length) return;
-    await updateMirror(async () => {
-        for (let i = 0; i < ids.length; i += 100) {
-            const batch = ids.slice(i, i + 100);
-            await redis.multi().del(batch.map(id => "auth:session:" + id)).zRem("auth:user:" + uid + ":sessions", batch).exec();
-        }
-    });
+    ready();
+    for (const sid of ids) {
+        await redis.eval(`
+          if redis.call('HGET',KEYS[1],'user_id') == ARGV[1] then redis.call('DEL',KEYS[1]) end
+          redis.call('ZREM',KEYS[2],ARGV[2])
+          redis.call('PUBLISH','auth:revoked',ARGV[2])
+          return 1`, {keys:[`auth:session:${sid}`,`auth:user:${uid}:sessions`],arguments:[uid,sid]});
+    }
 }

@@ -35,10 +35,10 @@ export const loggedMeOut = async (rkv,rspo) => {
     const crntAPI = rkv.originalUrl.split("?")[0];
     let {user_id,session_id} = rkv.authData;
     try {
-        await database.execute("UPDATE user_sessions SET revoked=? WHERE session_id=? AND user_id=?",
+        await removeSessions(user_id, [session_id]);
+        await database.execute("UPDATE user_sessions SET revoked=?, revoked_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=?",
             [true,session_id,user_id]
         )
-        await removeSessions(user_id, [session_id]);
         rspo.clearCookie("myRefreshToken", cookieOptions);
         getIO().in(`session_${session_id}`).disconnectSockets(true);
         rspo.clearCookie("myAuthToken",{

@@ -8,6 +8,8 @@ from src.lifespan import lifespan
 
 from src.database.mongodb import mongodb
 
+from src.routes.router import apiroute
+
 logging.basicConfig(
     level=logging.INFO,
     format = "%(asctime)s | %(levelname)s | %(name)s | %(message)s",
@@ -24,6 +26,8 @@ myApp = FastAPI(
     
     lifespan=lifespan
 )
+
+myApp.include_router(apiroute)
 
 @myApp.get("/")
 

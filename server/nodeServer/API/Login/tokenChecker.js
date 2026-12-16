@@ -8,7 +8,7 @@ async function browserSession(req, res) {
         const claims = await activeSession(req.cookies.myAuthToken, api, req.userIp);
         if (claims) return claims;
     }
-    return renewSession(req, res);
+    return null;
 }
 function complete(req) {
     completeRequest(req.userIp, req.originalUrl.split("?")[0]);

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { completeRequest } from "../../Controllers/src/middleware/progressTracker.js";
 
@@ -8,12 +9,13 @@ export const ActivityInfo = async (rkv,rspo) => {
     let {token} = rkv.query;
 
     try {
+        if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) return rspo.sendStatus(401);
         let [rows] = await database.execute(`SELECT u.username, u.avatar,s.ip,s.country,s.city,s.region,s.os, s.isp, s.browser,v.created_at, v.session_id
                     FROM validationToken v
                     LEFT JOIN users u ON u.user_id = v.user_id
                     LEFT JOIN user_sessions s ON s.session_id = v.session_id
-                    WHERE v.token_id = ?`,
-            [token]
+                    WHERE v.token_hash = ? AND v.expires_at > CURRENT_TIMESTAMP AND v.isUsed = 0`,
+            [createHash("sha256").update(token).digest("hex")]
         );
         if (rows.length<1) return rspo.status(401).send({err:"Invalid token",details:"The token is Expired or Used"});
         if (rows[0].session_id.length<10) return rspo.status(401).send({err:"Bad Request", details:"....Wrong Route"})

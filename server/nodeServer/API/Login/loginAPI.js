@@ -1,3 +1,4 @@
+import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { issueSession } from './activeSession.js';
 import bcrypt from 'bcrypt';
 import { database } from '../../Controllers/myConnectionFile.js';
@@ -9,7 +10,9 @@ import { emailQueue } from '../../Controllers/src/queue/myQue.js';
 export const LoginAPI = async (rkv,rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
-    let token_id = nanoid(32);
+    let token_id = randomUUID();
+    const activityToken = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(activityToken).digest("hex");
     let {Email,Password,clientInfo} = rkv.body || {};
     
     try {
@@ -50,14 +53,14 @@ export const LoginAPI = async (rkv,rspo) => {
             const saved = await SaveThisSession(rkv, user_id, connection);
             if (saved.err) throw new Error(saved.details);
             await connection.query(
-                "INSERT INTO validationToken (token_id, user_id, session_id, username, email) VALUES (?,?,?,?,?)",
-                [token_id, user_id, saved.session_id, username, email]
+                "INSERT INTO validationToken (token_id, user_id, session_id, username, email, token_hash, expires_at) VALUES (?,?,?,?,?,?,DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 48 HOUR))",
+                [token_id, user_id, saved.session_id, username, email, tokenHash]
             );
             return saved;
         });
         const {session_id,platform,city,country,region,device_type,ip} = session;
 
-        let activity_url = `${process.env.FRONTEND_URL}/checkInfo/${token_id}`
+        let activity_url = `${process.env.FRONTEND_URL}/checkInfo/${activityToken}`
         
         
         if (rows[0]?.ip !== crntIP) {

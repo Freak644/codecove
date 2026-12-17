@@ -1,4 +1,4 @@
-import { visibleToViewer } from "../postAccess.js";
+import { publishedPost } from "../postAccess.js";
 // import { clearConfig } from "isomorphic-dompurify";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
@@ -34,12 +34,11 @@ export const getComment = async (rkv, rspo) => {
         const [rows] = await database.query(
             `SELECT 
                 canComment,
-                visibility,
                 user_id
             FROM posts p
-            WHERE p.post_id = ? AND ${visibleToViewer}
+            WHERE p.post_id = ? AND ${publishedPost}
             LIMIT 1`,
-            [post_id, user_id, user_id]
+            [post_id]
         );
 
         if (rows.length !== 1) {

@@ -126,25 +126,25 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                         </div>
                         <div className="likeCommentd flex items-center flex-col gap-1 w-[7%] text-md">
                             <div className="relative" ref={menuRef}>
-                                <ThreeDot className="text-skin-muted cursor-pointer" onClick={()=>setOpen(true)} />
-                                <div className={`cmtTdLi ${open ? "top-0! opacity-100" : "-top-5 opacity-0 pointer-events-none "} p-1 rounded-md bg-skin-surface backdrop-blur-md`}>
+                                <ThreeDot className="text-skin-text cursor-pointer" onClick={()=>setOpen(true)} />
+                                <div className={`cmtTdLi ${open ? "top-0! opacity-100" : "-top-5 opacity-0 pointer-events-none "} p-1 rounded-md bg-purple-500/20 backdrop-blur-md`}>
                                     <ul>
                                         <li onClick={()=>{
                                             if (isReported) return;
                                             performAction("report");
-                                        }}  className="border-b m-1 text-skin-muted"><ReportIcon className="cursor-pointer"/>{isReported ? "Reported" : "Report"}</li>
+                                        }}  className="border-b m-1 text-skin-text"><ReportIcon className="cursor-pointer"/>{isReported ? "Reported" : "Report"}</li>
                                         {canDelete && <li onClick={()=>performAction("delete")} className="border-b m-1 text-red-500 text-nowrap"><DeleteForever className="cursor-pointer"/>Delete</li>}
-                                        {isPostOwner ? <>{ isPinned ? <li className="border-b m-1 text-red-500 text-nowrap"></li> : <li className="border-b m-1 text-skin-muted text-nowrap"><PinSvg/> Pin</li>}</> : ""}
+                                        {isPostOwner ? <>{ isPinned ? <li className="border-b m-1 text-red-500 text-nowrap"></li> : <li className="border-b m-1 text-skin-text text-nowrap"><PinSvg/> Pin</li>}</> : ""}
 
                                     </ul>
                                 </div>
                             </div>
                             {isLiked
                                 ? <HeartBeat onClick={() => performAction("like")} className="text-rose-500 cursor-pointer" />
-                                : <HeartOL onClick={() => performAction("like")} className="cursor-pointer text-skin-muted" />}
+                                : <HeartOL onClick={() => performAction("like")} className="cursor-pointer text-skin-text" />}
                         </div>
                     </div>
-                    <div className="layerTwo flex items-center w-full pl-10  justify-start text-skin-muted text-[13px] flex-wrap gap-x-4">
+                    <div className="layerTwo flex items-center w-full pl-10  justify-start text-skin-text text-[13px] flex-wrap gap-x-4">
                         <i className="">{`${totalLike} like`}</i>
                         <i className="">{timeAgoIntl(created_at)}</i>
                         {canAccept && <button type="button" onClick={() => performAction("accept")}

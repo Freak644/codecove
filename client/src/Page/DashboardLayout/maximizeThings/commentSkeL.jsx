@@ -40,7 +40,7 @@ export default function CommentSkeleton() {
 }
 export function CommentListSkeleton() {
   return (
-    <div role="status" aria-label="Loading comments" className="h-full w-full overflow-hidden rounded-lg bg-skin-bg/50 p-1">
+    <div role="status" aria-label="Loading comments" className="h-full w-full overflow-hidden rounded-lg bg-black/50 p-1">
       <CommentSkeleton />
       <CommentSkeleton />
       <CommentSkeleton />

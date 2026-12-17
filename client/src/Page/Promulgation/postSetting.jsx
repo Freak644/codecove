@@ -1,22 +1,16 @@
 
 import { useNavigate } from "react-router-dom";
-import { BugIcon, CodeBlockI, Content, FileSvg, FireMoji, LockIcon, MomentIcon, SettingOt } from "../../utils/SVG/menuSVG";
-import { CommitIcon, StarIcon, UserFI, UserShield, UserSvg } from "../../utils/SVG/SVG";
-import { ImageIcon, LevelMode, PollIcon, PublicGlob } from "../../utils/SVG/TODOsvg";
+import { BugIcon, CodeBlockI, Content, FileSvg, FireMoji, MomentIcon, SettingOt } from "../../utils/SVG/menuSVG";
+import { CommitIcon } from "../../utils/SVG/SVG";
+import { ImageIcon, LevelMode, PollIcon } from "../../utils/SVG/TODOsvg";
 import { usePostStore } from "../../lib/basicUserinfo";
 
 export default function PostSetting () {
     const navigate = useNavigate();
     const post_moment = usePostStore(stat=>stat.postOBJ.post_moment) || "";
-    const visibility = usePostStore(stat=>stat.postOBJ.visibility) || "";
     const postType = usePostStore(stat=>stat.postOBJ.postType) || "";
     const moderationLevel = usePostStore(stat=> stat.postOBJ.moderationLevel) || 0;
     const {setPostOBJ} = usePostStore();
-    const visibilityOptions = [
-    { id: 'public',    Icon: PublicGlob, heading: 'Public',    dis: 'Anyone on EchoVein'  },
-    { id: 'followers', Icon: UserFI,     heading: 'Followers', dis: 'Unavailable for publishing' },
-    { id: 'private',   Icon: UserShield, heading: 'Private',   dis: 'Unavailable for publishing'            },
-    ];
     const postTypeOptions = [
     { id: 'moment',  Icon: FireMoji, heading: 'Moment',   dis: 'Share a quick Tip'      },
     { id: 'project', Icon: CodeBlockI, heading: 'Project',  dis: 'Showcase your work'     },
@@ -74,23 +68,7 @@ export default function PostSetting () {
             <div className="headingDiv h-auto!">
                 <SettingOt className="text-lg"/> Post Settings
             </div>
-            <div className="create-post-options rounded-lg border border-skin-edge bg-skin-bg/40 p-2">
-                <div className="topDiv w-full">
-                    <p className="w-full flex item-center justify-start gap-1"> <LockIcon/> Who can see this ?</p>
-                    <ul>
-                        {
-                            visibilityOptions.map(option=>(
-                                <li key={option.id} aria-disabled={option.id !== "public"} onClick={()=>option.id === "public" && handleChange(option.id, "visibility")} className={visibility === option.id ? "active":""}>
-                                    <option.Icon/>
-                                    <div className="textHolder">
-                                        <p>{option.heading}</p>
-                                        <p className="spanBox">{option.dis}</p>
-                                    </div>
-                                </li>
-                            ))
-                        }
-                    </ul>
-                </div>
+            <div className="create-post-options rounded-lg border border-gray-900 bg-blue-950/10 p-2">
                 <div className="bottomDiv w-full">
                     <p className="w-full  flex item-center justify-start gap-1"> <Content/> Post Type</p>
                     

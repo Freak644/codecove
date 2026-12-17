@@ -84,8 +84,9 @@ export function Caption({
           ...(isClamped
             ? {
                 display: "-webkit-box",
-                WebkitLineClamp: lines,
                 WebkitBoxOrient: "vertical",
+                WebkitLineClamp: lines,
+                lineClamp: String(lines),
               }
             : null),
         }}

@@ -52,7 +52,7 @@ export default function ProjectGallery({ project, post, readme }) {
         {photos[2] ? photo(2, "Enlarge gallery") :
             <Link className="pd-tile pd-doc-tile" to={base + "?tab=overview#project-files"}>
                 <span><BookOpen size={13} />{doc?.path || "README"}</span><code>{lines.join("\n")}</code></Link>}
-        <dialog ref={dialog} className="pd-lightbox my-scroll bg-skin-surface text-skin-text" onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
+        <dialog ref={dialog} className="pd-lightbox my-scroll text-skin-text" onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
             <div><button type="button" aria-label="Close preview" onClick={() => dialog.current.close()}><X /></button>
                 {photos.length > 1 && <><button aria-label="Previous preview" onClick={() => setSlide(n => (n + photos.length - 1) % photos.length)}><ChevronLeft /></button>
                     <button aria-label="Next preview" onClick={() => setSlide(n => (n + 1) % photos.length)}><ChevronRight /></button></>}</div>

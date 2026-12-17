@@ -16,7 +16,7 @@ export async function profileOpen(req, res) {
             const [[profile]] = await connection.execute("SELECT user_id FROM users WHERE user_id = ?", [target]);
             if (!profile) return false;
             if (profile.user_id === viewer) return true;
-            const { postId } = await profileSource(connection, viewer, profile.user_id, req.body);
+            const { postId } = await profileSource(connection, profile.user_id, req.body);
             await recordInteraction(connection, "profile_open", viewer, { target: profile.user_id, postId, visitId });
             return true;
         });

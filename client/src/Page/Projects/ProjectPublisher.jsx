@@ -154,7 +154,7 @@ export default function ProjectPublisher({ previewDialog, onExit, exitLabel = "C
             </section>
             {!previewDialog && panel}
         </fieldset>
-        {previewDialog && <dialog className="pj-preview-dialog my-scroll bg-skin-bg text-skin-text" ref={previewDialog}
+        {previewDialog && <dialog className="pj-preview-dialog my-scroll text-skin-text" ref={previewDialog}
             aria-labelledby="pj-preview-title" onClick={event => {
                 if (event.target === event.currentTarget) event.currentTarget.close();
             }}>{panel}</dialog>}

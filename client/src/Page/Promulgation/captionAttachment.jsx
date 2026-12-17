@@ -1,6 +1,6 @@
-import { UnivuUserInfo, usePostStore } from "../../lib/basicUserinfo"
+import { UnivuUserInfo } from "../../lib/basicUserinfo"
 import { useNavigate } from "react-router-dom";
-import { TringleIcon, UserFI, UserShield } from "../../utils/SVG/SVG";
+import { TringleIcon } from "../../utils/SVG/SVG";
 import { PublicGlob } from "../../utils/SVG/TODOsvg";
 import CaptionComponent from "./Caption";
 import ContentAdder from "./contentAdder";
@@ -8,32 +8,12 @@ import AddTag from "./addTag";
 
 export default function CaptionAttachment () {
     const userInfo = UnivuUserInfo(stat => stat.userInfo);
-    const visibility = usePostStore(stat => stat.postOBJ.visibility) || "";
     const navi = useNavigate();
 
     const handleNameClick = (username) => {
         navi(`/Lab/${username}`)
     }
 
-    const returnIcon = (crntValue)=> {
-
-        switch (crntValue) {
-            case "public":
-                return <PublicGlob className='mr-0.5 text-[14px]' />;
-            
-            case "followers" :
-                return <UserFI className='mr-0.5 text-[14px]' />;
-            
-            case "private" :
-                return <UserShield className='mr-0.5 text-[14px]' />;
-        
-            default:
-                return <PublicGlob className='mr-0.5 text-[14px]' />;
-        }
-    }
-    // useEffect(()=>{
-    //     console.log(userInfo);
-    // },[userInfo])
     return(
         <div className="flex min-w-0 flex-col gap-3">
             <div className="flex w-full flex-col gap-2.5">
@@ -45,9 +25,8 @@ export default function CaptionAttachment () {
                     </div>
 
                     <div className="p-1.5 rounded-md flex items-center justify-center text-skin-text font-bold shrink-0 bg-violet-800/70">
-                        {returnIcon(visibility)} <p>{visibility.charAt(0).toUpperCase() + visibility.slice(1)}</p> 
+                        <PublicGlob className="mr-0.5 text-[14px]" /> Public
                     </div>
-
                 </div>
 
                 <div className="captionDiv border border-gray-800 w-full rounded-lg">

@@ -8,10 +8,8 @@ export async function collection(req, res) {
     }
     const [[account]] = await database.execute(
         `SELECT u.user_id, u.username FROM users u
-         WHERE ${username === undefined ? "u.user_id" : "u.username"} = ? AND u.acStatus = 1
-         AND (u.user_id = ? OR u.private_ac = 0 OR EXISTS (
-            SELECT 1 FROM follows WHERE following_id = u.user_id AND follower_id = ?))`,
-        [username ?? viewer, viewer, viewer]);
+         WHERE ${username === undefined ? "u.user_id" : "u.username"} = ? AND u.acStatus = 1`,
+        [username ?? viewer]);
     if (!account) return res.status(404).json({ err: "Collection unavailable." });
 
     const own = account.user_id === viewer;

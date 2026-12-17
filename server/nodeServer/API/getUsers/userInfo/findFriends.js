@@ -12,7 +12,7 @@ export const FindFriends = async (rkv, rspo) => {
                 SELECT 1 FROM follows
                 WHERE follower_id = ?
                 AND following_id = u.user_id
-            ) AS isFollowing FROM users u WHERE u.user_id != ? AND u.acStatus = 1 AND u.private_ac = 0
+            ) AS isFollowing FROM users u WHERE u.user_id != ? AND u.acStatus = 1
                 ORDER BY RAND() LIMIT 20`,[user_id, user_id]);
             
         rspo.status(200).send({usersRow:rows});

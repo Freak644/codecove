@@ -7,5 +7,5 @@ export function ExploreSkeletonCards() {
 }
 
 export default function ExplorSkel() {
-    return <div className="ex-page bg-skin-bg text-skin-text"><main className="ex-main my-scroll-visible"><header className="ex-heading"><h1>Explore</h1></header><ExploreSkeletonCards /></main></div>;
+    return <div className="ex-page text-skin-text"><main className="ex-main my-scroll-visible"><header className="ex-heading"><h1>Explore</h1></header><ExploreSkeletonCards /></main></div>;
 }

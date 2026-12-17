@@ -2,20 +2,43 @@ import { useEffect, useRef, useState } from "react";
 import { MessageCircle, MessagesSquare, Search, X } from "lucide-react";
 import ChatRow, { Avatar } from "./ChatRow";
 import RoomDetails from "./RoomDetails";
-import { people, rooms } from "./demo/conversations";
+import { people as demoPeople, rooms as demoRooms } from "./demo/conversations";
 import { readWallpaper } from "./wallpaper";
 import WallpaperDialog, { WallpaperLayer } from "./WallpaperDialog";
+import { useSearchParams } from "react-router-dom";
 import "./chat.css";
 
 export default function ChatPage() {
-    const [selected, select] = useState(rooms[0].id);
+    const [params] = useSearchParams();
+    const to = params.get("to");
+    return <Conversations key={to} to={to}/>;
+}
+
+function Conversations({ to }) {
+    const [recipient, setRecipient] = useState(null);
+    const [error, setError] = useState("");
+    useEffect(() => {
+        if (!to) return;
+        const controller = new AbortController();
+        fetch("/myServer/readUser/getUserInfo?username=" + encodeURIComponent(to), { signal: controller.signal })
+            .then(async response => {
+                const { userInfo, err } = await response.json();
+                if (!response.ok) throw new Error(err || "Could not load this profile.");
+                setRecipient({ id:"recipient", name:userInfo.name || userInfo.username, avatar:userInfo.avatar,
+                    summary:"@" + userInfo.username, members:["me","recipient"], messages:[], draftOnly:true });
+            }).catch(err => { if (!controller.signal.aborted) setError(err.message); });
+        return () => controller.abort();
+    }, [to]);
+    const rooms = recipient ? [recipient, ...demoRooms] : demoRooms;
+    const people = recipient ? { ...demoPeople, recipient } : demoPeople;
+    const [selected, select] = useState(to ? "recipient" : demoRooms[0].id);
     const [query, setQuery] = useState("");
     const [tab, setTab] = useState("All");
     const [details, setDetails] = useState(null);
-    const [mobileThread, setMobileThread] = useState(false);
+    const [mobileThread, setMobileThread] = useState(Boolean(to));
     const [wallpaper, setWallpaper] = useState(readWallpaper);
     const [editing, setEditing] = useState(false);
-    const [messages, setMessages] = useState(() => Object.fromEntries(rooms.map(r => [r.id, r.messages])));
+    const [messages, setMessages] = useState(() => ({ ...Object.fromEntries(demoRooms.map(r => [r.id, r.messages])), recipient: [] }));
     const [drafts, setDrafts] = useState({});
     const [reactions, setReactions] = useState({});
     const [seen, setSeen] = useState({ squad: true });
@@ -38,12 +61,14 @@ export default function ChatPage() {
         select(id); setSeen(prev => ({ ...prev, [id]: true })); setMobileThread(true); setDetails(null);
     }
     function send() {
+        if (room.draftOnly) return;
         const message = { id: "sent-" + (++serial.current), who: "me", text: draft.trim(),
             time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) };
         setMessages(prev => ({ ...prev, [selected]: [...prev[selected], message] }));
         setDrafts(prev => ({ ...prev, [selected]: "" }));
     }
-    return <main className="ch-shell bg-skin-bg text-skin-text">
+    if (!room) return <main className="ch-shell text-skin-text"><p role="status">{error || "Opening conversation…"}</p></main>;
+    return <main className="ch-shell text-skin-text">
         <WallpaperLayer value={wallpaper}/>
         <div className={'ch-layout' + (mobileThread ? " ch-show-thread" : "") + (details === true ? " ch-show-info" : details === false ? " ch-hide-info" : "")}>
         <section className="ch-inbox ch-glass" aria-label="Conversations">
@@ -52,7 +77,7 @@ export default function ChatPage() {
                 {query ? <button aria-label="Clear search" onClick={() => setQuery("")}><X size={14}/></button> : <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>}</label>
             <div className="ch-filters">{["All", "Groups", "Requests"].map(label => <button key={label} aria-pressed={label === tab} onClick={() => setTab(label)}>{label}</button>)}</div>
             <div className="ch-room-list my-scroll-visible">{filtered.map(r => {
-                const last = messages[r.id].at(-1);
+                const last = messages[r.id].at(-1) || { text: drafts[r.id] || "New draft", time:"" };
                 return <button key={r.id} onClick={() => openRoom(r.id)} aria-current={r.id === selected ? "true" : undefined} className="ch-room">
                     <Avatar item={r} online={Boolean(r.online)}/><span className="ch-room-content"><strong>{r.name}</strong><small>{last.who === "me" ? "You: " : ""}{last.text}</small></span>
                     <span className="ch-room-meta"><time>{last.time.split(" ")[0]}</time>{r.unread && !seen[r.id] ? <b>{r.unread}</b> : null}</span>

@@ -12,7 +12,7 @@ export async function forkProject(req, res) {
     try {
         const forkId = await withTransaction(database, async c => {
             const row = await lookup(source, viewer, c, " FOR UPDATE");
-            if (!["public", "1"].includes(row.visibility) || !["published", "publiced"].includes(row.status)) throw problem(403, "Only public projects can be forked.");
+            if (!["published", "publiced"].includes(row.status)) throw problem(403, "Only published projects can be forked.");
             const [[existing]] = await c.execute("SELECT post_id FROM projects WHERE forked_from=? AND owner_id=?", [source, viewer]);
             if (existing) return existing.post_id;
             if (row.github_repo) throw problem(400, "Fork this repository on GitHub.");

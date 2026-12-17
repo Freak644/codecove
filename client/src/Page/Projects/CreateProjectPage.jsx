@@ -23,7 +23,7 @@ export default function CreateProjectPage() {
         dialog.scrollTop = 0;
     }
 
-    return <main className="pj-create-page my-scroll bg-skin-bg text-skin-text">
+    return <main className="pj-create-page my-scroll text-skin-text">
         <nav className="pj-breadcrumb" aria-label="Breadcrumb"><Link to="/Explore?type=project">Projects</Link><ChevronRight size={14} />Create Project</nav>
         <header className="pj-create-title">
             <span><Code2 size={32} /></span>

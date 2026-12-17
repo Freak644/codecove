@@ -1,10 +1,9 @@
+import { publicExplorePost } from "../../postAccess.js";
 import { database } from "../../../../Controllers/myConnectionFile.js";
 
 export async function readPosts(userId, cursor, pageSize) {
     const [rows] = await database.query(`
-        SELECT p.post_id, p.post_sr, p.user_id, u.private_ac,
-               (SELECT CAST(fr.request_id AS CHAR) FROM follow_requests fr
-                WHERE fr.requester_id = ? AND fr.owner_id = p.user_id) AS requestId, p.images_url, p.caption, p.visibility,
+        SELECT p.post_id, p.post_sr, p.user_id, p.images_url, p.caption,
                p.totalViews, p.totalComment, p.totalSave, p.post_moment,
                GREATEST(0, COALESCE(p.totalLike, 0) + COALESCE(r.like_delta, 0)) AS totalLike,
                GREATEST(0, COALESCE(p.totalDislike, 0) + COALESCE(r.dislike_delta, 0)) AS totalDislike,
@@ -24,10 +23,10 @@ export async function readPosts(userId, cursor, pageSize) {
         LEFT JOIN dislikes AS di ON di.post_id = p.post_id AND di.user_id = ?
         LEFT JOIN savePost AS sp ON sp.post_id = p.post_id AND sp.user_id = ?
         LEFT JOIN postReports AS pr ON pr.post_id = p.post_id AND pr.user_id = ?
-        WHERE p.visibility = 'public' AND (? IS NULL OR p.post_sr < ?)
+        WHERE ${publicExplorePost} AND (? IS NULL OR p.post_sr < ?)
         ORDER BY p.post_sr DESC
         LIMIT ?
-    `, [userId, userId, userId, userId, userId, userId, userId, userId, cursor, cursor, pageSize]);
+    `, [userId, userId, userId, userId, userId, userId, userId, cursor, cursor, pageSize]);
     return rows;
 }
 

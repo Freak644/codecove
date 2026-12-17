@@ -1,7 +1,8 @@
+import { contribute } from "../../getUsers/userInfo/contributions.js";
 import { createHash } from "node:crypto";
 import { nanoid } from "nanoid";
 import { recordInteraction } from "../../../Controllers/src/services/interactions.js";
-import { visibleToViewer } from "../postAccess.js";
+import { publishedPost } from "../postAccess.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { getIO } from "../../../myServer.js";
@@ -25,7 +26,7 @@ export async function CommentAPI(req, res) {
         const result = await withTransaction(database, async connection => {
             await connection.execute("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE", [viewer]);
             const [[post]] = await connection.execute(`SELECT p.user_id, p.moderationLevel FROM posts p
-                WHERE p.post_id = ? AND p.canComment = 1 AND ${visibleToViewer} FOR UPDATE`, [postId, viewer, viewer]);
+                WHERE p.post_id = ? AND p.canComment = 1 AND ${publishedPost} FOR UPDATE`, [postId]);
             if (!post) return { status: 404, err: "Post unavailable" };
 
             let added = true;
@@ -42,6 +43,7 @@ export async function CommentAPI(req, res) {
                 await connection.execute(
                     "INSERT INTO comments (commentID, post_id, user_id, comment, warnCategory) VALUES (?, ?, ?, ?, ?)",
                     [commentId, postId, viewer, moderation.safeString, JSON.stringify(warnings)]);
+                await contribute(connection, viewer, "comment", postId, commentId, commentId);
                 await recordInteraction(connection, "comment", viewer, { postId, commentId });
                 await connection.execute("UPDATE posts SET totalComment = totalComment + 1 WHERE post_id = ?", [postId]);
             }

@@ -1,3 +1,4 @@
+import { contribute } from "../getUsers/userInfo/contributions.js";
 import { mkdir, open } from "node:fs/promises";
 import { parseRelease } from "./releaseAsset.js";
 import { database } from "../../Controllers/myConnectionFile.js";
@@ -36,6 +37,7 @@ export async function updateRelease(req, res) {
             storageId = project.storage_id;
             await storeRelease(storageId, release, file);
             await saveRelease(connection, id, release);
+            await contribute(connection, project.owner_id, "release", project.post_id, release.id);
             await connection.execute("UPDATE projects SET updated_at=CURRENT_TIMESTAMP(3) WHERE post_id=?", [id]);
         });
         committed = true;

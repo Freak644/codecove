@@ -1,3 +1,5 @@
+import { sanitize } from "../../utils/sanitize.js";
+
 const MOMENT_CATEGORIES = new Set(["memes", "miniblog", "wip", "til", "bugs", "Bugs", "bug"]);
 const CAPTION_LIMITS = new Map([["moment", 500], ["project", 5000], ["article", 15000]]);
 const MAX_TAGS = 10;
@@ -35,33 +37,42 @@ function parseTagIds(raw = []) {
   return [...ids];
 }
 
-export function validatePost(body, fileCount) {
-  const {
-    postType = "moment", caption, post_moment, tags, canComment, canSave,
-    likeCount = true, visibility = "public", moderationLevel = 0,
-  } = body;
-
+export function validateCaption(caption, postType) {
   const captionLimit = CAPTION_LIMITS.get(postType);
   if (!captionLimit) throw new ValidationError("Invalid post type");
   if (typeof caption !== "string" || !caption.trim() || caption.length > captionLimit) {
     throw new ValidationError(`Enter post text up to ${captionLimit} characters`);
   }
+  const cleaned = sanitize(caption.trim()).trim();
+  if (!cleaned || Buffer.byteLength(cleaned) > 65_535) {
+    throw new ValidationError("Enter post text within the storage limit");
+  }
+  return cleaned;
+}
+
+export function validatePost(body, fileCount) {
+  const fields = ["postType", "caption", "post_moment", "tags", "canComment", "canSave", "likeCount", "moderationLevel"];
+  if (Object.keys(body).some(key => !fields.includes(key))) throw new ValidationError("Unexpected post field");
+  const {
+    postType = "moment", caption, post_moment, tags, canComment, canSave,
+    likeCount = true, moderationLevel = 0,
+  } = body;
+
+  const cleaned = validateCaption(caption, postType);
   if (fileCount > 5 || (postType === "moment" && fileCount === 0)) {
     throw new ValidationError(postType === "moment" ? "Attach 1 to 5 images" : "Attach at most 5 images");
   }
   if (postType === "moment" && !MOMENT_CATEGORIES.has(post_moment)) {
     throw new ValidationError("Invalid Moment category");
   }
-  if (visibility !== "public") throw new ValidationError("Publishing currently supports public posts only");
   if (![0, 1, 2, 3, 4, "0", "1", "2", "3", "4"].includes(moderationLevel)) {
     throw new ValidationError("Invalid moderation level");
   }
 
   return {
     postType,
-    caption: caption.trim(),
+    caption: cleaned,
     post_moment: postType === "moment" ? post_moment : postType,
-    visibility,
     moderationLevel: Number(moderationLevel),
     canComment: booleanField(canComment, "canComment"),
     canSave: booleanField(canSave, "canSave"),

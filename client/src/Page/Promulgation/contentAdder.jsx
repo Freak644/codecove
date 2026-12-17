@@ -57,7 +57,7 @@ export default function ContentAdder () {
     
 
     return(
-        <div className="rounded-lg gap-2 border border-skin-edge bg-skin-bg/40 p-2.5! w-full flex items-center flex-col!">
+        <div className="rounded-lg gap-2 border border-gray-800 bg-blue-950/10 p-2.5! w-full flex items-center flex-col!">
             <div className="w-full">
                 <p className="porUserInfo w-full flex items-start flex-row text-skin-text font-bold gap-2.5">
                     <Content className="text-green-500"/> Add Content
@@ -91,11 +91,11 @@ export default function ContentAdder () {
             <div className="my-scroll flex min-h-16 max-h-64 w-full flex-wrap items-center gap-2 rounded-lg border border-gray-900 p-1.5">
                 {   
                     image_url.length !== 0 ? image_url.map((imgFile,index)=>(
-                        <div key={imgFile.preview} className="flex shrink-0 flex-col items-center rounded-lg border border-skin-edge">
+                        <div key={imgFile.preview} className="flex shrink-0 flex-col items-center rounded-lg border border-gray-800">
                             <div className="relative">
                                 <img className="h-16 w-24 rounded-t-lg object-contain" src={imgFile.preview} title={imgFile.file.name} alt={imgFile.file.name} />
                                 {uploadingAttachments?.includes(imgFile) && (
-                                    <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-t-lg bg-skin-bg/75 text-xs text-skin-text">
+                                    <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-t-lg bg-black/75 text-xs text-skin-text">
                                         <span aria-hidden="true" className="size-5 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" />
                                         <span>Uploading<span className="sr-only"> {imgFile.file.name}</span>…</span>
                                     </div>

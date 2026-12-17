@@ -1,3 +1,4 @@
+import { contribute } from "../getUsers/userInfo/contributions.js";
 import { trackProgress } from "../Achievement/progress.js";
 import { ValidationError } from "./postValidator.js";
 
@@ -5,7 +6,7 @@ export class PostCommitError extends Error {}
 
 export async function savePost(database, {
   post_id, user_id, cloudLiks, caption, moderationLevel,
-  visibility, canComment, likeCount, canSave, post_moment, tagIds,
+  canComment, likeCount, canSave, post_moment, tagIds,
 }) {
   const connection = await database.getConnection();
   let commitStarted = false;
@@ -15,12 +16,13 @@ export async function savePost(database, {
     await connection.beginTransaction();
     await connection.execute(
       `INSERT INTO posts
-        (post_id, user_id, images_url, caption, moderationLevel, visibility, canComment, likeCount, canSave, post_moment)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (post_id, user_id, images_url, caption, moderationLevel, canComment, likeCount, canSave, post_moment)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [post_id, user_id, JSON.stringify(cloudLiks), caption, moderationLevel,
-        visibility, canComment, likeCount, canSave, post_moment],
+        canComment, likeCount, canSave, post_moment],
     );
 
+    await contribute(connection, user_id, post_moment === "article" ? "article" : post_moment === "project" ? "project" : "moment", post_id);
     if (tagIds.length) {
       const placeholders = tagIds.map(() => "(?, ?)").join(", ");
       try {
@@ -56,7 +58,7 @@ export async function savePost(database, {
 
 export async function findPublishedPost(database, post_id, user_id) {
   const [[row]] = await database.execute(
-    `SELECT post_id, user_id, images_url, caption, moderationLevel, visibility,
+    `SELECT post_id, user_id, images_url, caption, moderationLevel,
             canComment, likeCount, canSave, post_moment
      FROM posts WHERE post_id = ? AND user_id = ?`,
     [post_id, user_id],

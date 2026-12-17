@@ -25,7 +25,7 @@ const slideVariants = {
 };
 
 const navBtn =
-  "absolute top-1/2 -translate-y-1/2 z-10 hidden sm:flex h-9 w-9 items-center justify-center rounded-full bg-skin-bg/40 text-skin-text text-lg transition hover:bg-skin-bg/60";
+  "absolute top-1/2 -translate-y-1/2 z-10 hidden sm:flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-skin-text text-lg transition hover:bg-black/60";
 
 export default function ImageSlider({
   imgArray,
@@ -106,7 +106,7 @@ export default function ImageSlider({
   return (
     <div className={`relative w-full ${fill ? "h-full" : ""}`}>
       <div
-        className={`relative w-full overflow-hidden rounded-2xl bg-skin-bg/40 touch-pan-y select-none ${
+        className={`relative w-full overflow-hidden rounded-2xl bg-black/40 touch-pan-y select-none ${
           fill ? "h-full" : ""
         }`}
         style={fill ? undefined : { aspectRatio: ratio, maxHeight }}
@@ -188,14 +188,14 @@ export default function ImageSlider({
           type="button"
           onClick={removeCurrent}
           aria-label="Remove image"
-          className="absolute right-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-skin-bg/50 text-lg font-bold text-red-500 transition hover:bg-skin-bg/70"
+          className="absolute right-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-lg font-bold text-red-500 transition hover:bg-black/70"
         >
           ✕
         </button>
       )}
 
       {count > 1 && (
-        <div className="absolute bottom-2 right-3 z-10 rounded-full bg-skin-bg/40 px-2.5 py-1 text-xs text-skin-text backdrop-blur-md">
+        <div className="absolute bottom-2 right-3 z-10 rounded-full bg-black/40 px-2.5 py-1 text-xs text-skin-text backdrop-blur-md">
           {index + 1}/{count}
         </div>
       )}

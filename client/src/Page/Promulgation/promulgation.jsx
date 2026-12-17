@@ -4,7 +4,7 @@ import { usePostStore } from "../../lib/basicUserinfo";
 import { toast } from "react-toastify";
 import axios from "axios";
 
-const draftFields = ["caption", "postType", "post_moment", "visibility", "canComment", "canSave", "likeCount", "moderationLevel", "tags", "images_url"];
+const draftFields = ["caption", "postType", "post_moment", "canComment", "canSave", "likeCount", "moderationLevel", "tags", "images_url"];
 const sameDraft = (first, second) => first && draftFields.every(field => first[field] === second[field]);
 const labels = { moment: "Moment", project: "Project", article: "Article" };
 
@@ -19,12 +19,11 @@ export default function Promulgation() {
         if (inFlight.current || sameDraft(publishedPost, post)) return;
         if (!post.caption?.trim()) return toast.info("Enter post text");
         if (!labels[post.postType]) return toast.info("Choose Moment, Project or Article");
-        if (post.visibility !== "public") return toast.info("Publishing currently supports public posts only");
         if (post.postType === "moment" && !post.images_url.length) return toast.info("Attach an image");
         if (post.tags.some(tag => !tag.tag_id)) return toast.info("Save your new tags before publishing");
 
         const form = new FormData();
-        for (const field of ["caption", "postType", "post_moment", "visibility", "canComment", "canSave", "likeCount"]) {
+        for (const field of ["caption", "postType", "post_moment", "canComment", "canSave", "likeCount"]) {
             form.set(field, post[field]);
         }
         form.set("moderationLevel", post.moderationLevel ?? 0);

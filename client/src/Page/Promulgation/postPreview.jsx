@@ -4,7 +4,7 @@ import PostsCon from "../DashboardLayout/postContainer";
 
 export default function PostPreview () {
     const {username, avatar, name} = UnivuUserInfo(stat=>stat.userInfo);
-    const {caption, images_url, tags,postType,canSave,isLiked, canComment,post_id,post_moment,likeCount,visibility,totalLike,isFollowing} = usePostStore(stat=>stat.postOBJ);
+    const {caption, images_url, tags,postType,canSave,isLiked, canComment,post_id,post_moment,likeCount,totalLike,isFollowing} = usePostStore(stat=>stat.postOBJ);
 
 
     return(
@@ -27,7 +27,6 @@ export default function PostPreview () {
                         post_moment: postType === "moment" ? post_moment : postType,
                         isLiked,
                         likeCount,
-                        visibility, 
                         totalLike,
                         isFollowing
                     }}/>

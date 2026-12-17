@@ -1,4 +1,4 @@
-import { visibleToViewer } from "../../../API/usersPOSTAPIs/postAccess.js";
+import { publishedPost } from "../../../API/usersPOSTAPIs/postAccess.js";
 
 const counters = new Map([
     ["like", "likes_count"], ["unlike", "likes_count"],
@@ -36,14 +36,14 @@ export async function recordInteraction(connection, type, viewer, {
 }
 
 const surfaces = new Set(["profile", "feed", "explore", "detail", "suggestions", "search"]);
-export async function profileSource(connection, viewer, target, body) {
+export async function profileSource(connection, target, body) {
     const surface = surfaces.has(body.surface) ? body.surface : "profile";
     if (typeof body.sourcePostId === "string" && /^[\w-]{1,36}$/.test(body.sourcePostId)) {
         const [[post]] = await connection.execute(`SELECT p.post_id, p.post_moment FROM posts p
             WHERE p.post_id = ? AND (p.user_id = ? OR EXISTS (
                 SELECT 1 FROM comments c WHERE c.commentID = ? AND c.post_id = p.post_id
-                AND c.user_id = ? AND c.isBlocked = 0)) AND ${visibleToViewer}`,
-            [body.sourcePostId, target, typeof body.sourceCommentId === "string" ? body.sourceCommentId.slice(0, 36) : null, target, viewer, viewer]);
+                AND c.user_id = ? AND c.isBlocked = 0)) AND ${publishedPost}`,
+            [body.sourcePostId, target, typeof body.sourceCommentId === "string" ? body.sourceCommentId.slice(0, 36) : null, target]);
         if (post) return { surface, postId: post.post_id, moment: post.post_moment };
     }
     return { surface: ["feed", "explore", "detail"].includes(surface) ? "profile" : surface,

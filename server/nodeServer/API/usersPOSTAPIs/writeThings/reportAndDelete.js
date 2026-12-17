@@ -1,4 +1,4 @@
-import { visibleToViewer } from "../postAccess.js";
+import { publishedPost } from "../postAccess.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
@@ -20,8 +20,8 @@ export async function ReportPost(req, res) {
         const denied = await withTransaction(database, async connection => {
             const [[post]] = await connection.execute(
                 `SELECT p.user_id FROM posts p WHERE p.post_id = ?
-                 AND p.status IN ('published','publiced') AND ${visibleToViewer} FOR SHARE`,
-                [post_id, viewer, viewer]);
+                 AND ${publishedPost} FOR SHARE`,
+                [post_id]);
             if (!post) return { status: 404, err: "Post unavailable." };
             if (post.user_id === viewer) return { status: 403, err: "You cannot report your own post." };
             // The unique key also covers two submissions arriving at the same time.
@@ -76,8 +76,8 @@ export const reportCommentAPI = async (rkv,rspo) => {
         const denied = await withTransaction(database, async connection => {
             const [visible] = await connection.query(
                 `SELECT c.commentID FROM comments c JOIN posts p ON p.post_id = c.post_id
-                 WHERE c.commentID = ? AND c.post_id = ? AND ${visibleToViewer} FOR UPDATE`,
-                [commentID, post_id, user_id, user_id]
+                 WHERE c.commentID = ? AND c.post_id = ? AND ${publishedPost} FOR UPDATE`,
+                [commentID, post_id]
             );
             if (!visible.length) return { status: 403, body: { err: "Comment unavailable" } };
             let [rows] = await connection.query("SELECT commentID FROM commentReports WHERE commentID = ? AND user_id = ? AND post_id = ?",
@@ -112,7 +112,7 @@ export const DeleteCommentAPI = async (rkv,rspo) => {
             const [result] = await connection.query(
                 `DELETE c FROM comments c JOIN posts p ON p.post_id = c.post_id
                  WHERE c.commentID = ? AND c.post_id = ? AND (p.user_id = ? OR c.user_id = ?)`,
-                [commentID, post_id, user_id, user_id]
+                [commentID, post_id]
             );
             if (!result.affectedRows) return false;
             await connection.query("UPDATE posts SET totalComment = totalComment - 1 WHERE post_id = ?", [post_id]);

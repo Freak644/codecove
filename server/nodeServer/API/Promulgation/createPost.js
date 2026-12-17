@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { nanoid } from "nanoid";
 import { database } from "../../Controllers/myConnectionFile.js";
-import { sanitize } from "../../utils/sanitize.js";
 import { prepareImage } from "./fileChecker.js";
 import { removeImages, uploadImage } from "./imageService.js";
 import { findPublishedPost, PostCommitError, savePost } from "./postService.js";
@@ -20,11 +19,6 @@ export async function CreatePost(req, res) {
     if (req.body?.postType === "project") throw new ValidationError("Use Create Project to publish project files or a GitHub repository.");
     const { user_id } = req.authData;
     const { tagIds, ...post } = validatePost(req.body ?? {}, files.length);
-    post.caption = sanitize(post.caption).trim();
-    if (!post.caption || Buffer.byteLength(post.caption) > 65_535) {
-      throw new ValidationError("Enter post text within the storage limit");
-    }
-
     if (requestKey !== undefined && !/^[a-zA-Z0-9_-]{16,80}$/.test(requestKey)) {
       throw new ValidationError("Invalid idempotency key");
     }

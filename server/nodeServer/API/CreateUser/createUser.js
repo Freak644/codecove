@@ -28,7 +28,9 @@ export const CreateUser = async (rkv, rspo) => {
   //if (!file) return rspo.status(400).send({ err: "Please upload an Avtar" });
   try {
 
-    if (typeof email !== "string" || email.length > 100 || typeof name !== "string" || !name.trim() || name.length > 50 ||
+    const fields = ["email", "name", "username", "password", "avatar"];
+    if (Object.keys(rkv.body || {}).some(key => !fields.includes(key)) ||
+        typeof email !== "string" || email.length > 100 || typeof name !== "string" || !name.trim() || name.length > 50 ||
         typeof username !== "string" || username.length > 50 || typeof password !== "string") {
       return rspo.status(400).json({ err: "Invalid registration fields." });
     }

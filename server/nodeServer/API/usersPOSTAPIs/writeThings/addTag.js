@@ -6,68 +6,64 @@ import { completeRequest } from "../../../Controllers/src/middleware/progressTra
 const MAX_TAGS        = 5;
 const MAX_TAG_LENGTH  = 50;
 const MIN_TAG_LENGTH  = 1;
-const MAX_TAG_ARRAY   = 5;   // reject absurd arrays before iterating
+  // reject absurd arrays before iterating
 
 class ValidationError extends Error {}
 
 function normalizeTags(input) {
-  // 1. Must be an array
-  if (!Array.isArray(input)) {
-    throw new ValidationError("Tags must be an array");
-  }
-
-  // 2. Bound the raw array BEFORE iterating over it.
-  //    Protects against a huge array (DoS) before we even touch length checks.
-  if (input.length > MAX_TAG_ARRAY) {
-    throw new ValidationError(`Too many tags submitted`);
-  }
-
-  // 3. Empty check
-  if (input.length === 0) {
-    throw new ValidationError("At least one tag is required");
-  }
-
-  // 4. Business limit
-  if (input.length > MAX_TAGS) {
-    throw new ValidationError(`Maximum ${MAX_TAGS} tags allowed`);
-  }
-
-  // 5. Every item must be a non-empty string (trim first so "   " is rejected here)
-  for (const tag of input) {
-    if (typeof tag !== "string") {
-      throw new ValidationError("Every tag must be a string");
+    if (!Array.isArray(input)) {
+        throw new ValidationError("Tags must be an array");
     }
-    if (tag.trim() === "") {
-      throw new ValidationError("Tags cannot be empty or whitespace");
+
+
+
+    if (input.length === 0) {
+        throw new ValidationError("At least one tag is required");
     }
-    // Reject control chars / newlines — protects logs and downstream systems
-    if (/[\u0000-\u001F\u007F]/.test(tag)) {
-      throw new ValidationError("Tags contain invalid characters");
+
+    if (input.length > MAX_TAGS) {
+        throw new ValidationError(`Maximum ${MAX_TAGS} tags allowed`);
     }
-  }
 
-  const cleaned = input
-    .map(tag =>
-      tag
-        .normalize("NFKC")
-        .trim()
-        .replace(/^#+/, "")
-        .trim()
-        .toLowerCase()
-    )
-    .filter(tag => tag.length >= MIN_TAG_LENGTH && tag.length <= MAX_TAG_LENGTH);
+    const cleaned = new Set();
 
-  if (cleaned.length === 0) {
-    throw new ValidationError("At least one valid tag is required");
-  }
+    for (const item of input) {
+        const tag = typeof item === "string"
+            ? item
+            : item?.tag_name;
 
-  // Dedupe. If dedupe reduces below 1 (can't here, but for clarity):
-  const deduped = [...new Set(cleaned)];
-  if (deduped.length === 0) {
-    throw new ValidationError("At least one valid tag is required");
-  }
+        if (typeof tag !== "string") {
+            throw new ValidationError("Every tag must be a string");
+        }
 
-  return deduped;
+        if (/[\u0000-\u001F\u007F]/.test(tag)) {
+            throw new ValidationError("Tags contain invalid characters");
+        }
+
+        const normalized = tag
+            .normalize("NFKC")
+            .trim()
+            .replace(/^#+/, "")
+            .trim()
+            .toLowerCase();
+
+        if (!normalized) {
+            throw new ValidationError("Tags cannot be empty");
+        }
+
+        if (
+            normalized.length < MIN_TAG_LENGTH ||
+            normalized.length > MAX_TAG_LENGTH
+        ) {
+            throw new ValidationError(
+                `Tag length must be between ${MIN_TAG_LENGTH} and ${MAX_TAG_LENGTH} characters`
+            );
+        }
+
+        cleaned.add(normalized);
+    }
+
+    return [...cleaned];
 }
 
 // in catch:
@@ -82,10 +78,11 @@ export const AddTag = async (rkv, rspo) => {
     if (!rkv.body || typeof rkv.body !== "object") {
         throw new ValidationError("Request body must be a JSON object");
     }
-
-    const { tagArray } = rkv.body;
+    let { tagArray } = rkv.body;
+  
     if (!Array.isArray(tagArray) || tagArray.length > MAX_TAGS) throw new ValidationError("Use up to five tags.");
-    const tags = normalizeTags(tagArray.map(tag => typeof tag === "string" ? tag : tag?.tag_name));
+  
+    const tags = normalizeTags(tagArray);
     const placeholders = tags.map(() => "(?)").join(", ");
     await database.query(
       `INSERT INTO tags (tag_name) VALUES ${placeholders}

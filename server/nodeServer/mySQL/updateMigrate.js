@@ -11,7 +11,7 @@ try {
     });
     const sql = await readFile(new URL("./update.sql", import.meta.url), "utf8");
     await connection.query(sql);
-    console.log("Session credentials, post reports, projects, achievements and follow requests are ready");
+    console.log("Database update complete.");
 } catch (error) {
     console.error("Database update failed", error.message);
     process.exitCode = 1;

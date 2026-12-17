@@ -44,7 +44,7 @@ export default function MenuProfile({ userInfo }) {
 
     return (
         <Link to={`/Lab/${encodeURIComponent(username)}`} aria-label={`View profile for @${username}`}
-            className="block rounded-lg border border-skin-edge bg-skin-surface p-2 text-skin-text hover:bg-skin-accent/15 max-[1025px]:p-1">
+            className="block rounded-lg border border-cyan-500/10 bg-indigo-600/10 p-2 text-skin-text hover:bg-indigo-600/20 max-[1025px]:p-1">
             <div className="flex items-center gap-2 max-[1025px]:justify-center">
                 <img src={avatar || "/myServer/Images/Avtar/default.png"} alt=""
                     className="size-8 shrink-0 rounded-full object-cover" />

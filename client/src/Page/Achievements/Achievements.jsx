@@ -30,7 +30,7 @@ export default function Achievements() {
     const { data, error, retry } = useCollection(username);
     const [selected, select] = useState(null);
     const stage = useRef(null);
-    if (!data) return <main className="ach-page ach-wait bg-skin-bg text-skin-text" role="status">
+    if (!data) return <main className="ach-page ach-wait text-skin-text" role="status">
         {error ? <><p>{error}</p><button onClick={retry}>Try again</button></> : "Loading achievements…"}
     </main>;
 
@@ -41,7 +41,7 @@ export default function Achievements() {
     const position = badges.indexOf(active);
     const step = delta => select(badges[(position + delta + badges.length) % badges.length].code);
 
-    return <main className="ach-page my-scroll bg-skin-bg text-skin-text">
+    return <main className="ach-page my-scroll text-skin-text">
         <div className="ach-wrap">
             <header className="ach-heading">
                 <span className="ach-trophy"><Trophy size={26} /></span>

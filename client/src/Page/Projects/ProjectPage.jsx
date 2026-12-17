@@ -75,7 +75,7 @@ function ProjectDetail({ id, trackWatches }) {
         if (!ready || (!rest && hash !== "#project-files")) return;
         document.getElementById("project-files")?.scrollIntoView?.({ block: "start" });
     }, [ready, tab, search, rest, hash]);
-    return <main ref={watchRef} className="pj-page pd-page my-scroll bg-skin-bg text-skin-text">
+    return <main ref={watchRef} className="pj-page pd-page my-scroll text-skin-text">
         <div className="pd-wrap"><nav className="pj-breadcrumb" aria-label="Breadcrumb"><Terminal size={16} /><Link to="/Explore">Explore</Link><ChevronRight size={13} />
             <Link to="/Explore?type=project">Projects</Link><ChevronRight size={13} /><span>{project?.title || "Project"}</span>
             <Link className="pd-create" to="/projects/new"><Plus size={15} />Create project</Link></nav>
@@ -91,7 +91,7 @@ function ProjectDetail({ id, trackWatches }) {
                     <details ref={menu} className="pd-menu"><summary aria-label="Project options"><Ellipsis size={18} /></summary>
                         <div><button onClick={() => shareProject(id)}>Share project</button>{repo && <a href={editorUrl(repo)} target="_blank" rel="noreferrer">Open GitHub editor</a>}
                             <Link to="/projects/new">Create project</Link>
-                            <PostActionButton post={detail} closeMenu={() => { menu.current.open = false; }} />
+                            <PostActionButton post={detail} onEdit={refresh} closeMenu={() => { menu.current.open = false; }} />
                         </div></details></div>
                     <h1>{project.title}</h1><p className="pd-summary">{project.summary}</p>
                     {labels.length > 0 && <div className="pd-tags">{labels.map(({ name, tag }) => tag ?

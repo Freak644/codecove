@@ -19,14 +19,16 @@ import { verification, resetPassword } from "../../../API/Secure/userVerificatio
 import { Auth } from "../../../API/Login/tokenChecker.js";
 import { getUserinfo } from "../../../API/getUsers/prifileAPIs.js";
 import { profileOpen } from "../../../API/editProfileAPIs/profileOpen.js";
-import { followRequests, requestId } from "../../../API/getUsers/userInfo/followRequests.js";
-import { followAPI, respondToRequest, setPrivacy } from "../../../API/editProfileAPIs/followUnfollow.js";
+import { followAPI } from "../../../API/editProfileAPIs/followUnfollow.js";
 import { changeBio, changeDP } from "../../../API/editProfileAPIs/userInfoApis.js";
 import { avatarUpload } from "../middleware/upload.js";
 import { CreateUser } from "../../../API/CreateUser/createUser.js";
 import { MergeRequestData } from "../../../API/getUsers/mergeRequestData.js";
 import { findUsers } from "../../../API/getUsers/userInfo/getUserforSerarch.js";
 import { FindFriends } from "../../../API/getUsers/userInfo/findFriends.js";
+
+import { profileOverview } from "../../../API/getUsers/userInfo/profileOverview.js";
+import { pinProjects, updateDetails } from "../../../API/editProfileAPIs/profileDetails.js";
 
 const userRoutes = Router();
 
@@ -45,16 +47,18 @@ userRoutes.get("/searchUsers", ...commonStack, Auth, userReadLimiter, findUsers)
 
 const readRoutes = Router();
 readRoutes.get("/getUserInfo", ...commonStack, Auth, userReadLimiter, getUserinfo);
+readRoutes.get("/profileOverview", ...commonStack, Auth, userReadLimiter, profileOverview);
 readRoutes.get("/findFriends", ...commonStack, Auth, userReadLimiter, FindFriends);
 
-readRoutes.get("/followRequests", ...commonStack, Auth, userReadLimiter, followRequests);
 
 const writeRoutes = Router();
 const source = { sourcePostId: optional(identifier), sourceCommentId: optional(identifier), surface: optional(text) };
 writeRoutes.post("/profileOpen", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, visitId: text, ...source }), profileOpen);
-writeRoutes.post("/follow", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, active: flag, requestId: optional(requestId), ...source }), followAPI);
-writeRoutes.post("/followRequest", ...commonStack, Auth, userWriteLimiter, jsonBody({ requestId, approve: flag }), respondToRequest);
-writeRoutes.patch("/privacy", ...commonStack, Auth, userWriteLimiter, jsonBody({ private_ac: flag }), setPrivacy);
+writeRoutes.post("/follow", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, active: flag, ...source }), followAPI);
+writeRoutes.patch("/profileDetails", ...commonStack, Auth, userWriteLimiter,
+    jsonBody({ bio: text, location: text, website: text }), updateDetails);
+writeRoutes.put("/profilePins", ...commonStack, Auth, userWriteLimiter,
+    jsonBody({ posts: ids => Array.isArray(ids) && ids.length <= 2 && ids.every(identifier) && new Set(ids).size === ids.length }), pinProjects);
 writeRoutes.patch("/changeBio", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, bio: text }), changeBio);
 writeRoutes.put(
     "/changeDP",

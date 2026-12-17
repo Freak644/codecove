@@ -11,18 +11,18 @@ export function onFollowChange(listener) {
 export function applyFollow(state) {
     const store = univPostStore.getState();
     const updates = Object.fromEntries(Object.values(store.postsById)
-        .filter(post => post.user_id === state.user_id && (post.isFollowing !== state.isFollowing || post.requestId !== state.requestId))
-        .map(post => [post.post_id, { isFollowing: state.isFollowing, requestId: state.requestId ?? null }]));
+        .filter(post => post.user_id === state.user_id && post.isFollowing !== state.isFollowing)
+        .map(post => [post.post_id, { isFollowing: state.isFollowing }]));
     if (Object.keys(updates).length) store.setUnivPost(updates);
     for (const listener of listeners) listener(state);
 }
 
-export async function setFollowing(target, active, { sourcePostId, sourceCommentId, surface, requestId } = {}) {
+export async function setFollowing(target, active, { sourcePostId, sourceCommentId, surface } = {}) {
     const viewer = UnivuUserInfo.getState().userInfo?.user_id;
     const response = await fetch("/myServer/writeUser/follow", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: target, active, sourcePostId, sourceCommentId, surface, requestId }),
+        body: JSON.stringify({ user_id: target, active, sourcePostId, sourceCommentId, surface }),
     });
     const data = await response.json();
     if (!response.ok || data.err) throw new Error(data.err || "Could not change follow status.");

@@ -42,7 +42,7 @@ return (
                  rounded-md active:scale-95 
                  hover:bg-skin-bg/90 transition-all"
     >
-      {theme === "light" && "🟢 Green"}
+      {theme === "light" && "☀️ Light"}
       {theme === "dark-yellow" && "🌕 Yellow"}
       {theme === "dark-white" && "🌙 White"}
     </button>
@@ -63,11 +63,11 @@ return (
                         rounded transition-all text-skin-text 
                         ${
                           t === theme
-                            ? "font-semibold bg-skin-accent/10"
-                            : "opacity-70 hover:opacity-100 hover:bg-skin-accent/10"
+                            ? "font-semibold bg-gray-800/10"
+                            : "opacity-70 hover:opacity-100 hover:bg-gray-800/10"
                         }`}
           >
-            {t === "light" && "🟢 Green"}
+            {t === "light" && "☀️ Light"}
             {t === "dark-yellow" && "🌕 Dark Yellow"}
             {t === "dark-white" && "🌙 Dark White"}
           </button>

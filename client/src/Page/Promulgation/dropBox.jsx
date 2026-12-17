@@ -73,7 +73,7 @@ return (
         ${
           isDragActive
             ? "border-cyan-400/80 shadow-[0_0_25px_-8px_rgba(6,182,212,0.6)]"
-            : "border-skin-edge hover:border-skin-accent/40 hover:bg-skin-accent/10"
+            : "border-gray-700 hover:border-cyan-400/40 hover:bg-black/8"
         }`}
     >
       <input {...getInputProps()} />
@@ -84,7 +84,7 @@ return (
         className="flex flex-col items-center"
       >
         <div className='flex items-center justify-start w-full font-bold'><ImageIcon className="h-2.5 drop-shadow-[0_0_10px_rgba(6,182,212,0.5)]" /> Image</div>
-        <p className="text-skin-muted text-[10px] font-bold flex items-center justify-start w-26">
+        <p className="text-skin-text text-[10px] font-bold flex items-center justify-start w-26">
           {isDragActive
             ? "Drop files here"
             : "Drag & drop or click to browse"}

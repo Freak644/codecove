@@ -151,10 +151,12 @@ AS seed ON DUPLICATE KEY UPDATE badge_url = seed.badge_url, ach_mean = seed.ach_
 
 -- Reconstruct credits from valid historical approvals, then merge high-water marks.
 START TRANSACTION;
-INSERT INTO achievement_solutions (user_id, post_id)
-SELECT DISTINCT c.user_id, p.post_id FROM comments c JOIN posts p ON p.post_id = c.post_id
+-- Legacy approvals without a recorded approval date use the comment date.
+INSERT INTO achievement_solutions (user_id, post_id, credited_at)
+SELECT c.user_id, p.post_id, COALESCE(MIN(c.created_at), CURRENT_TIMESTAMP) FROM comments c JOIN posts p ON p.post_id = c.post_id
 WHERE c.isAccepted = 1 AND c.isBlocked = 0 AND c.user_id <> p.user_id
     AND LOWER(p.post_moment) IN ('bugs','bug','project') AND p.status IN ('published','publiced')
+GROUP BY c.user_id, p.post_id
 ON DUPLICATE KEY UPDATE credited_at = achievement_solutions.credited_at;
 
 INSERT INTO achievement_progress (user_id, solved, launches, lessons, best_stars)
@@ -188,19 +190,130 @@ WHERE a.achievement_id LIKE 'v1-%'
 ON DUPLICATE KEY UPDATE achieved_at = COALESCE(user_achievements.achieved_at, CURRENT_TIMESTAMP);
 COMMIT;
 
--- Private follow requests. Only pending requests live here. A new request gets a
--- new ID so a delayed decision cannot approve a replacement after cancellation.
-CREATE TABLE IF NOT EXISTS follow_requests (
-    request_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    requester_id CHAR(36) NOT NULL,
-    owner_id CHAR(36) NOT NULL,
-    source_post_id CHAR(36),
-    source_moment VARCHAR(100),
-    source_surface VARCHAR(16) NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_follow_request (requester_id, owner_id),
-    INDEX idx_follow_inbox (owner_id, request_id),
-    FOREIGN KEY (requester_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    CHECK (requester_id <> owner_id)
+-- Profile metadata and the two manually ordered project slots.
+CREATE TABLE IF NOT EXISTS profile_details (
+    user_id CHAR(36) PRIMARY KEY,
+    location VARCHAR(80) NOT NULL DEFAULT '',
+    website VARCHAR(512) NOT NULL DEFAULT '',
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS profile_pins (
+    user_id CHAR(36) NOT NULL,
+    slot TINYINT UNSIGNED NOT NULL,
+    post_id CHAR(36) NOT NULL,
+    PRIMARY KEY (user_id, slot),
+    UNIQUE KEY uq_profile_project (user_id, post_id),
+    CHECK (slot IN (1, 2)),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (post_id) REFERENCES projects(post_id) ON DELETE CASCADE
+);
+
+-- One row per action, written atomically with its source. Removed content
+-- disappears from the calendar without revoking permanent achievements.
+CREATE TABLE IF NOT EXISTS profile_contributions (
+    user_id CHAR(36) NOT NULL,
+    kind ENUM('moment','article','project','comment','solution','edit','release') NOT NULL,
+    source_id CHAR(36) NOT NULL,
+    post_id CHAR(36) NOT NULL,
+    comment_id CHAR(36),
+    occurred_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, kind, source_id),
+    INDEX idx_contribution_calendar (user_id, occurred_at),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (post_id) REFERENCES posts(post_id) ON DELETE CASCADE,
+    FOREIGN KEY (comment_id) REFERENCES comments(commentID) ON DELETE CASCADE
+);
+
+-- Retain original timestamps across upgrades. Past edit/release versions
+-- were not stored, so only publications, comments and approvals are backfilled.
+START TRANSACTION;
+INSERT INTO profile_contributions (user_id, kind, source_id, post_id, occurred_at)
+SELECT p.user_id, CASE WHEN p.post_moment IN ('article','project') THEN LOWER(p.post_moment) ELSE 'moment' END,
+       p.post_id, p.post_id, p.created_at FROM posts p
+WHERE p.created_at IS NOT NULL
+ON DUPLICATE KEY UPDATE occurred_at = profile_contributions.occurred_at;
+
+INSERT INTO profile_contributions (user_id, kind, source_id, post_id, comment_id, occurred_at)
+SELECT c.user_id, 'comment', c.commentID, c.post_id, c.commentID, c.created_at
+FROM comments c WHERE c.created_at IS NOT NULL
+ON DUPLICATE KEY UPDATE occurred_at = profile_contributions.occurred_at;
+
+INSERT INTO profile_contributions (user_id, kind, source_id, post_id, comment_id, occurred_at)
+SELECT s.user_id, 'solution', s.post_id, s.post_id, MIN(c.commentID), s.credited_at
+FROM achievement_solutions s JOIN comments c ON c.user_id=s.user_id AND c.post_id=s.post_id
+JOIN posts p ON p.post_id=s.post_id
+WHERE c.isAccepted=1 AND p.user_id<>s.user_id AND p.post_moment IN ('bug','bugs','project')
+GROUP BY s.user_id, s.post_id, s.credited_at
+ON DUPLICATE KEY UPDATE occurred_at = profile_contributions.occurred_at;
+COMMIT;
+
+-- Retire account and post privacy
+-- Stop old writers before upgrading. Refuse to expose restricted data or discard
+-- pending requests. Resolve those records before retrying the migration.
+SET @old_accounts = EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE()
+    AND table_name='users' AND column_name='private_ac'
+);
+SET @old_posts = EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE()
+    AND table_name='posts' AND column_name='visibility'
+);
+SET @old_requests = EXISTS (
+    SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='follow_requests'
+);
+
+DROP TEMPORARY TABLE IF EXISTS privacy_preflight;
+CREATE TEMPORARY TABLE privacy_preflight (
+    restricted_accounts BOOLEAN DEFAULT FALSE,
+    restricted_posts BOOLEAN DEFAULT FALSE,
+    pending_requests BOOLEAN DEFAULT FALSE,
+    CONSTRAINT resolve_private_accounts CHECK (restricted_accounts = 0),
+    CONSTRAINT resolve_restricted_posts CHECK (restricted_posts = 0),
+    CONSTRAINT resolve_pending_follows CHECK (pending_requests = 0)
+);
+SET @preflight = CONCAT('INSERT INTO privacy_preflight VALUES (',
+    IF(@old_accounts, 'EXISTS (SELECT 1 FROM users WHERE private_ac IS NULL OR private_ac <> 0)', '0'), ',',
+    IF(@old_posts, 'EXISTS (SELECT 1 FROM posts WHERE visibility IS NULL OR visibility NOT IN (''public'',''1''))', '0'), ',',
+    IF(@old_requests, 'EXISTS (SELECT 1 FROM follow_requests)', '0'), ')');
+PREPARE preflight FROM @preflight;
+EXECUTE preflight;
+DEALLOCATE PREPARE preflight;
+SET @ready = EXISTS (SELECT 1 FROM privacy_preflight);
+DROP TEMPORARY TABLE privacy_preflight;
+
+-- The old Explore indexes used a generated column derived from visibility.
+-- The status index for latest posts also serves the feed cursor.
+SET @drop_indexes = (
+    SELECT GROUP_CONCAT(DISTINCT CONCAT('DROP INDEX `', index_name, '`') SEPARATOR ', ')
+    FROM information_schema.statistics
+    WHERE table_schema=DATABASE() AND table_name='posts'
+    AND index_name IN ('idx_feed_cursor','idx_moments','idx_explore_trending','idx_explore_latest','idx_explore_week')
+);
+SET @post_changes = CONCAT_WS(', ', @drop_indexes,
+    IF(EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_schema=DATABASE()
+        AND table_name='posts' AND constraint_name='chk_posts_public'), 'DROP CHECK chk_posts_public', NULL),
+    IF(EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE()
+        AND table_name='posts' AND column_name='explore_public'), 'DROP COLUMN explore_public', NULL),
+    'DROP COLUMN visibility',
+    'ADD INDEX idx_moments (status, post_moment)',
+    'ADD INDEX idx_explore_trending (status, explore_score DESC, post_sr DESC)',
+    'ADD INDEX idx_explore_latest (status, post_sr DESC)',
+    'ADD INDEX idx_explore_week (status, created_at)');
+SET @remove_visibility = IF(@ready AND @old_posts, CONCAT('ALTER TABLE posts ', @post_changes), 'DO 0');
+PREPARE remove_visibility FROM @remove_visibility;
+EXECUTE remove_visibility;
+DEALLOCATE PREPARE remove_visibility;
+
+SET @remove_privacy = IF(@ready AND @old_accounts, CONCAT('ALTER TABLE users ',
+    IF(EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_schema=DATABASE()
+        AND table_name='users' AND constraint_name='chk_users_public'), 'DROP CHECK chk_users_public, ', ''),
+    'DROP COLUMN private_ac'), 'DO 0');
+PREPARE remove_privacy FROM @remove_privacy;
+EXECUTE remove_privacy;
+DEALLOCATE PREPARE remove_privacy;
+
+SET @remove_requests = IF(@ready AND @old_requests, 'DROP TABLE follow_requests', 'DO 0');
+PREPARE remove_requests FROM @remove_requests;
+EXECUTE remove_requests;
+DEALLOCATE PREPARE remove_requests;

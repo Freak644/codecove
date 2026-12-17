@@ -10,12 +10,8 @@ export function changeBioSocket(socket) {
         if (room) socket.leave(room);
         room = null;
         try {
-            const viewer = socket.data.session.user_id;
             const [profiles] = await database.execute(
-                `SELECT user_id FROM users u WHERE user_id = ? AND u.acStatus = 1 AND
-                 (user_id = ? OR private_ac = 0 OR EXISTS
-                    (SELECT 1 FROM follows WHERE following_id = u.user_id AND follower_id = ?))`,
-                [id, viewer, viewer]
+                "SELECT user_id FROM users WHERE user_id = ? AND acStatus = 1", [id]
             );
             if (!profiles.length || current !== version || !socket.connected) return;
             room = `profile_${profiles[0].user_id}`;

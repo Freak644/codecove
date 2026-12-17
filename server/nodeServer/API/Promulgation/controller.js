@@ -16,7 +16,7 @@ export const CreatePost = async (rkv, rspo) => {
 
   try {
     const { user_id } = rkv.authData;
-    let { caption, canComment, canSave, tags, post_moment, moderationLevel, likeCount: showLikesCount, visibility } = rkv.body || {};
+    let { caption, canComment, canSave, tags, post_moment, moderationLevel, likeCount: showLikesCount } = rkv.body || {};
 
     if (fileArray.length === 0) return rspo.status(400).send({ err: "No file Found" });
 
@@ -49,13 +49,13 @@ export const CreatePost = async (rkv, rspo) => {
 
     await savePost({
       post_id, user_id, cloudLiks, caption, moderationLevel,
-      visibility, normalized, post_moment, tags
+      normalized, post_moment, tags
     });
 
     rspo.status(201).send({
       pass: "Your Post is POst",
       postData: {
-        post_id, user_id, cloudLiks, caption, moderationLevel, visibility,
+        post_id, user_id, cloudLiks, caption, moderationLevel,
         canComment: normalized.canComment,
         likeCount: normalized.likeCount,
         canSave: normalized.canSave,

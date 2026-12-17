@@ -25,7 +25,7 @@ export default function NewsComp() {
                                 <img className="object-cover" src={image} alt="Image" />
                             </div>
                             <p className="text-wrap text-skin-text -bottom-10 hover:bottom-0 transition-all duration-700
-                            bg-skin-bg/5 absolute p-4 backdrop-blur-md">{title}</p>
+                            bg-black/5 absolute p-4 backdrop-blur-md">{title}</p>
                         </div>
                     )
                 })) : (<NewsSkel/>)

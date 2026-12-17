@@ -26,7 +26,6 @@ export const usePostStore = create((set) => ({ //! this stor is use when user is
     moderationLevel:0,
     likeCount:true,
     isLiked:false,
-    visibility:"public",
     postType:"moment",
     totalLike:1,
     isFollowing:true,
@@ -46,7 +45,6 @@ export const usePostStore = create((set) => ({ //! this stor is use when user is
     post_moment:"memes",
     likeCount:true,
     isLiked:false,
-    visibility:"public",
     postType:"moment",
     totalLike:1,
     isFollowing:true

@@ -97,11 +97,11 @@ export default function BaseExplore() {
     }, [attempt]);
     useEffect(() => { scroller?.scrollTo(0, 0); }, [scroller, type, sort, range, tag, q]);
 
-    return <div className="ex-page bg-skin-bg text-skin-text">
+    return <div className="ex-page text-skin-text">
         <main className="ex-main my-scroll-visible" ref={setScroller}>
             <header className="ex-heading"><Compass aria-hidden="true" /><div>
                 <h1>Explore</h1><p>Discover projects, moments, articles and more from the community.</p>
-            </div>{type === "project" && <Link className="ml-auto shrink-0 rounded-lg bg-skin-action px-3 py-2 text-sm text-skin-on-action" to="/projects/new">+ Create project</Link>}</header>
+            </div>{type === "project" && <Link className="ml-auto shrink-0 rounded-lg bg-violet-700 px-3 py-2 text-sm text-skin-text" to="/projects/new">+ Create project</Link>}</header>
             <div className="ex-tabs" role="group" aria-label="Content type">
                 {types.map(([id, label, Icon]) => <button key={id} aria-pressed={type === id} onClick={() => change("type", id)}>
                     <Icon size={20} />{label}</button>)}

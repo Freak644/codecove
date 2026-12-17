@@ -1,16 +1,15 @@
 import { useState } from "react";
-import { Download, Eye, EyeOff, Lock, MessageCircle, MessageCircleOff, Unlock, X } from "lucide-react";
+import { Download, Eye, EyeOff, MessageCircle, MessageCircleOff, X } from "lucide-react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { UnivuUserInfo } from "../../../lib/basicUserinfo";
 import { PostActionButton } from "./PostActions";
 
-export default function MiniDropDown({ postInfo, toggle, onUpdate, onFollow, following, requestId, followingBusy }) {
+export default function MiniDropDown({ postInfo, toggle, onUpdate, onFollow, following, followingBusy }) {
     const viewer = UnivuUserInfo(state => state.userInfo?.user_id);
     const [busy, setBusy] = useState(false);
-    const { post_id, images_url, username, likeCount, canComment, visibility } = postInfo;
+    const { post_id, images_url, username, likeCount, canComment } = postInfo;
     const owner = viewer && viewer === postInfo.user_id;
-    const isPublic = ["public", "1", 1].includes(visibility);
     const close = () => toggle(false);
 
     async function downloadAll() {
@@ -43,7 +42,7 @@ export default function MiniDropDown({ postInfo, toggle, onUpdate, onFollow, fol
         }
     }
 
-    return <div className="post-options my-scroll bg-skin-surface text-skin-text" role="group" aria-label="Post actions">
+    return <div className="post-options my-scroll bg-skin-bg/20 backdrop-blur-lg text-skin-text" role="group" aria-label="Post actions">
         {owner && <>
             <button type="button" disabled={busy} onClick={() => change("likeCount")}>
                 {likeCount ? <EyeOff /> : <Eye />}{likeCount ? "Hide star count" : "Show star count"}
@@ -51,12 +50,9 @@ export default function MiniDropDown({ postInfo, toggle, onUpdate, onFollow, fol
             <button type="button" disabled={busy} onClick={() => change("canComment")}>
                 {canComment ? <MessageCircleOff /> : <MessageCircle />}{canComment ? "Turn off comments" : "Turn on comments"}
             </button>
-            <button type="button" disabled={busy} onClick={() => change("visibility")}>
-                {isPublic ? <Lock /> : <Unlock />}{isPublic ? "Make private" : "Make public"}
-            </button>
         </>}
         {!owner && onFollow && <button type="button" disabled={followingBusy} onClick={() => { onFollow(); close(); }}>
-            {requestId ? "Cancel follow request" : (following ? "Unfollow @" : postInfo.private_ac ? "Request to follow @" : "Follow @") + username}
+            {(following ? "Unfollow @" : "Follow @") + username}
         </button>}
         {images_url?.length > 0 && <button type="button" disabled={busy} onClick={downloadAll}><Download />Download</button>}
         <PostActionButton post={postInfo} closeMenu={close} onUpdate={onUpdate} />

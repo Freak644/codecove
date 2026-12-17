@@ -35,7 +35,7 @@ export default function CreatePostContainer() {
 
     return (
         <div ref={containerRef} role="dialog" aria-modal="true" aria-labelledby="create-post-heading"
-            className="insetShadow flex h-full w-full flex-col gap-2 bg-skin-bg text-skin-text p-2 md:h-9/10 md:w-[95%] md:rounded-xl md:p-3">
+            className="insetShadow flex h-full w-full flex-col gap-2 bg-gray-950/95 text-skin-text p-2 md:h-9/10 md:w-[95%] md:rounded-xl md:p-3">
             <header className="flex shrink-0 items-center gap-2.5 px-2 text-skin-text">
                 <CreateIcon className="shrink-0 text-3xl text-violet-500" />
                 <div>

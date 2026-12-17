@@ -10,7 +10,7 @@ import CreatePostContainer from '../../Page/Promulgation/mainCreateCom';
 const CreateProjectPage = lazy(() => import("../../Page/Projects/CreateProjectPage"));
 const ProjectPage = lazy(() => import("../../Page/Projects/ProjectPage"));
 const HomePage = lazy(() => import('../../Page/DashboardLayout/HomePage'));
-const MainLapCom = lazy(() => import('../../Page/userProfile/mainLap'));
+const ProfilePage = lazy(() => import('../../Page/userProfile/ProfilePage'));
 const PostANDComment = lazy(() => import('../../Page/DashboardLayout/maximizeThings/noBGComment'));
 const ChatPage = lazy(() => import("../../Page/ChatElemets/ChatPage"));
 const BaseExplore = lazy(() => import('../../Page/Explore/baseExplore'));
@@ -36,7 +36,7 @@ export default function AnimateRoute({location}) {
                         </Suspense>} /> */}
 
                         <Route path='/Lab/:username' element={<Suspense fallback={null}>
-                            <MainLapCom/>
+                            <ProfilePage/>
                         </Suspense>} />
 
                         <Route path='/post/:pID' element={<Suspense fallback={<POSTSkeloten/>}>

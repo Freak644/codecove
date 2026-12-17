@@ -20,8 +20,7 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     acStatus BOOLEAN DEFAULT 1,
     follower_count BIGINT DEFAULT 0,
-    following_count BIGINT DEFAULT 0,
-    private_ac BOOLEAN DEFAULT 0
+    following_count BIGINT DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS oauth_accounts (
@@ -130,7 +129,6 @@ CREATE TABLE IF NOT EXISTS posts (
   images_url JSON NOT NULL,
   caption TEXT,
   moderationLevel TINYINT NOT NULL,
-  visibility VARCHAR(10) NOT NULL DEFAULT "public",
   totalViews BIGINT UNSIGNED NOT NULL DEFAULT 0,
   totalLike BIGINT DEFAULT 0,
   totalComment BIGINT DEFAULT 0,
@@ -144,13 +142,11 @@ CREATE TABLE IF NOT EXISTS posts (
   status VARCHAR(10) NOT NULL DEFAULT "published",
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
   INDEX idx_user_id (user_id),
-  INDEX idx_feed_cursor (visibility, post_sr DESC),
-  INDEX idx_moments (visibility, post_moment),
-  explore_public TINYINT GENERATED ALWAYS AS (visibility IN ('public','1') AND status IN ('published','publiced')) VIRTUAL,
+  INDEX idx_moments (status, post_moment),
   explore_score BIGINT GENERATED ALWAYS AS (COALESCE(totalLike,0) + 2 * COALESCE(totalComment,0) + 3 * COALESCE(totalSave,0)) VIRTUAL,
-  INDEX idx_explore_trending (explore_public, explore_score DESC, post_sr DESC),
-  INDEX idx_explore_latest (explore_public, post_sr DESC),
-  INDEX idx_explore_week (explore_public, created_at),
+  INDEX idx_explore_trending (status, explore_score DESC, post_sr DESC),
+  INDEX idx_explore_latest (status, post_sr DESC),
+  INDEX idx_explore_week (status, created_at),
   FULLTEXT INDEX ft_explore_caption (caption)
 );
 
@@ -381,23 +377,6 @@ CREATE TABLE IF NOT EXISTS follows (
 );
 
 
--- Private follow requests. Only pending requests live here. A new request gets a
--- new ID so a delayed decision cannot approve a replacement after cancellation.
-CREATE TABLE IF NOT EXISTS follow_requests (
-    request_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    requester_id CHAR(36) NOT NULL,
-    owner_id CHAR(36) NOT NULL,
-    source_post_id CHAR(36),
-    source_moment VARCHAR(100),
-    source_surface VARCHAR(16) NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_follow_request (requester_id, owner_id),
-    INDEX idx_follow_inbox (owner_id, request_id),
-    FOREIGN KEY (requester_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    CHECK (requester_id <> owner_id)
-);
-
 CREATE TABLE IF NOT EXISTS notification (
   notification_id BIGINT PRIMARY KEY AUTO_INCREMENT,
   recipient_id CHAR(36) NOT NULL,
@@ -490,4 +469,39 @@ CREATE TABLE IF NOT EXISTS follow_sources (
     INDEX idx_source_post (source_post_id, created_at),
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Profile metadata and the two manually ordered project slots.
+CREATE TABLE IF NOT EXISTS profile_details (
+    user_id CHAR(36) PRIMARY KEY,
+    location VARCHAR(80) NOT NULL DEFAULT '',
+    website VARCHAR(512) NOT NULL DEFAULT '',
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS profile_pins (
+    user_id CHAR(36) NOT NULL,
+    slot TINYINT UNSIGNED NOT NULL,
+    post_id CHAR(36) NOT NULL,
+    PRIMARY KEY (user_id, slot),
+    UNIQUE KEY uq_profile_project (user_id, post_id),
+    CHECK (slot IN (1, 2)),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (post_id) REFERENCES projects(post_id) ON DELETE CASCADE
+);
+
+-- One row per action, written atomically with its source. Removed content
+-- disappears from the calendar without revoking permanent achievements.
+CREATE TABLE IF NOT EXISTS profile_contributions (
+    user_id CHAR(36) NOT NULL,
+    kind ENUM('moment','article','project','comment','solution','edit','release') NOT NULL,
+    source_id CHAR(36) NOT NULL,
+    post_id CHAR(36) NOT NULL,
+    comment_id CHAR(36),
+    occurred_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, kind, source_id),
+    INDEX idx_contribution_calendar (user_id, occurred_at),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (post_id) REFERENCES posts(post_id) ON DELETE CASCADE,
+    FOREIGN KEY (comment_id) REFERENCES comments(commentID) ON DELETE CASCADE
 );

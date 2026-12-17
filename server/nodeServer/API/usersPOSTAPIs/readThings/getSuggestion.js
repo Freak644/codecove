@@ -12,7 +12,7 @@
 //     try {
 //         if (moment)
 //         let [rows] = await database.query(`SELECT 
-//             p.post_id, p.post_sr, p.id, p.images_url, p.caption, p.visibility, p.totalLike, p.totalComment, p.totalSave, p.post_moment, p.canComment, p.likeCount, p.canSave
+//             p.post_id, p.post_sr, p.id, p.images_url, p.caption, p.totalLike, p.totalComment, p.totalSave, p.post_moment, p.canComment, p.likeCount, p.canSave
 //             u.username, u.avatar,
 //             (f.follower_id IS NOT NULL) AS isFollowing,
 //             (li.id IS NOT NULL) AS isLiked,
@@ -30,7 +30,6 @@
 //             LEFT JOIN postReports pr
 //             ON pr.post_id = p.post_id AND pr.id = ?
             
-//             WHERE p.visibility = 1
 //             AND p.post_moment = ?`,[id, id,id, id, moment]);
 //     } catch (error) {
 //         rspo.status(500).send({err:"Server side error"})

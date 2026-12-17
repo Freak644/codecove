@@ -13,8 +13,8 @@ export const GetPostForExport = async (rkv, rspo) => {
 
     try {
         let [rows] = await database.query(`SELECT
-            p.post_id, p.post_sr, p.user_id, p.images_url,
-            p.visibility FROM posts p JOIN users u ON u.user_id = p.user_id
+            p.post_id, p.post_sr, p.user_id, p.images_url
+            FROM posts p JOIN users u ON u.user_id = p.user_id
             WHERE ${publicExplorePost}
             AND (? IS NULL OR post_sr < ?)
             

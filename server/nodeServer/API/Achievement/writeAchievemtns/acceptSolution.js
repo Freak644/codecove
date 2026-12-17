@@ -1,3 +1,4 @@
+import { contribute } from "../../getUsers/userInfo/contributions.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { trackProgress } from "../progress.js";
@@ -25,6 +26,7 @@ export async function acceptSolution(req, res) {
             return { status: 409, err: "This contributor already has a solution on this post." };
         }
         await connection.execute("UPDATE comments SET isAccepted = 1 WHERE commentID = ?", [commentID]);
+        await contribute(connection, row.author, "solution", row.post_id, row.post_id, commentID);
         await trackProgress(connection, row.author, { solved: 1 });
     });
     if (result) return res.status(result.status).json({ err: result.err });

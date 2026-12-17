@@ -1,35 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-    --color-skin-accent: #63f6ac;
-    --color-skin-action: #61ed9c;
-    --color-skin-on-action: #04170c;
     --color-skin-bg: #040b18;
     --color-skin-text: rgb(0, 255, 0);
     --color-skin-ptext: rgba(79, 255, 79, 0.623);
     --color-skin-login: rgb(0,0,0);
 }
 
-/* Derived on the themed element so panels and controls follow the selected palette. */
-@theme {
-    --color-skin-surface: color-mix(in srgb, var(--color-skin-bg) 93%, var(--color-skin-text));
-    --color-skin-muted: color-mix(in srgb, var(--color-skin-text) 44%, var(--color-skin-ptext));
-    --color-skin-edge: color-mix(in srgb, var(--color-skin-text) 16%, transparent);
-}
-
 html[data-theme="dark-yellow"] {
-    --color-skin-accent: #ffe875;
-    --color-skin-action: #ffdf49;
-    --color-skin-on-action: #211800;
     --color-skin-bg: #070007;
     --color-skin-text: #fff700;
     --color-skin-ptext: #fbff7db6;
     --color-skin-login:rgb(255,255,255);
 }
 html[data-theme="dark-white"]{
-    --color-skin-accent: #c497ff;
-    --color-skin-action: #7928d8;
-    --color-skin-on-action: white;
     --color-skin-bg: #040b18;
     --color-skin-text: white;
     --color-skin-ptext: rgba(255, 255, 255, 0.5);

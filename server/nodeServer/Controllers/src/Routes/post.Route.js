@@ -5,6 +5,7 @@ import { userReadLimiter, userUploadLimiter, userWriteLimiter } from "../../rate
 import { Auth } from "../../../API/Login/tokenChecker.js";
 import { withPostUpload } from "../middleware/diskMulter.js";
 import { CreatePost } from "../../../API/Promulgation/createPost.js";
+import { editPost } from "../../../API/usersPOSTAPIs/writeThings/editPost.js";
 import { CommentPinned, miniToggleDy } from "../../../API/usersPOSTAPIs/writeThings/miniToggleAPIs.js";
 import { likeComment, savePost } from "../../../API/usersPOSTAPIs/writeThings/likePost.js";
 import { CommentAPI } from "../../../API/usersPOSTAPIs/writeThings/addComment.js";
@@ -45,6 +46,9 @@ writePost.post(
     withPostUpload(CreatePost)
 );
 
+writePost.patch("/editPost", ...commonStack, Auth, userWriteLimiter, jsonBody({
+    post_id: postId, caption: optional(text), title: optional(text), summary: optional(text),
+}), editPost);
 writePost.patch("/toggles", ...commonStack, Auth, userWriteLimiter, jsonBody({ post_id: identifier, setting: text }), miniToggleDy);
 writePost.post(["/watch", "/view"], ...commonStack, Auth, userWriteLimiter, watch, recordView);
 writePost.post("/addStar", ...commonStack, Auth, userWriteLimiter, reaction, postReaction("like"));

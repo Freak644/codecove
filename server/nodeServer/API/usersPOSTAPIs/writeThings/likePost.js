@@ -1,7 +1,7 @@
 import { recordInteraction } from "../../../Controllers/src/services/interactions.js";
 import { notifyReaction } from "../../../Controllers/src/services/reactionBuffer.js";
 import { applyCommentReaction } from "./reactionMutations.js";
-import { visibleToViewer } from "../postAccess.js";
+import { publishedPost } from "../postAccess.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
@@ -38,9 +38,9 @@ export const savePost = async (rkv,rspo) => {
         const result = await withTransaction(database, async connection => {
             await connection.execute("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE", [user_id]);
             await connection.query("SELECT post_id FROM posts WHERE post_id = ? FOR UPDATE", [post_id]);
-            let [rows] = await connection.query(`SELECT p.user_id, p.canSave, p.visibility, EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND following_id = p.user_id) AS isFollowing, EXISTS (SELECT 1 FROM savePost WHERE user_id = ? AND post_id = p.post_id) AS isSaved FROM posts p WHERE p.post_id = ? AND ${visibleToViewer}`,[user_id, user_id, post_id,user_id,user_id])
+            let [rows] = await connection.query(`SELECT p.user_id, p.canSave, EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND following_id = p.user_id) AS isFollowing, EXISTS (SELECT 1 FROM savePost WHERE user_id = ? AND post_id = p.post_id) AS isSaved FROM posts p WHERE p.post_id = ? AND ${publishedPost}`,[user_id, user_id, post_id])
             if (rows.length !== 1) return { status: 401, body: {err:"Wrong Post user_id"} };
-            let {isFollowing,visibility,canSave, user_id: ownerId, isSaved} = rows[0];
+            let {isFollowing,canSave, user_id: ownerId, isSaved} = rows[0];
             if (!canSave || canSave === "0") return { status: 401, body: {err:"This can't be saved"} };
             if (canSave === "Follower") {
                 if (!isFollowing && user_id !== ownerId) {

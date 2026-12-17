@@ -1,3 +1,4 @@
+import { contribute } from "../getUsers/userInfo/contributions.js";
 import { readSource, removeOldSources, writeTree } from "./sourceTree.js";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../Controllers/withTransaction.js";
@@ -50,6 +51,9 @@ export async function updateSources(req, files, versions, buffers, { replace = f
             if (doc && changes.has(doc.path)) readme = textField(asText(changes.get(doc.path)), FILE_BYTES, "README", false);
             else if (!doc && preferredReadme(previous)) readme = "";
             saved = await writeTree(storageId, merged, changes);
+            if (files.some((file, i) => file.version !== versions[i])) {
+                await contribute(connection, viewer, "edit", project.post_id, saved[0].tree);
+            }
             await connection.execute("UPDATE projects SET files=?,readme=?,updated_at=CURRENT_TIMESTAMP(3) WHERE post_id=?",
                 [JSON.stringify(saved), readme, project.post_id]);
         });

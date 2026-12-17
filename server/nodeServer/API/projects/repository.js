@@ -1,25 +1,24 @@
+import { contribute } from "../getUsers/userInfo/contributions.js";
 import { database } from "../../Controllers/myConnectionFile.js";
-import { visibleToViewer } from "../usersPOSTAPIs/postAccess.js";
 import { discard, manifest, problem } from "./files.js";
 
 export const projectAccess = `p.post_moment='project' AND pr.owner_id=p.user_id
-    AND (p.status IN ('published','publiced') OR p.user_id=?)
-    AND ${visibleToViewer}`;
+    AND (p.status IN ('published','publiced') OR p.user_id=?)`;
 
 export async function checkProjectOwner(id, viewer) {
     const [[row]] = await database.execute(`SELECT pr.owner_id FROM projects pr JOIN posts p ON p.post_id=pr.post_id
-        WHERE pr.post_id=? AND ${projectAccess}`, [id, viewer, viewer, viewer]);
+        WHERE pr.post_id=? AND ${projectAccess}`, [id, viewer]);
     if (!row) throw problem(404, "Project unavailable.");
     if (row.owner_id !== viewer) throw problem(403, "Only the project owner can make changes.");
 }
 
 const selectProject = `SELECT pr.*, p.user_id, p.status, u.username, p.created_at AS published_at,
-    EXISTS(SELECT 1 FROM roles ur WHERE ur.user_id=u.user_id AND ur.role_name='verified') AS verified, p.moderationLevel, p.visibility, p.totalViews, p.totalComment, p.totalLike,
+    EXISTS(SELECT 1 FROM roles ur WHERE ur.user_id=u.user_id AND ur.role_name='verified') AS verified, p.moderationLevel, p.totalViews, p.totalComment, p.totalLike,
     (SELECT COUNT(*) FROM projects f WHERE f.forked_from = p.post_id) AS forks
     FROM projects pr JOIN posts p ON p.post_id=pr.post_id JOIN users u ON u.user_id=p.user_id
     WHERE p.post_id=? AND ${projectAccess}`;
 export async function lookup(id, viewer, connection = database, lock = "") {
-    const [[row]] = await connection.execute(selectProject + lock, [id, viewer, viewer, viewer]);
+    const [[row]] = await connection.execute(selectProject + lock, [id, viewer]);
     if (!row) throw problem(404, "Project unavailable.");
     row.files = manifest(row.files);
     return row;
@@ -33,6 +32,7 @@ export async function insertProject(connection, id, viewer, project) {
         (post_id,owner_id,storage_id,title,summary,readme,licence,github_repo,files,has_thumbnail,forked_from)
         VALUES (?,?,?,?,?,?,?,?,?,?,?)`, [id, viewer, project.storage_id, project.title, project.summary, project.readme, project.licence,
         project.github_repo, JSON.stringify(project.files), project.has_thumbnail, project.forked_from || null]);
+    await contribute(connection, viewer, "project", id);
     await connection.execute("INSERT INTO project_contributors(post_id,user_id) VALUES (?,?)", [id, viewer]);
 }
 // Each attempt owns a separate directory. A lost commit response must never delete published files.

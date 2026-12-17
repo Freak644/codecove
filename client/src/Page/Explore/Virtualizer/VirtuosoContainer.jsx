@@ -59,7 +59,8 @@ export default function ExploreFeed({ scroller, list, type, sort, range, q, tag,
     }), []);
 
     function updatePost(id, changes) {
-        setPosts(previous => previous.map(post => post.post_id === id ? { ...post, ...changes } : post));
+        setPosts(previous => changes === null ? previous.filter(post => post.post_id !== id)
+            : previous.map(post => post.post_id === id ? { ...post, ...changes } : post));
     }
     return <div className={'ex-feed' + (list ? ' ex-list' : '')}>
         {status === "initial" && <ExploreSkeletonCards />}

@@ -31,7 +31,7 @@ export default function FeedController ({feedData}) {
             <div className="h-20 w-full border border-cyan-500/25 bg-indigo-950/50
             rounded-lg p-2.5 flex items-center flex-row">
                 <div className="h-9 flex items-center justify-center w-9 bg-blue-800 rounded-full">
-                    <ClickSvg className="text-2xl text-white" />
+                    <ClickSvg className="text-2xl text-skin-text" />
                 </div>
                 
                 <div className="p-2.5 flex items-start gap-px flex-col">

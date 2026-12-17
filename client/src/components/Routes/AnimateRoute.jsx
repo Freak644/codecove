@@ -1,3 +1,4 @@
+import { PostActionProvider } from "../../Page/DashboardLayout/miniCom/PostActions";
 import {Routes,Route} from 'react-router-dom';
 import { lazy, Suspense } from "react";
 import PageTransition from '../../assets/animations/framerMotion';
@@ -6,6 +7,8 @@ import POSTSkeloten from '../../Page/DashboardLayout/skeleton/noBGSkeleton';
 import ExplorSkel from '../../Page/Explore/skelton';
 import BaseSuggestion from '../../Page/Explore/suggestionWML/baseSuggestion';
 import CreatePostContainer from '../../Page/Promulgation/mainCreateCom';
+const CreateProjectPage = lazy(() => import("../../Page/Projects/CreateProjectPage"));
+const ProjectPage = lazy(() => import("../../Page/Projects/ProjectPage"));
 const HomePage = lazy(() => import('../../Page/DashboardLayout/HomePage'));
 const MainLapCom = lazy(() => import('../../Page/userProfile/mainLap'));
 const PostANDComment = lazy(() => import('../../Page/DashboardLayout/maximizeThings/noBGComment'));
@@ -13,14 +16,14 @@ const ChatPage = lazy(() => import("../../Page/ChatElemets/ChatPage"));
 const BaseExplore = lazy(() => import('../../Page/Explore/baseExplore'));
 const NotFound = lazy(() => import('../../GlobalComponent/404NotFound'));
 const MaximizeContainer = lazy(()=> import("../../Page/DashboardLayout/maximizeThings/baseContainer"))
-//import CreateAchievement from '../../Admin/createAcheivement';
+const Achievements = lazy(() => import("../../Page/Achievements/Achievements"));
 export default function AnimateRoute({location}) {
     const background = location.state?.background;
 
     const shouldAnimate = location.pathname.startsWith("/Lab");
     
     return(
-        <>
+        <PostActionProvider>
          <div className='routeContainer'>
                   <PageTransition location={background || location} key={(background || location).pathname} shouldAnimat={shouldAnimate} >
                     <Routes location={background || location}>
@@ -40,6 +43,12 @@ export default function AnimateRoute({location}) {
                             <PostANDComment trackWatches={!background} />
                         </Suspense>} />
 
+                        <Route path="/projects/new" element={<Suspense fallback={<POSTSkeloten/>}>
+                            <CreateProjectPage />
+                        </Suspense>} />
+                        <Route path="/project/:id/*" element={<Suspense fallback={<POSTSkeloten/>}>
+                            <ProjectPage trackWatches={!background} />
+                        </Suspense>} />
                         <Route path='/Chat' element={<Suspense fallback={null}><ChatPage/></Suspense>} />
                         <Route path='/Explore' element={<Suspense fallback={<ExplorSkel/>}>
                             <BaseExplore/>
@@ -50,7 +59,9 @@ export default function AnimateRoute({location}) {
                         </Suspense>} />
 
                         
-                        {/* <Route path='/Ache' element={<CreateAchievement/>} /> */}
+                        <Route path="/Achievements/:username?" element={<Suspense fallback={null}>
+                            <Achievements />
+                        </Suspense>} />
                         <Route path='*' element={<Suspense fallback={null}>
                             <NotFound/>
                         </Suspense>} />
@@ -69,6 +80,6 @@ export default function AnimateRoute({location}) {
                     </Routes>
                 </div>
             }
-        </>
+        </PostActionProvider>
     )
 }

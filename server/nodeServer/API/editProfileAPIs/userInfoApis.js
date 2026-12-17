@@ -14,10 +14,11 @@ export const changeBio = async (rkv,rspo) => {
     let {user_id,bio} = rkv.body || {};
     try {
         if (user_id !== id) return rspo.status(401).send({err:"Auth Failed"});
-        if (typeof bio !== "string" || bio.length > 100) return rspo.status(406).send({err:"Bio.len > 50"});
+        if (typeof bio !== "string" || bio.length > 100) return rspo.status(406).send({err:"Bio must be at most 100 characters."});
         await database.query("UPDATE users SET bio = ? WHERE user_id = ?",[bio,id]);
         const io = getIO();
-        io.to(`profile_${id}`).emit("bioChanged",{newBio:bio,user_id:id});
+        // Recheck profile access on read instead of sending the bio to an old room membership.
+        io.to(`profile_${id}`).emit("bioChanged",{user_id:id});
         rspo.status(200).send({pass:"Done!"});
     } catch (error) {
 
@@ -49,7 +50,7 @@ export const changeDP = async (rkv, rspo) => {
             return rspo.status(413).send({ err: "File too large" });
         }
 
-        const type = await fileTypeFromBuffer(file.buffer);
+        const type = await fileTypeFromBuffer(file.buffer).catch(() => null);
 
         const allowed = [
             "image/webp",
@@ -61,7 +62,7 @@ export const changeDP = async (rkv, rspo) => {
             return rspo.status(400).send({ err: "Invalid file type" });
         }
 
-        const meta = await sharp(file.buffer).metadata();
+        const meta = await sharp(file.buffer).metadata().catch(() => ({}));
 
         if (!meta.width || !meta.height) {
             return rspo.status(400).send({ err: "Invalid image" });

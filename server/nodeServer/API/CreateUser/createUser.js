@@ -28,6 +28,10 @@ export const CreateUser = async (rkv, rspo) => {
   //if (!file) return rspo.status(400).send({ err: "Please upload an Avtar" });
   try {
 
+    if (typeof email !== "string" || email.length > 100 || typeof name !== "string" || !name.trim() || name.length > 50 ||
+        typeof username !== "string" || username.length > 50 || typeof password !== "string") {
+      return rspo.status(400).json({ err: "Invalid registration fields." });
+    }
     const proofKey = `emailVerified:${rkv.sessionID}:${email}`;
     const isValid = rkv.session.registrationEmail === email && await redis.exists(proofKey);
     if (!isValid) {
@@ -44,7 +48,7 @@ export const CreateUser = async (rkv, rspo) => {
             return rspo.status(413).send({ err: "File too large" });
         }
 
-        const type = await fileTypeFromBuffer(file.buffer);
+        const type = await fileTypeFromBuffer(file.buffer).catch(() => null);
         const allowed = ['image/webp','image/avif','image/gif']; 
         if (!type || !allowed.includes(type.mime)) {
             return rspo.status(400).send({ err: "Invalid file type" });

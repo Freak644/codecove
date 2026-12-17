@@ -50,24 +50,11 @@ export const VerifyMergeToken = async (rkv, rspo) => {
             return rspo.redirect(`${process.env.FRONTEND_URL}userfound?page=password`);
         }
         rspo.clearCookie("myMergeData");
-        const LoginRkv = await OAuthLogin(rkv, account);
-          if (LoginRkv.err) {
-            return rspo.status(500).send(LoginRkv.err);
-          }
-          rspo.cookie("myAuthToken", LoginRkv, {
-            httpOnly:true,
-            secure:true,
-            sameSite:"lax",
-            maxAge: 24 * 60 * 60 * 1000
-          })
-          rspo.redirect(process.env.FRONTEND_URL);
-
-
-        
+        await OAuthLogin(rkv, rspo, account);
+        return rspo.redirect(process.env.FRONTEND_URL);
     } catch (error) {
-        console.log(error.message)
         rspo.redirect(
-            `${process.env.FRONTEND_URL}?err=${encodeURIComponent(error.message)}`
+            `${process.env.FRONTEND_URL}?err=Invalid_merge_request`
         );
     } finally {
         completeRequest(crntIP, crntAPI)
@@ -100,27 +87,10 @@ export const verifyPassword = async (rkv, rspo) => {
         }
         
         const request = await NewOAuthAc(tokenData);
-
-          if (request.err) {
-            return rspo.status(500).send({err:request.err});
-          }
-          let LoginRkv = await OAuthLogin(rkv, request);
-         
-          if (LoginRkv.err) {
-            return rspo.status(500).send(LoginRkv.err);
-          }
-          rspo.cookie("myAuthToken", LoginRkv, {
-            httpOnly:true,
-            secure:true,
-            sameSite:"lax",
-            maxAge: 24 * 60 * 60 * 1000
-          })
-
-          rspo.cookie("myMergeData", "", { expires: new Date(0) });
-
-          rspo.json({pass:"Merged"});
-
-        
+        if (request.err) return rspo.status(500).json({err:request.err});
+        await OAuthLogin(rkv, rspo, request);
+        rspo.clearCookie("myMergeData");
+        rspo.json({ pass: "Merged" });
     } catch (error) {
        
         rspo.status(400).json({err:"Invalid or expired merge request"});

@@ -1,3 +1,5 @@
+import socket from "../../utils/socket";
+import { onFollowChange } from "../../lib/follow";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -18,19 +20,31 @@ export default function MenuProfile({ userInfo }) {
                 );
                 if (!response.ok) throw new Error("Profile unavailable");
                 const { userInfo: profile } = await response.json();
-                if (!controller.signal.aborted) setStats(profile ?? {});
+                if (!controller.signal.aborted) setStats(current => ({ ...profile, ...current }));
             } catch {
-                if (!controller.signal.aborted) setStats({});
+                if (!controller.signal.aborted) setStats(current => current ?? {});
             }
         }
 
+        const handleCount = data => {
+            if (data.user_id !== userInfo.user_id) return;
+            setStats(current => ({ ...current, follower_count: data.follower_count }));
+        };
+        const unsubscribe = onFollowChange(data => {
+            setStats(current => ({ ...current, following_count: data.viewerFollowingCount }));
+        });
+        socket.on("profileFollowers", handleCount);
         loadStats();
-        return () => controller.abort();
-    }, [username]);
+        return () => {
+            controller.abort();
+            socket.off("profileFollowers", handleCount);
+            unsubscribe();
+        };
+    }, [username, userInfo.user_id]);
 
     return (
         <Link to={`/Lab/${encodeURIComponent(username)}`} aria-label={`View profile for @${username}`}
-            className="block rounded-lg border border-cyan-500/10 bg-indigo-600/10 p-2 text-skin-text hover:bg-indigo-600/20 max-[1025px]:p-1">
+            className="block rounded-lg border border-skin-edge bg-skin-surface p-2 text-skin-text hover:bg-skin-accent/15 max-[1025px]:p-1">
             <div className="flex items-center gap-2 max-[1025px]:justify-center">
                 <img src={avatar || "/myServer/Images/Avtar/default.png"} alt=""
                     className="size-8 shrink-0 rounded-full object-cover" />

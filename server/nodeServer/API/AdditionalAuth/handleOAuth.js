@@ -3,8 +3,7 @@ import {v4 as uuid4} from 'uuid'
 import { database } from '../../Controllers/myConnectionFile.js';
 import { withTransaction } from "../../Controllers/withTransaction.js";
 import { SaveThisSession } from '../Login/userSession.js';
-import jwt from 'jsonwebtoken'
-import { Encrypt } from '../../utils/Encryption.js';
+import { issueSession } from "../Login/activeSession.js";
 import fs from 'fs';
 import sharp from 'sharp'
 import { getAvatarPath } from '../../utils/getImagePath.js';
@@ -65,18 +64,17 @@ const NewOAuthAc = async (tokenData, connection = database) => {
     }
 };
 
-const OAuthLogin = async (rkv ,userInfo) => {
-    let {id,user_id} = userInfo;
+async function OAuthLogin(req, res, { user_id }) {
+    const [[user]] = await database.execute("SELECT acStatus FROM users WHERE user_id = ?", [user_id]);
+    if (user?.acStatus !== 1) throw new Error("Account unavailable");
+    const { session_id } = await SaveThisSession(req, user_id);
+    if (!session_id) throw new Error("Unable to create session");
     try {
-        const { session_id, err } = await SaveThisSession(rkv, user_id);
-        if (err || !session_id) return { err: "Could not create login session" };
-        let authData = jwt.sign({user_id,id:user_id,OAuth_id:id,session_id},process.env.jwt_sec,{expiresIn: "1d"});
-        let encryptedToken = await Encrypt(authData);
-        return encryptedToken
-    } catch (err) {
-        return {err:err.message}
+        await issueSession(req, res, user_id, session_id);
+    } catch (error) {
+        await database.execute("DELETE FROM user_sessions WHERE user_id = ? AND session_id = ?", [user_id, session_id]);
+        throw error;
     }
 }
 
-
-export {NewOAuthAc, OAuthLogin}
+export { NewOAuthAc, OAuthLogin };

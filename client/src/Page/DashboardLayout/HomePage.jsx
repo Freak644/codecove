@@ -49,11 +49,15 @@ export default function HomePage({ trackWatches }) {
   }, []);
 
   const paging = useCursorPages(readPage);
+  const updatePost = useCallback((id, changes) => {
+    setPosts(items => changes === null ? items.filter(item => item.post_id !== id)
+      : items.map(item => item.post_id === id ? { ...item, ...changes } : item));
+  }, []);
     return (
       <div className="underTaker no-copy">
         <div className="leftHome h-full w-full flex-1 lg:flex-2 flex items-center justify-center flex-wrap">
           {paging.status === "initial" ? <PostSkeleton /> :
-            <PostFeedMGMT posts={posts} paging={paging} trackWatches={trackWatches} />}
+            <PostFeedMGMT posts={posts} onUpdate={updatePost} paging={paging} trackWatches={trackWatches} />}
         </div>
 
         <div className="rightHome flex-1 h-full mr-5 p-2 bg-linear-to-br

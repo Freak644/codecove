@@ -13,7 +13,7 @@ export const Chartdata = async (rkv,rspo) => {
         let postData = [];
 
         rows.forEach(post=>{
-            let htmlString = post.title;
+            let htmlString = post.title ?? "";
             let text = htmlString.replace(/<[^>]*>/g, " ");
             let cleanText = text.replace(/\s+/g, "").trim();
             let words = cleanText.split(" ");

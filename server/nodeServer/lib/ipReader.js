@@ -27,11 +27,5 @@ export const attachIP = (req, res, next) => {
   "0.0.0.0";
   
   req.userIp = clientIP;
-  console.log({
-    expressIP: req.ip,
-    userIP: req.userIp,
-    socketIP: req.socket.remoteAddress,
-    forwardedFor: req.headers["x-forwarded-for"]
-});
-    next();
+  next();
 };

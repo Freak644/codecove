@@ -1,3 +1,4 @@
+import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 
@@ -25,22 +26,19 @@ export const miniToggleDy = async (rkv,rspo) => {
     }
 }
 
-export const CommentPinned = async (rkv, rspo) => {
-    const crntIp = rkv.userIp;
-    const crntAPI = rkv.originalUrl.split("?")[0];
-    const {commentID} = rkv.query;
-    let {user_id} = rkv.authData;
-
-    try {
-        if (!commentID || !commentID.trim()) return rspo.status(401).send({err:"Something went wrong"});
-        let [crntComment] = await database.query("SELECT user_id as user_id, isPinned, score FROM comments WHERE commentID = ?", [commentID]);
-        if(crntComment.length === 0) return rspo.status(401).send({err:"Something went Wrong"});
-        let {user_id, score, isPinned} = crntComment[0];
-        console.log(user_id === user_id); 
-        rspo.status(200).send({pass:"Till now"});
-    } catch (error) {
-        rspo.status(500).send({err:"Server side error"});
-    } finally {
-        completeRequest(crntIp, crntAPI);
-    }
+export async function CommentPinned(req, res) {
+    const { commentID } = req.query;
+    if (!/^[\w-]{1,36}$/.test(commentID ?? "")) return res.status(400).json({ err: "Invalid comment ID." });
+    const pinned = await withTransaction(database, async connection => {
+        const [[row]] = await connection.execute(
+            `SELECT c.isPinned FROM comments c JOIN posts p ON p.post_id = c.post_id
+             WHERE c.commentID = ? AND c.isBlocked = 0 AND p.user_id = ? FOR UPDATE`,
+            [commentID, req.authData.user_id]);
+        if (!row) return null;
+        const isPinned = !row.isPinned;
+        await connection.execute("UPDATE comments SET isPinned = ? WHERE commentID = ?", [isPinned, commentID]);
+        return isPinned;
+    });
+    if (pinned === null) return res.status(404).json({ err: "Comment unavailable." });
+    res.json({ pass: "Updated.", isPinned: pinned });
 }

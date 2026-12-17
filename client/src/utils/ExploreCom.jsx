@@ -43,7 +43,7 @@ export default function ExploreEL() {
                 </li>
 
                 <li> 
-                    <Link to="" title="Celebrations & Dev Wins">
+                    <Link to="/Achievements" title="Celebrations & Dev Wins">
                     🚀 Achievements
                     </Link>
                 </li>

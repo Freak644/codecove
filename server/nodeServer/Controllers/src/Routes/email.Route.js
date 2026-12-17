@@ -1,3 +1,4 @@
+import { jsonBody, text, optional } from "../middleware/requestBody.js";
 import { Router } from "express";
 import {
     EmailRateLimiter,
@@ -15,6 +16,7 @@ emailRoute.post(
     "/sendVerifyEmail",
     ...commonStack,
     EmailRateLimiter,
+    jsonBody({ username: text, email: text }),
     SendEmailVerify
 );
 
@@ -22,6 +24,7 @@ emailRoute.post(
     "/verifyEmail",
     ...commonStack,
     verifyEmailLiter,
+    jsonBody({ username: text, email: text, inOTP: text }),
     verifyEmail
 );
 
@@ -36,6 +39,7 @@ emailRoute.post(
     "/ForgotPassword",
     ...commonStack,
     passwordRecoveryIpLimiter,
+    jsonBody({ Email: optional(text), email: optional(text), e_mail: optional(text) }),
     forgotPass
 );
 

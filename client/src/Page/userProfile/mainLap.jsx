@@ -1,26 +1,10 @@
-import { useState } from "react";
+import { useParams } from "react-router-dom";
 import MyProfile from "./miniComponnets/profile";
+import "./profile.css";
 
 export default function MainLapCom() {
-    const [validation,setValidation] = useState({
-        isUser:true,
-        isAchievements:true,
-        posts:true,
-    });
-    return(
-        <div className="underTaker">
-            <div className="myLab h-full w-full flex items-center flex-col">
-                <div className="otherHalf h-full w-full flex items-center flex-row">
-                    <div className="innerHalfLab">
-                         <div className="profileDivD w-full h-2/3">
-                            <MyProfile validation={setValidation}/>
-                         </div>
-                    </div>
-                    <div className="innerHalfLab">
-                        
-                    </div>
-                </div>
-            </div>
-        </div>
-    )
+    const { username } = useParams();
+    return <main className="lab-page my-scroll bg-skin-bg text-skin-text">
+        <MyProfile key={username} />
+    </main>;
 }

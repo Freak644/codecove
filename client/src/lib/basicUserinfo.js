@@ -79,7 +79,7 @@ export const univPostStore = create((set, get) => ({ //this stor is use when cre
 
       postSet.delete(post_id);
       delete postsById[post_id];
-      postOrder = postOrder.filter(post=>post.post_id !== post_id);
+      postOrder = postOrder.filter(id => id !== post_id);
 
       return {
         postsById,

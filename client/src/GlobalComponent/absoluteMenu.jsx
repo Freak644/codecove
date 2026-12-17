@@ -1,177 +1,160 @@
-import { useEffect, useRef, useState, useMemo } from "react";
-import { toggleABMenu } from "../lib/toggleTheme";
-import { Link } from "react-router-dom";
-import {getColor} from '../utils/getGradnt';
-import ExploreEL from "../utils/ExploreCom";
-import ThemeButton from "../components/toggleButton";
-import { GradientSVG } from "../utils/getSVG";
-import { debouncerGlob } from "../utils/debounceFun";
-import { AchievementsI, ActivityI, CodeBlockI, DvTool, ExploreIcon, FsquareSvg, SettingOt } from "../utils/SVG/menuSVG";
-import { BookmarkHeartIcon, CommitIcon, GitHubIcon, ReportIcon, UserLogOUtSvg } from "../utils/SVG/SVG";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Ellipsis, Check, ChevronDown, ChevronRight, CirclePlus, CodeXml, Compass,
+    FileText, Flame, House, Images, LogOut, MessageSquare, Palette, Plus, SquareTerminal,
+    Trophy, UserRoundCheck, X } from "lucide-react";
+import { toast } from "react-toastify";
+import { toggleABMenu, useThemeStore } from "../lib/toggleTheme";
+import { UnivuUserInfo } from "../lib/basicUserinfo";
 import { handleLogoutGlobal } from "../hooks/useLogout";
+import "./absoluteMenu.css";
+
+const exploreLinks = [
+    ["Trending", "/Explore?sort=trending", Flame],
+    ["Moments", "/Explore?type=moment", Images],
+    ["Articles", "/Explore?type=article", FileText],
+];
+const themes = [
+    ["dark-white", "White", "bg-white"],
+    ["dark-yellow", "Yellow", "bg-yellow-300"],
+    ["light", "Green", "bg-green-400"],
+];
+
+function Appearance() {
+    const { theme, toggleTheme } = useThemeStore();
+    return <fieldset className="min-w-0">
+        <legend className="mb-2 flex items-center gap-2 text-sm font-medium text-skin-muted">
+            <Palette size={16} /> Theme
+        </legend>
+        <div className="grid grid-cols-3 gap-1 rounded-xl border border-skin-edge bg-skin-bg p-1">
+            {themes.map(([id, label, color]) => <button type="button" key={id} onClick={() => toggleTheme(id)}
+                aria-pressed={theme === id} className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-sm
+                text-skin-muted hover:bg-skin-text/5 aria-pressed:bg-skin-surface aria-pressed:text-skin-text aria-pressed:shadow-sm">
+                <span className={`grid size-3.5 place-items-center rounded-full text-skin-bg ${color}`}>
+                    {theme === id && <Check size={11} strokeWidth={3} />}
+                </span>{label}
+            </button>)}
+        </div>
+    </fieldset>;
+}
+
+function ProfileLink({ user, to, close }) {
+    const [failed, setFailed] = useState(false);
+    return <Link className="drawer-profile flex items-center gap-3 rounded-2xl border border-skin-edge bg-skin-surface p-3
+        hover:border-skin-accent/60" to={to} onClick={close}>
+        {user.avatar && !failed
+            ? <img src={user.avatar} alt="" onError={() => setFailed(true)} className="size-11 shrink-0 rounded-full object-cover" />
+            : <span className="grid size-11 shrink-0 place-items-center rounded-full bg-skin-accent/20 text-xl uppercase">
+                {user.username?.[0]}</span>}
+        <div className="min-w-0 grow">
+            <strong className="block truncate font-semibold">{user.name || user.username}</strong>
+            <span className="block truncate text-sm text-skin-muted">@{user.username}</span>
+        </div>
+        <ChevronRight size={17} className="shrink-0 text-skin-muted" />
+    </Link>;
+}
 
 export default function AbsoluteMenu() {
-    let mainRef = useRef();
-    const isMenuToggling = toggleABMenu(state => state.isMenuToggling);
+    const open = toggleABMenu(state => state.isMenuToggling);
     const toggleMenu = toggleABMenu(state => state.toggleMenu);
-    const [isDD,setDD] = useState(false)
+    const user = UnivuUserInfo(state => state.userInfo);
+    const location = useLocation();
+    const dialog = useRef(null);
+    const [expanded, setExpanded] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const close = () => toggleMenu(false);
+    const profile = "/Lab/" + encodeURIComponent(user.username || "");
+    const current = location.state?.background || location;
+    const query = new URLSearchParams(current.search);
+    const exploring = current.pathname.toLowerCase() === "/explore";
+    const project = exploring && query.get("type") === "project";
+
     useEffect(() => {
-        const menuDiv = document.querySelector(".absoluteMenu");
-        if (!menuDiv) return;
+        if (!open) return;
+        const panel = dialog.current;
+        panel.showModal();
+        return () => panel.close();
+    }, [open]);
 
-        if (isMenuToggling) {
-            menuDiv.classList.add("activeAbMenu");
-        } else {
-            menuDiv.classList.remove("activeAbMenu");
+    useEffect(() => {
+        if (!open) return;
+        setExpanded(exploring && !project);
+    }, [open, exploring, project]);
+
+    async function logout() {
+        if (busy) return;
+        setBusy(true);
+        try {
+            await handleLogoutGlobal();
+        } catch {
+            toast.error("Could not sign out. Please try again.");
+        } finally {
+            setBusy(false);
         }
-    }, [isMenuToggling]);
-
-    const handleLogout = async () => {
-        await handleLogoutGlobal()
     }
 
-    useEffect(() => {
-        const handleClick = (evnt) => {
-            let tmpArray = [];
-         let menuBTNS = document.querySelectorAll(".menuBTN")
-            if (!menuBTNS) return;
-            menuBTNS.forEach(btn=>{
-                if (btn.contains(evnt.target)) {
-                    tmpArray.push(btn)
-                }
-            })
-            if (
-                isMenuToggling &&
-                mainRef.current &&
-                !mainRef.current.contains(evnt.target) &&
-                tmpArray.length === 0
-            ) {
-                toggleMenu(false);
-            }
-        };
+    function item(label, to, Icon, active = current.pathname === to) {
+        return <Link key={to} to={to} onClick={close} className="drawer-row" aria-current={active ? "page" : undefined}>
+            <Icon size={19} />{label}
+        </Link>;
+    }
 
-        document.addEventListener("click", handleClick);
+    return <dialog ref={dialog} id="account-menu" aria-label="EchoNexy navigation" className="absoluteMenu bg-skin-bg text-skin-text"
+        onCancel={close} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+        {open && <div className="drawer-body my-scroll flex h-full min-h-0 flex-col">
+            <header className="flex shrink-0 items-center gap-3 border-b border-skin-edge px-5 py-4">
+                <span className="drawer-mark grid size-9 place-items-center rounded-xl bg-skin-accent/15 text-skin-accent">
+                    <SquareTerminal size={23} strokeWidth={2.2} />
+                </span>
+                <h2 className="grow text-[1.35rem] font-bold tracking-tight">EchoNexy</h2>
+                <button type="button" aria-label="Close menu" onClick={close} className="drawer-icon"><X size={21} /></button>
+            </header>
+            <nav aria-label="Account navigation" className="my-scroll min-h-0 flex-1 overscroll-contain p-4">
+                {user.username && <ProfileLink key={user.username} user={user} to={profile} close={close} />}
+                <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-semibold">
+                    <Link to="/Create/new_post" state={{ background:current }} onClick={close}
+                        className="drawer-create bg-skin-action text-skin-on-action"><Plus size={18} />Create post</Link>
+                    <Link to="/projects/new" onClick={close} className="drawer-create border border-skin-edge bg-skin-surface">
+                        <CirclePlus size={16} className="text-skin-accent" />New project
+                    </Link>
+                </div>
 
-        return () => document.removeEventListener("click", handleClick);
-    }, [isMenuToggling]);
+                <h3 className="drawer-heading text-skin-muted">Discover</h3>
+                {item("Home", "/", House)}
+                <div className="flex items-center gap-1">
+                    {item("Explore", "/Explore", Compass, exploring && !project && !query.has("type") && !query.has("sort"))}
+                    <button type="button" aria-label="Explore categories" aria-controls="drawer-categories"
+                        aria-expanded={expanded} onClick={() => setExpanded(value => !value)} className="drawer-icon">
+                        <ChevronDown size={17} className={expanded ? "rotate-180" : ""} />
+                    </button>
+                </div>
+                <div id="drawer-categories" hidden={!expanded} className="ml-5 border-l border-skin-edge pl-2">
+                    {exploreLinks.map(([label, to, icon]) => item(label, to, icon, current.pathname + current.search === to))}
+                </div>
+                {item("Projects", "/Explore?type=project", CodeXml, project || current.pathname.startsWith("/project/"))}
 
-    const debounceLogout = useMemo(()=>{
-        return debouncerGlob(handleLogout)
-    },[])
-
-    return(
-        <div ref={mainRef} className="absoluteMenu no-copy z-99  absolute flex top-[9vh] h-[90vh] items-center justify-center flex-wrap
-        p-4 -left-87.5 opacity-0 transition-all duration-500 bg-blue-800/5 backdrop-blur-lg w-3xs">
-             <div className="Logotxt sticky top-0 flex items-center mt-3.5! flex-col w-30">
-                <GradientSVG id={"abMenui"} />
-                <CodeBlockI style={{fill: "url(#abMenui)"}} className="text-5xl " />
-               
-                <h2 className={`font-bold! text-3xl transition-all duration-500 ease-in-out bg-size-[200%_200%]
-                bg-linear-to-tr ${getColor()}
-                bg-clip-text text-transparent`}>EchoNexy</h2>
-            </div>
-            <div className="AbMenuDiv my-scroll w-full h-4/5 my-scroll 
-            flex items-center flex-col text-md text-skin-text">
-                <ul className="w-full p-4 flex items-start justify-center flex-wrap gap-2">
-                    <li>
-                        <Link to="/DashBord">
-                        <FsquareSvg/>
-                        <span>Dashbord</span>
-                        </Link>
-                    </li>
-
-                    <li>
-                        <Link to="/Commit">
-                        <CommitIcon/>
-                        <span>Commit</span>
-                        </Link>
-                    </li>
-
-                    <li className="justify-start! flex-wrap">
-                        <ExploreIcon onClick={()=>setDD(prev=>!prev)}/>
-                        <span onClick={()=>setDD(prev=>!prev)} className='flex items-center cursor-pointer'>Explore {isDD?"^": ">"}</span>
-                        {isDD && <ExploreEL/>}
-                    </li>
-
-                    <li>
-                        <Link to="" title="Profile" >
-                            <CodeBlockI/>
-                            <span>My Lab</span>
-                        </Link>
-                    </li>
-                    <li>
-                        <Link to="" title="Login Activity" >
-                            <ActivityI/>
-                            <span>Your Sessions</span>
-                        </Link>
-                    </li>
-
-                    <li>
-                        <Link to="" title="Account">
-                            <CodeBlockI/>
-                            <span>Mgmt Account</span>
-                        </Link>
-                    </li>
-
-                    <li>
-                        <Link to="" title="Dev Tools">
-                            <DvTool/>
-                            <span>Tools</span>
-                        </Link>
-                    </li>
-
-                    <li>
-                        <Link to="" title="">
-                            <BookmarkHeartIcon />
-                            <span>Saved</span>
-                        </Link>
-                    </li>
-
-                    <li>
-                        <Link to="" title="Achievements">
-                            <AchievementsI/>
-                            <span>Achievements</span>
-                        </Link>
-                    </li>
-
-                    <li>
-                        <Link to="" title="">
-                            <SettingOt />
-                            <span>Setting</span>
-                        </Link>
-                    </li>
-
-
-                    <li>
-                        <Link to="" title="">
-                            <CommitIcon/>
-                            <span>Communities</span>
-                        </Link>
-                    </li>
-
-                    <li>
-                        <ThemeButton/>
-                    </li>
-
-                    <li>
-                        <Link to="" title="Source Code">
-                            <GitHubIcon/>
-                            <span>Source Code</span>
-                        </Link>
-                    </li>
-
-                    <li>
-                        <Link to="" title="Repor a Issue">
-                            <ReportIcon/>
-                            <span>Issue</span>
-                        </Link>
-                    </li>
-                    <li onClick={debounceLogout}>
-                            <UserLogOUtSvg/>
-                            <span>Logout</span>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    )
+                <h3 className="drawer-heading text-skin-muted">Personal</h3>
+                {item("Messages", "/Chat", MessageSquare)}
+                {item("Achievements", "/Achievements", Trophy)}
+                {user.username && item("Follow requests", profile + "#follow-requests", UserRoundCheck,
+                    current.pathname === profile && current.hash === "#follow-requests")}
+                <details className="drawer-more">
+                    <summary className="drawer-row"><Ellipsis size={19} />More<ChevronDown size={16} className="ml-auto" /></summary>
+                    <div className="rounded-xl border border-skin-edge bg-skin-surface p-3 text-sm text-skin-muted">
+                        <strong className="text-skin-text">Coming soon</strong>
+                        <ul className="mt-2 grid grid-cols-2 gap-2">
+                            {["Sessions", "Account settings", "Tools", "Saved", "Communities", "Source code", "Report an issue"]
+                                .map(label => <li key={label}>{label}</li>)}
+                        </ul>
+                    </div>
+                </details>
+            </nav>
+            <footer className="shrink-0 border-t border-skin-edge px-5 pt-4">
+                <Appearance />
+                <button type="button" className="drawer-row mt-2" disabled={busy} onClick={logout}>
+                    <LogOut size={18} />{busy ? "Signing out…" : "Sign out"}
+                </button>
+            </footer>
+        </div>}
+    </dialog>;
 }

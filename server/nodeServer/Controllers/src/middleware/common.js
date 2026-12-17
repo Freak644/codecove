@@ -6,4 +6,10 @@ import { attachIP } from "../../../lib/ipReader.js";
 export const commonStack = [
     attachIP,
     checkRequest,
+    function validateQuery(req, res, next) {
+        if (Object.values(req.query).some(value => typeof value !== "string" || value.includes("\0"))) {
+            return res.status(400).json({ err: "Invalid or repeated query parameter." });
+        }
+        next();
+    },
 ];

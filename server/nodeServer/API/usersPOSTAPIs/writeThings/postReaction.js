@@ -15,6 +15,7 @@ export function postReaction(kind) {
             const result = await withTransaction(database, connection =>
                 applyPostReaction(connection, kind, viewer, postId, active));
             if (!result) return res.status(404).json({ err: "Post unavailable" });
+            if (result.unsupported) return res.status(400).json({ err: "Projects only support stars." });
             const { changed, ...reaction } = result;
             if (changed) notifyReaction("post", postId);
             return res.json({ pass: "Ok", ...reaction });

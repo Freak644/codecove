@@ -3,55 +3,67 @@ import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 import {getIO} from '../../../myServer.js';
-export const ReportPost = async (rkv,rspo) => {
-    const crntIP = rkv.userIp;
-    const crntAPI = rkv.originalUrl.split("?")[0];
-    let {post_id} = rkv.body || {};
-    let {user_id} = rkv.authData;
+import { cleanupAttempt } from "../../projects/repository.js";
+import { removeImages } from "../../Promulgation/imageService.js";
+import { postImageIds } from "./postImageIds.js";
+
+const reasons = new Set(["spam", "harassment", "hate", "violence", "sexual_content", "privacy", "other"]);
+
+export async function ReportPost(req, res) {
+    const viewer = req.authData.user_id;
+    // Older clients only sent post_id.
+    const { post_id, reason = "other", details = "" } = req.body;
+    if (!reasons.has(reason) || details.length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(details)) {
+        return res.status(400).json({ err: "Choose a valid reason and enter up to 500 characters." });
+    }
     try {
-
-        if (!post_id || post_id.length !== 21) return rspo.status(401).send({err:"Auth Error"});
-        let [rows] = await database.query(`SELECT EXISTS(SELECT 1 FROM postReports WHERE user_id = ? AND post_id = p.post_id) AS isReported FROM posts p WHERE p.post_id = ? AND ${visibleToViewer}`,
-            [user_id,post_id,user_id,user_id]
-        );
-        if (rows.length === 0) return rspo.status(401).send({err:"Something went wrong"});
-        const {isReported} = rows[0];
-        if (isReported) return rspo.status(403).send({err:"Already repoted"});
-
-        await database.query("INSERT INTO postReports (user_id, post_id) VALUES (?,?)",
-            [user_id, post_id])
-        rspo.json({pass:"Done"})
+        const denied = await withTransaction(database, async connection => {
+            const [[post]] = await connection.execute(
+                `SELECT p.user_id FROM posts p WHERE p.post_id = ?
+                 AND p.status IN ('published','publiced') AND ${visibleToViewer} FOR SHARE`,
+                [post_id, viewer, viewer]);
+            if (!post) return { status: 404, err: "Post unavailable." };
+            if (post.user_id === viewer) return { status: 403, err: "You cannot report your own post." };
+            // The unique key also covers two submissions arriving at the same time.
+            await connection.execute(
+                "INSERT INTO postReports (user_id, post_id, reason, details) VALUES (?, ?, ?, ?)",
+                [viewer, post_id, reason, details.trim()]);
+        });
+        if (denied) return res.status(denied.status).json({ err: denied.err });
+        return res.json({ pass: "Report submitted.", isReported: true });
     } catch (error) {
-        console.log(error.message)
-        rspo.status(500).send({err:"Server Side Error"});
-    } finally {
-        completeRequest(crntIP,crntAPI);
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({ err: "You already reported this post.", isReported: true });
+        }
+        throw error;
     }
 }
 
+export async function DeletePost(req, res) {
+    const viewer = req.authData.user_id;
+    const { post_id } = req.body;
+    const result = await withTransaction(database, async connection => {
+        const [[post]] = await connection.execute(
+            "SELECT post_id, user_id, images_url FROM posts WHERE post_id = ? FOR UPDATE", [post_id]);
+        if (!post) return { status: 404, err: "Post unavailable." };
+        if (post.user_id !== viewer) return { status: 403, err: "Only the author can delete this post." };
+        const [[project]] = await connection.execute(
+            "SELECT storage_id FROM projects WHERE post_id = ? AND owner_id = ? FOR UPDATE", [post.post_id, viewer]);
+        const [deleted] = await connection.execute(
+            "DELETE FROM posts WHERE post_id = ? AND user_id = ?", [post.post_id, viewer]);
+        if (deleted.affectedRows !== 1) throw new Error("Post deletion failed");
+        return { post, storageId: project?.storage_id };
+    });
+    if (result.err) return res.status(result.status).json({ err: result.err });
 
-export const DeletePost = async (rkv,rspo) => {
-    const crntIP = rkv.userIp;
-    const crntAPI = rkv.originalUrl.split("?")[0];
-    let {user_id} = rkv.authData;
-    let {post_id} = rkv.body || {};
-  
-    
-    try {
-        if(!post_id || !post_id.trim()) return rspo.status(401).send({err:"Something went Wrong"});
-        let [rows] = await database.query("SELECT user_id as user_id FROM posts WHERE post_id = ?",[post_id]);
-        if (rows?.length === 0 ) return rspo.status(400).send({err:"Something went wrong"});
-        const isOwner = rows[0].user_id === user_id;
-        // console.log(isOwner)
-        if (!isOwner) return rspo.status(401).send({err:"You didn't have the Auth"});
-        await database.query("DELETE FROM posts WHERE post_id = ?",[post_id]);
-        rspo.status(200).send({pass:"Ok"});
-    } catch (error) {
-        console.log(error.message)
-        rspo.status(500).send({err:"Server side error"})
-    } finally {
-        completeRequest(crntIP, crntAPI);
+    // All dependent rows cascade. Never remove files before the commit is confirmed.
+    if (result.storageId) {
+        await cleanupAttempt(result.storageId).catch(error => console.error("Project cleanup failed", {
+            requestId: req.requestId, storageId: result.storageId, code: error.code || error.name,
+        }));
     }
+    await removeImages(postImageIds(result.post), req.requestId);
+    res.json({ pass: "Post deleted.", post_id: result.post.post_id });
 }
 
 export const reportCommentAPI = async (rkv,rspo) => {
@@ -95,7 +107,6 @@ export const DeleteCommentAPI = async (rkv,rspo) => {
     let {user_id} = rkv.authData;
     let {commentID,post_id} = rkv.body || {};
     try {
-        console.log(post_id)
         if (!post_id || !commentID || !commentID.trim() || !post_id.trim()) return rspo.status(401).send({err:"Something went wrong"});
         const deleted = await withTransaction(database, async connection => {
             const [result] = await connection.query(

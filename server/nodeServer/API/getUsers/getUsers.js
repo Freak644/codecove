@@ -23,7 +23,8 @@ export const getUsers = async (rkv,rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
     let {username} = rkv.query;
-    username = username?.trim().toLowerCase();
+    if (typeof username !== "string" || username.length > 50) return rspo.status(400).json({err:"Invalid username."});
+    username = username.trim().toLowerCase();
     try {
         if (username.length<4) return rspo.status(403).send({err:"Username is too short"})
             const isTaken = await redis.sIsMember("all:usernames",username);

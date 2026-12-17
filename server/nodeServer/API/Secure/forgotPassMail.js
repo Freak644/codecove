@@ -1,7 +1,7 @@
 import { database } from "../../Controllers/myConnectionFile.js";
 import geoip from 'geoip-lite';
 import { UAParser } from "ua-parser-js";
-import { nanoid } from "nanoid";
+import { createRecoveryToken } from "./recoveryTokens.js";
 import { completeRequest } from "../../Controllers/src/middleware/progressTracker.js";
 import { emailQueue } from "../../Controllers/src/queue/myQue.js";
 export const forgotPass = async (rkv,rspo) => {
@@ -16,7 +16,7 @@ export const forgotPass = async (rkv,rspo) => {
         Email = rkv.body?.email;
     }
     try {
-        if(!Email?.trim()) return rspo.status(401).send({err:"Field is requird"});
+        if (!Email?.trim()) return rspo.status(400).json({ err: "Enter a username or email." });
         let [row] = await database.query("SELECT avatar,user_id,username,email FROM users WHERE email = ? OR username = ?",
             [Email,Email]
         )
@@ -42,7 +42,7 @@ export const forgotPass = async (rkv,rspo) => {
         if (e_mail !== expected) {
             return rspo.status(401).send({err:"Sorry we can't verify that account belongs to you "})
         }
-        let token_id = nanoid(32) 
+        const token = await createRecoveryToken(database, row[0]);
         const loginTime = new Date();
         const formattedTime = loginTime.toLocaleString('en-US', {
             timeZone: geo?.timezone,   
@@ -66,11 +66,8 @@ export const forgotPass = async (rkv,rspo) => {
             region:geo?.region,
             country:geo?.country,
             attempt_time:formattedTime,
-            security_url:`${process.env.FRONTEND_URL}/resetPassword/${token_id}`
+            security_url:`${process.env.FRONTEND_URL}/resetPassword/${token}`
         }
-        await database.query("INSERT INTO validationToken (token_id, user_id, session_id, username, email) VALUES (?,?,?,?,?);"
-            ,[token_id,user_id,"",username,email]
-        )
         await emailQueue.add("mail-job",{
             mail:email,
             subject:"Reset Password ?",
@@ -88,7 +85,7 @@ export const forgotPass = async (rkv,rspo) => {
         
         rspo.status(200).send({pass:"We send the reset like on your Email"})
     } catch (error) {
-        console.log(error.message)
+        console.error("Recovery request failed", error.code || error.name);
         rspo.status(500).send({err:"Sever side error"});
     } finally {
         completeRequest(miniIP,crntAPI);

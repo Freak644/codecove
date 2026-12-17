@@ -12,13 +12,13 @@ export function changeBioSocket(socket) {
         try {
             const viewer = socket.data.session.user_id;
             const [profiles] = await database.execute(
-                `SELECT user_id FROM users u WHERE user_id = ? AND
+                `SELECT user_id FROM users u WHERE user_id = ? AND u.acStatus = 1 AND
                  (user_id = ? OR private_ac = 0 OR EXISTS
                     (SELECT 1 FROM follows WHERE following_id = u.user_id AND follower_id = ?))`,
                 [id, viewer, viewer]
             );
             if (!profiles.length || current !== version || !socket.connected) return;
-            room = `profile_${id}`;
+            room = `profile_${profiles[0].user_id}`;
             socket.join(room);
         } catch {
             socket.disconnect(true);

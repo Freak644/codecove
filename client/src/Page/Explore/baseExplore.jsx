@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CalendarDays, Check, ChevronDown, Code2, Compass, FileText, Flame, Funnel, Image, LayoutGrid, List, Search, TrendingUp, X } from "lucide-react";
 import axios from "axios";
 import ExploreFeed from "./Virtualizer/VirtuosoContainer";
@@ -97,11 +97,11 @@ export default function BaseExplore() {
     }, [attempt]);
     useEffect(() => { scroller?.scrollTo(0, 0); }, [scroller, type, sort, range, tag, q]);
 
-    return <div className="ex-page">
-        <main className="ex-main" ref={setScroller}>
+    return <div className="ex-page bg-skin-bg text-skin-text">
+        <main className="ex-main my-scroll-visible" ref={setScroller}>
             <header className="ex-heading"><Compass aria-hidden="true" /><div>
                 <h1>Explore</h1><p>Discover projects, moments, articles and more from the community.</p>
-            </div></header>
+            </div>{type === "project" && <Link className="ml-auto shrink-0 rounded-lg bg-skin-action px-3 py-2 text-sm text-skin-on-action" to="/projects/new">+ Create project</Link>}</header>
             <div className="ex-tabs" role="group" aria-label="Content type">
                 {types.map(([id, label, Icon]) => <button key={id} aria-pressed={type === id} onClick={() => change("type", id)}>
                     <Icon size={20} />{label}</button>)}
@@ -119,7 +119,7 @@ export default function BaseExplore() {
             {scroller && <ExploreFeed key={JSON.stringify([type, sort, range, tag, q])} {...{ scroller, list, type, sort, range, tag, q }}
                 onTag={name => change("tag", name)} onReset={() => { setInput(""); setParams({}, { replace: true }); }} />}
         </main>
-        <aside id="ex-filters" aria-label="Explore filters and trends" className={'ex-aside' + (filtersOpen ? ' ex-open' : '')}>
+        <aside id="ex-filters" aria-label="Explore filters and trends" className={'ex-aside my-scroll-visible' + (filtersOpen ? ' ex-open' : '')}>
             <section className="ex-panel">
                 <h2><Funnel size={18} /> Filter Explore <button aria-label="Close filters" className="ex-close" onClick={() => setFiltersOpen(false)}><X size={20}/></button></h2>
                 <fieldset><legend>Content Type</legend>{types.map(([id, label, Icon]) =>

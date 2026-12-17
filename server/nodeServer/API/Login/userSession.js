@@ -48,7 +48,7 @@ export const loggedMeOut = async (rkv,rspo) => {
         })
         rspo.status(200).send({pass:"Logged-Out"})
     } catch (error) {
-        return rspo.status(500).send({err:error.message})
+        return rspo.status(500).json({err:"Logout failed."})
     } finally {
         completeRequest(crntIP,crntAPI)
     }

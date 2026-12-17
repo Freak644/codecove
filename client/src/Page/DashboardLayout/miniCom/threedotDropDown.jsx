@@ -1,114 +1,65 @@
-import { useEffect } from "react";
-import { univPostStore, UnivuUserInfo } from "../../../lib/basicUserinfo"
+import { useState } from "react";
+import { Download, Eye, EyeOff, Lock, MessageCircle, MessageCircleOff, Unlock, X } from "lucide-react";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { Loader } from "../../../lib/loader";
-import { ReportIcon } from "../../../utils/SVG/SVG";
+import { UnivuUserInfo } from "../../../lib/basicUserinfo";
+import { PostActionButton } from "./PostActions";
 
+export default function MiniDropDown({ postInfo, toggle, onUpdate, onFollow, following, requestId, followingBusy }) {
+    const viewer = UnivuUserInfo(state => state.userInfo?.user_id);
+    const [busy, setBusy] = useState(false);
+    const { post_id, images_url, username, likeCount, canComment, visibility } = postInfo;
+    const owner = viewer && viewer === postInfo.user_id;
+    const isPublic = ["public", "1", 1].includes(visibility);
+    const close = () => toggle(false);
 
-export default function MiniDropDown({postInfo,toggle}) {
-    const userInfo = UnivuUserInfo(stat=>stat.userInfo);
-    const {toggleLoader} = Loader();
-    const isLoading = Loader(stat => stat.isTrue);
-    let {removePost} = univPostStore();
-
-    const downloadAll = async () => {
-        let imgLikeArray = postInfo?.images_url;
-        for (let i = 0; i < imgLikeArray.length; i++) {
-            let url = imgLikeArray[i];
-            
-            try {
-                let rkv = await fetch(url);
-                let blog = await rkv.blob();
-
-                let link = document.createElement("a");
-                link.href = URL.createObjectURL(blog);
-                link.download = `ImageFrom-${postInfo.username}.${i}.jpg`;
+    async function downloadAll() {
+        setBusy(true);
+        try {
+            for (const [index, url] of images_url.entries()) {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("Download failed.");
+                const blob = await response.blob();
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = `ImageFrom-${username}.${index}.${blob.type.split("/")[1] || "jpg"}`;
                 link.click();
-
                 URL.revokeObjectURL(link.href);
-            } catch (error) {
-                console.error("Download failed:", error);
             }
-        }
+            close();
+        } catch {
+            toast.error("Could not download the attachment.");
+        } finally { setBusy(false); }
     }
 
-    const handleClick = async (setting,post_id) => {
-        if (isLoading) return;
+    async function change(setting) {
+        setBusy(true);
         try {
-            toggleLoader(true)
-             await axios.patch("myServer/writePost/toggles",{setting,post_id},{
-                headers:{
-                    "Content-Type": "application/json"
-                }
-             })
-             location.reload();
+            await axios.patch("/myServer/writePost/toggles", { setting, post_id });
+            window.location.reload();
         } catch (error) {
-            toast.error(error)
-        }finally{
-            toggleLoader(false)
+            toast.error(error.response?.data?.err || "Could not update this post.");
+            setBusy(false);
         }
     }
 
-    const handleReport = async (post_id) => {
-        if (isLoading) return;
-        try {
-            if (!post_id || post_id.length !== 21) {
-                throw new Error("Invalid Post_id");
-                
-            }
-            await axios.post("myServer/writePost/reportPost",{post_id},{
-                headers:{
-                    "Content-Type":"application/json"
-                }
-            })
-            toast.success("Reported")
-        } catch (error) {
-            
-            toast.error(error.responce?.data.err || error.message)
-        }
-    }
-
-    const handleDelete = async (post_id) => {
-        if (isLoading) return;
-        console.log(post_id)
-        try {
-            toggleLoader(true)
-            if (!post_id || post_id.length !== 21) {
-                throw new Error("Invalid Post_id");
-                
-            }
-            // await axios.delete("myServer/writePost/deletePost",
-            //             {
-            //                 data: { post_id },
-            //                 headers: {
-            //                     "Content-Type": "application/json"
-            //                 }
-            //             }
-            //         );
-            location.reload()
-            toast.success("Deleted")
-        } catch (error) {
-            toast.error(error.responce?.data.err || error.message)
-        } finally {
-            toggleLoader(false)
-        }
-    }
-
-
-    return(
-        <div className="miniDropHome h-auto w-55 flex bg-skin-bg/20 backdrop-blur-lg items-center justify-center flex-wrap absolute top-full right-0">
-            <ul>
-                <li onClick={()=>handleReport(postInfo.post_id)} className="text-red-500 font-bold"><ReportIcon/> Report</li>
-                {postInfo.username !== userInfo.username && <li className={`${postInfo?.isFollowing ? "text-red-500" : "text-green-500"} font-bold `}>{postInfo?.isFollowing ? "Following" : "Follow"}</li>}
-                <li onClick={downloadAll}> Download</li>
-                {postInfo.username === userInfo.username && <>
-                <li className={`${(postInfo.likeCount === 1) ? "text-rose-400" : "text-green-500"}`} data-setting={"likeCount"} onClick={(evnt)=>handleClick(evnt.target.dataset.setting,postInfo.post_id)} >{(postInfo.likeCount === 1) ? "Hide Star Count":"Show start Count"}</li>
-                <li className={`${(postInfo.canComment === 1) ? "text-rose-400" : "text-green-500"}`} data-setting={"canComment"} onClick={(evnt)=>handleClick(evnt.target.dataset.setting,postInfo.post_id)} >{(postInfo.canComment === 1) ? "Trun Off Comment":"Trun On Comment"}</li>
-                <li className={`${(postInfo.visibility === 1) ? "text-rose-400" : "text-green-500"}`} data-setting={"visibility"} onClick={(evnt)=>handleClick(evnt.target.dataset.setting,postInfo.post_id)} >{(postInfo.visibility === 1) ? "Make Private" :"Make Public"}</li>
-                <li onClick={()=>handleDelete(postInfo.post_id)} className="text-red-500 font-bold"> Delete</li> </>}
-                <li onClick={()=>toggle(false)}> Cancel</li>
-            </ul>
-        </div>
-    )
+    return <div className="post-options my-scroll bg-skin-surface text-skin-text" role="group" aria-label="Post actions">
+        {owner && <>
+            <button type="button" disabled={busy} onClick={() => change("likeCount")}>
+                {likeCount ? <EyeOff /> : <Eye />}{likeCount ? "Hide star count" : "Show star count"}
+            </button>
+            <button type="button" disabled={busy} onClick={() => change("canComment")}>
+                {canComment ? <MessageCircleOff /> : <MessageCircle />}{canComment ? "Turn off comments" : "Turn on comments"}
+            </button>
+            <button type="button" disabled={busy} onClick={() => change("visibility")}>
+                {isPublic ? <Lock /> : <Unlock />}{isPublic ? "Make private" : "Make public"}
+            </button>
+        </>}
+        {!owner && onFollow && <button type="button" disabled={followingBusy} onClick={() => { onFollow(); close(); }}>
+            {requestId ? "Cancel follow request" : (following ? "Unfollow @" : postInfo.private_ac ? "Request to follow @" : "Follow @") + username}
+        </button>}
+        {images_url?.length > 0 && <button type="button" disabled={busy} onClick={downloadAll}><Download />Download</button>}
+        <PostActionButton post={postInfo} closeMenu={close} onUpdate={onUpdate} />
+        <button type="button" className="post-options-cancel" onClick={close}><X />Cancel</button>
+    </div>;
 }

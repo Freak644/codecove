@@ -1,3 +1,4 @@
+import { trackProgress } from "../../Achievement/progress.js";
 import { recordInteraction } from "../../../Controllers/src/services/interactions.js";
 import { visibleToViewer } from "../postAccess.js";
 import { savePending } from "../../../Controllers/src/services/reactionCounters.js";
@@ -14,8 +15,15 @@ async function changeMembership(connection, table, delta, userId, postId) {
 export async function applyPostReaction(connection, kind, viewer, postId, active) {
     await connection.execute("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE", [viewer]);
     const [[post]] = await connection.execute(
-        "SELECT totalLike, totalDislike, likeCount FROM posts WHERE post_id = ? FOR SHARE", [postId]);
+        "SELECT totalLike, totalDislike, likeCount, post_moment FROM posts WHERE post_id = ? FOR SHARE", [postId]);
     if (!post) return null;
+    // Serialize votes on the same project before taking a consistent read. The public
+    // counter is batched, so measure actual memberships for the 50/500 milestones.
+    let project;
+    if (post.post_moment === "project" && kind === "like") {
+        [[project]] = await connection.execute(
+            "SELECT owner_id FROM projects WHERE post_id = ? FOR UPDATE", [postId]);
+    }
     const [[state]] = await connection.execute(
         `SELECT EXISTS (SELECT 1 FROM likes WHERE user_id = ? AND post_id = p.post_id) AS liked,
                 EXISTS (SELECT 1 FROM dislikes WHERE user_id = ? AND post_id = p.post_id) AS disliked,
@@ -24,6 +32,7 @@ export async function applyPostReaction(connection, kind, viewer, postId, active
          WHERE p.post_id = ? AND ${visibleToViewer}`,
         [viewer, viewer, viewer, postId, viewer, viewer]);
     if (!state) return null;
+    if (post.post_moment === "project" && kind === "dislike") return { unsupported: true };
     const likeAction = kind === "like";
     // Older clients omit active and expect toggle semantics.
     const enabled = active ?? !Boolean(likeAction ? state.liked : state.disliked);
@@ -40,6 +49,11 @@ export async function applyPostReaction(connection, kind, viewer, postId, active
         await changeMembership(connection, "dislikes", dislikeDelta, viewer, postId);
         await savePending(connection, "post", postId, viewer, pendingLike, pendingDislike);
         if (likeDelta) await recordInteraction(connection, likeDelta > 0 ? "like" : "unlike", viewer, { postId });
+        if (project && likeDelta > 0) {
+            const [[{ stars }]] = await connection.execute(
+                "SELECT COUNT(*) AS stars FROM (SELECT 1 FROM likes WHERE post_id = ? LIMIT 500) votes", [postId]);
+            await trackProgress(connection, project.owner_id, { stars });
+        }
         if (dislikeDelta) await recordInteraction(connection, dislikeDelta > 0 ? "dislike" : "undislike", viewer, { postId });
     }
     return {

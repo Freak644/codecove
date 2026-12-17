@@ -1,7 +1,6 @@
--- Fresh setup. The runner substitutes the configured database name.
-DROP  DATABASE IF EXISTS echonexy_db;
-CREATE DATABASE IF NOT EXISTS echonexy_db;
-USE echonexy_db;
+-- Fresh installations only. Existing databases use update.sql.
+CREATE DATABASE `echonexy_db`;
+USE `echonexy_db`;
 
 
 /*
@@ -156,6 +155,39 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 
 
+-- Project posts and downloadable releases
+CREATE TABLE IF NOT EXISTS projects (
+    post_id CHAR(36) PRIMARY KEY,
+    storage_id CHAR(21) NOT NULL UNIQUE,
+    owner_id CHAR(36) NOT NULL,
+    title VARCHAR(140) NOT NULL,
+    summary TEXT NOT NULL,
+    readme MEDIUMTEXT NOT NULL,
+    licence VARCHAR(100) NOT NULL,
+    github_repo VARCHAR(220),
+    files JSON NOT NULL,
+    has_thumbnail BOOLEAN NOT NULL DEFAULT 0,
+    forked_from CHAR(36),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    UNIQUE KEY one_fork_per_owner (forked_from, owner_id),
+    FOREIGN KEY (post_id) REFERENCES posts(post_id) ON DELETE CASCADE,
+    FOREIGN KEY (forked_from) REFERENCES projects(post_id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS project_contributors (
+    post_id CHAR(36) NOT NULL,
+    user_id CHAR(36) NOT NULL,
+    PRIMARY KEY (post_id, user_id),
+    FOREIGN KEY (post_id) REFERENCES projects(post_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS project_releases (
+    post_id CHAR(36) PRIMARY KEY,
+    asset JSON NOT NULL,
+    FOREIGN KEY (post_id) REFERENCES projects(post_id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS post_views (
     post_id CHAR(36) NOT NULL,
     user_id CHAR(36) NOT NULL,
@@ -253,6 +285,9 @@ CREATE TABLE IF NOT EXISTS postReports (
   report_id BIGINT AUTO_INCREMENT PRIMARY KEY,
   user_id CHAR(36) NOT NULL,
   post_id CHAR(36) NOT NULL,
+  reason VARCHAR(32) NOT NULL DEFAULT 'other',
+  details VARCHAR(500) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(user_id,post_id),
   FOREIGN KEY (post_id) REFERENCES posts(post_id) ON DELETE CASCADE,
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
@@ -305,6 +340,35 @@ CREATE TABLE IF NOT EXISTS user_achievements (
   UNIQUE KEY uniq_user_achievement (user_id, achievement_id)
 );
 
+-- V1 milestones are permanent. Keep the credit when a post or comment is deleted.
+CREATE TABLE IF NOT EXISTS achievement_solutions (
+    user_id CHAR(36) NOT NULL,
+    post_id CHAR(36) NOT NULL,
+    credited_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, post_id),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS achievement_progress (
+    user_id CHAR(36) PRIMARY KEY,
+    solved INT UNSIGNED NOT NULL DEFAULT 0,
+    launches INT UNSIGNED NOT NULL DEFAULT 0,
+    lessons INT UNSIGNED NOT NULL DEFAULT 0,
+    best_stars INT UNSIGNED NOT NULL DEFAULT 0,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+INSERT INTO achievements (achievement_id, code, badge_url, ach_mean, conditions, difficulty) VALUES
+('v1-bug-slayer', 'bugSlayer', '/badges/bugSlayer.png', 'Have a solution accepted by the owner of a Bugs moment or project.', '{"solved":1}', 'easy'),
+('v1-knowledge-monke', 'knowledgeMonke', '/badges/knowledgeMonke.png', 'Get solutions accepted on 100 different Bugs moments or projects.', '{"solved":100}', 'hard'),
+('v1-heroic-heart', 'Heroic_heart', '/badges/Heroic_heart.png', 'Earn Knowledge Monke and reach 500 stars on a single project of your own.', '{"solved":100,"best_stars":500}', 'legendary'),
+('v1-first-launch', 'firstLaunch', '/badges/firstLaunch.png', 'Publish your first original project. Forks do not count.', '{"launches":1}', 'easy'),
+('v1-open-book', 'openBook', '/badges/openBook.png', 'Share five Today I Learned moments with the community.', '{"lessons":5}', 'medium'),
+('v1-rising-star', 'risingStar', '/badges/risingStar.png', 'Reach 50 stars on one of your projects.', '{"best_stars":50}', 'medium')
+AS seed ON DUPLICATE KEY UPDATE badge_url = seed.badge_url, ach_mean = seed.ach_mean,
+    conditions = seed.conditions, difficulty = seed.difficulty;
+
+
 
 
 
@@ -316,6 +380,23 @@ CREATE TABLE IF NOT EXISTS follows (
   INDEX idx_following (follower_id,following_id)
 );
 
+
+-- Private follow requests. Only pending requests live here. A new request gets a
+-- new ID so a delayed decision cannot approve a replacement after cancellation.
+CREATE TABLE IF NOT EXISTS follow_requests (
+    request_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    requester_id CHAR(36) NOT NULL,
+    owner_id CHAR(36) NOT NULL,
+    source_post_id CHAR(36),
+    source_moment VARCHAR(100),
+    source_surface VARCHAR(16) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_follow_request (requester_id, owner_id),
+    INDEX idx_follow_inbox (owner_id, request_id),
+    FOREIGN KEY (requester_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    CHECK (requester_id <> owner_id)
+);
 
 CREATE TABLE IF NOT EXISTS notification (
   notification_id BIGINT PRIMARY KEY AUTO_INCREMENT,

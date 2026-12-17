@@ -21,10 +21,11 @@ function FeedFooter({ context: { status, error, retry } }) {
 const components = { Footer: FeedFooter };
 const postKey = (_, post) => post.post_id;
 const renderPost = (_, post, context) => (
-  <div className="w-full flex justify-center"><PostsCon posts={post} watchSource={context.trackWatches ? "feed" : null} /></div>
+  <div className="w-full flex justify-center"><PostsCon posts={post} onUpdate={context.onUpdate} watchSource={context.trackWatches ? "feed" : null} /></div>
 );
 
-export default function PostFeedMGMT({ posts, paging, trackWatches }) {
+export default function PostFeedMGMT({ posts, paging, trackWatches, onUpdate }) {
+  if (!posts.length && paging.status === "ready") return <button className="text-skin-text" onClick={paging.loadMore}>Load more posts</button>;
   if (!posts.length) return <FeedFooter context={paging} />;
   return (
     <Virtuoso
@@ -35,7 +36,7 @@ export default function PostFeedMGMT({ posts, paging, trackWatches }) {
       itemContent={renderPost}
       endReached={paging.loadMore}
       components={components}
-      context={{ ...paging, trackWatches }}
+      context={{ ...paging, trackWatches, onUpdate }}
       increaseViewportBy={400}
     />
   );

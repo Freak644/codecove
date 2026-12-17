@@ -12,6 +12,6 @@ export const CrntUser = async (user_id) => {
         if (userinfo.length === 0) return {err:"Invalid user"};
         return userinfo[0]
     } catch (error) {
-        return {err:"Server side error",details:error.message}
+        return {err:"Server side error"}
     }
 }

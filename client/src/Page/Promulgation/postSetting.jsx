@@ -1,10 +1,12 @@
 
-import { CodeBlockI, Content, FileSvg, FireMoji, LockIcon, MomentIcon, SettingOt } from "../../utils/SVG/menuSVG";
+import { useNavigate } from "react-router-dom";
+import { BugIcon, CodeBlockI, Content, FileSvg, FireMoji, LockIcon, MomentIcon, SettingOt } from "../../utils/SVG/menuSVG";
 import { CommitIcon, StarIcon, UserFI, UserShield, UserSvg } from "../../utils/SVG/SVG";
 import { ImageIcon, LevelMode, PollIcon, PublicGlob } from "../../utils/SVG/TODOsvg";
 import { usePostStore } from "../../lib/basicUserinfo";
 
 export default function PostSetting () {
+    const navigate = useNavigate();
     const post_moment = usePostStore(stat=>stat.postOBJ.post_moment) || "";
     const visibility = usePostStore(stat=>stat.postOBJ.visibility) || "";
     const postType = usePostStore(stat=>stat.postOBJ.postType) || "";
@@ -24,7 +26,8 @@ export default function PostSetting () {
     { id: 'memes',   Icon: MomentIcon, heading: 'Dev memes',    dis: 'Programmers Joke and relatable' },
     { id: 'miniblog',Icon: PollIcon,   heading: 'Mini Blog',    dis: 'Short form content'                     },
     { id: 'wip',     Icon: CommitIcon, heading: 'WIP Showcase', dis: 'Share work in progress'                 },
-    { id: 'til',     Icon: ImageIcon,  heading: 'Today i learn',dis: 'Tell other what u learn today'          },
+    { id: 'til', Icon: ImageIcon, heading: 'Today I Learned', dis: 'Share something you learned' },
+    { id: 'bugs', Icon: BugIcon, heading: 'Bugs', dis: 'Ask for help and accept a solution' },
     ];
     const moderationOptions = [
         {
@@ -71,7 +74,7 @@ export default function PostSetting () {
             <div className="headingDiv h-auto!">
                 <SettingOt className="text-lg"/> Post Settings
             </div>
-            <div className="create-post-options rounded-lg border border-gray-900 bg-blue-950/10 p-2">
+            <div className="create-post-options rounded-lg border border-skin-edge bg-skin-bg/40 p-2">
                 <div className="topDiv w-full">
                     <p className="w-full flex item-center justify-start gap-1"> <LockIcon/> Who can see this ?</p>
                     <ul>
@@ -94,7 +97,7 @@ export default function PostSetting () {
                     <ul className="">
                         {
                             postTypeOptions.map(option=>(
-                                <li key={option.id} onClick={()=>handleChange(option.id, "postType")} className={postType === option.id ? "active":""}>
+                                <li key={option.id} onClick={()=>option.id === "project" ? navigate("/projects/new", { replace: true }) : handleChange(option.id, "postType")} className={postType === option.id ? "active":""}>
                                     <option.Icon/>
                                     <div className="textHolder">
                                         <p>{option.heading}</p>

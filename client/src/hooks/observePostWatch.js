@@ -1,7 +1,5 @@
-const dwellMs = 5000;
-
 // Measure one uninterrupted interval. Virtualized overscan can mount cards off screen.
-export function observePostWatch(element, onWatch) {
+export function observePostWatch(element, onWatch, dwellMs = 5000) {
     let start = null;
     let timer;
     let stopped = false;

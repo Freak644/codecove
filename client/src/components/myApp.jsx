@@ -29,7 +29,7 @@ import '../assets/style/paseTwo.css';
 import '../assets/style/trdStyle.css';
 import '../assets/style/4thStyle.css';
 
-import { AbsoluteMenuSkeleton, HeaderSkeleton, WindowHeaderSkeleton } from "../GlobalComponent/skel/windowSkeL";
+import { HeaderSkeleton, WindowHeaderSkeleton } from "../GlobalComponent/skel/windowSkeL";
 import MenuSkeleton from "../GlobalComponent/menuSkel";
 import LoginSkeleton from "../Page/Auth/loginSkel";
 import HomeSkeleton from "../Page/DashboardLayout/skeletonForHome";
@@ -84,9 +84,9 @@ export default function MyApp() {
             </Suspense>
         )}
 
-      <Suspense fallback={<AbsoluteMenuSkeleton/>}>
+      {!isLogin && !isChecking && <Suspense fallback={null}>
         <AbsoluteMenu />
-      </Suspense>
+      </Suspense>}
 
       {isLogin && !isAuth && !isChecking && (
             <div className="loginContainer flex items-center content-center h-screen w-screen">

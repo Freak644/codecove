@@ -42,7 +42,7 @@ export default function ChatRow({ room, people, messages, draft, setDraft, onSen
         </header>
         {room.pin && <button className="ch-pin" onClick={jumpToPin}><Pin size={15}/><span><b>Pinned</b> {room.pin}</span><ChevronRight size={15}/></button>}
         <div className="ch-thread-stage">
-            <div className="ch-history" ref={feed} role="log" aria-label="Messages" aria-live="polite">
+            <div className="ch-history my-scroll-visible" ref={feed} role="log" aria-label="Messages" aria-live="polite">
                 <div className="ch-date"><span/>Today<span/></div>
                 {messages.map(m => <article key={m.id} data-pinned={m.id === "plan" ? "" : undefined}
                     onAnimationEnd={() => setHighlight(false)}

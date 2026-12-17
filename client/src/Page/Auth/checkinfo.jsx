@@ -9,25 +9,25 @@ export default function CheckInfo(params) {
     const [isChanging,setchanging] = useState(false)
     const [userInfo,setInfo] = useState({})
     const navi = useNavigate();
-    const getSessionInfo = async () => {
-        console.log(token)
-        // try {
-        //     let rqst = await fetch(`/myServer/user/checkActivety?token=${token}`)
-        //     let result = await rqst.json();
-        //     if (result.err) {
-        //         console.log(result.err)
-        //         throw new Error(result.details);
-        //     }
-        //     setInfo(result.data);
-        // } catch (error) {
-        //     toast.error(error.message);
-        //     navi('/')
-        // }
-    }
-
-    useEffect(()=>{
-        getSessionInfo()
-    },[token])
+    useEffect(() => {
+        const controller = new AbortController();
+        async function getSessionInfo() {
+            try {
+                const response = await fetch("/myServer/user/checkActivety?token=" + encodeURIComponent(token), {
+                    signal: controller.signal, cache: "no-store", referrerPolicy: "no-referrer"
+                });
+                const result = await response.json();
+                if (!response.ok || !result.data) throw new Error(result.err || "Unable to check login activity.");
+                if (!controller.signal.aborted) setInfo(result.data);
+            } catch (error) {
+                if (controller.signal.aborted) return;
+                toast.error(error.message);
+                navi("/", { replace: true });
+            }
+        }
+        getSessionInfo();
+        return () => controller.abort();
+    }, [token, navi]);
     return(
         <div className="thornPrincess flex items-center flex-col bg-skin-bg top-0 z-40 p-2.5">
            {isChanging && <ChangePassword toggle={setchanging} />}
@@ -66,7 +66,7 @@ export default function CheckInfo(params) {
                             <p><strong className="text-skin-ptext">Location:</strong>{`${userInfo.city} ,${userInfo.region} ,${userInfo.country}`}</p>
                             <p><strong className="text-skin-ptext">Login Time:</strong>{userInfo.time}</p>
                         </div>
-                        <button disabled={Object.keys(userInfo).length !== 11 } onClick={()=>setchanging(prev=>!prev)} className="mt-4 bg-linear-to-b from-yellow-500 to-purple-600 via-pink-500 hover:bg-linear-to-br hover:scale-90
+                        <button disabled={!userInfo.username} onClick={()=>setchanging(prev=>!prev)} className="mt-4 bg-linear-to-b from-yellow-500 to-purple-600 via-pink-500 hover:bg-linear-to-br hover:scale-90
             text-white font-semibold py-2 px-6 rounded-lg shadow-md
             transition-all duration-300 cursor-pointer">Change Password</button>
                     </div>

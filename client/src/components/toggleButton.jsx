@@ -38,11 +38,11 @@ return (
       className="flex items-center gap-2 px-4 py-1.5 
                  bg-skin-bg/70 backdrop-blur-md 
                  text-skin-text 
-                 border border-[text-skin-ptext]/30 
+                 border border-skin-ptext/30 
                  rounded-md active:scale-95 
                  hover:bg-skin-bg/90 transition-all"
     >
-      {theme === "light" && "☀️ Light"}
+      {theme === "light" && "🟢 Green"}
       {theme === "dark-yellow" && "🌕 Yellow"}
       {theme === "dark-white" && "🌙 White"}
     </button>
@@ -51,7 +51,7 @@ return (
       <div
         ref={dropdownRef}
         className="absolute mt-2 left-0 bg-skin-bg/80 backdrop-blur-lg 
-                   border border-[text-skin-ptext]/20 
+                   border border-skin-ptext/20 
                    rounded-md shadow-lg p-1 
                    min-w-30 z-50"
       >
@@ -63,11 +63,11 @@ return (
                         rounded transition-all text-skin-text 
                         ${
                           t === theme
-                            ? "font-semibold bg-gray-800/10"
-                            : "opacity-70 hover:opacity-100 hover:bg-gray-800/10"
+                            ? "font-semibold bg-skin-accent/10"
+                            : "opacity-70 hover:opacity-100 hover:bg-skin-accent/10"
                         }`}
           >
-            {t === "light" && "☀️ Light"}
+            {t === "light" && "🟢 Green"}
             {t === "dark-yellow" && "🌕 Dark Yellow"}
             {t === "dark-white" && "🌙 Dark White"}
           </button>

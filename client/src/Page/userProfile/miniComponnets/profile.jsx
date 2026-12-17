@@ -1,3 +1,5 @@
+import FollowRequests from "./FollowRequests";
+import { onFollowChange, setFollowing } from "../../../lib/follow";
 import { useEffect, useState } from "react";
 import {useLocation, useParams} from "react-router-dom"
 import { toast } from "react-toastify";
@@ -21,9 +23,11 @@ async function recordProfileOpen(visit) {
     }
 }
 
-export default function MyProfile({validation}) {
+export default function MyProfile() {
+    const [loadError, setLoadError] = useState("");
     const [isEditing,setEdit] = useState(false);
     const [crntData,setData] = useState({});
+    const [followBusy, setFollowBusy] = useState(false);
     const [tempBio,setBio] = useState("");
     const {finalIMG,setURL} = mngCrop();
     const {username} = useParams();
@@ -78,15 +82,6 @@ export default function MyProfile({validation}) {
         socket.on("connect", joinProfile);
         if (socket.connected) joinProfile();
         
-        let handleChangeBio = (data)=>{
-            if (user_id !== data.user_id) return;
-            setEdit(false)
-            setData(prev=>({
-                ...prev,
-                bio:data.newBio
-            }))
-        }
-
         let handleDPchange = (data) => {
             if (user_id !== data.user_id) return;
             setEdit(false)
@@ -96,58 +91,85 @@ export default function MyProfile({validation}) {
             }))
         }
 
-        let handleFollow = (data) => {
-            if (user_id !== data.user_id) return;
-            let {isFollow,viewer_id} = data;
-            
-            setData(prev => ({
-                ...prev,
-                follower_count: Math.max(isFollow ?
-                 prev.follower_count + 1 :
-                 prev.follower_count - 1),
-                 isFollowing: viewer_id === uID ? isFollow : prev.isFollowing,
-            }))
-        }
+        const handleCount = data => {
+            if (data.user_id !== user_id) return;
+            setData(prev => prev.user_id === user_id ? { ...prev, follower_count: data.follower_count } : prev);
+        };
+        const unsubscribe = onFollowChange(data => {
+            setData(prev => {
+                if (prev.user_id === uID) return { ...prev, following_count: data.viewerFollowingCount };
+                if (prev.user_id !== data.user_id) return prev;
+                return {
+                    ...prev, isFollowing: data.isFollowing, requestId: data.requestId, follower_count: data.follower_count,
+                    bio: prev.private_ac && !data.isFollowing ? "This profile is private!" : prev.bio,
+                };
+            });
+        });
 
-        socket.on("bioChanged",handleChangeBio);
         socket.on("DPchange",handleDPchange);
-        socket.on("fnf",handleFollow);
+        socket.on("profileFollowers", handleCount);
 
         return ()=>{
             socket.off("connect", joinProfile);
             if (socket.connected) socket.emit("leaveProfile",user_id);
             socket.off("DPchange",handleDPchange);
-            socket.off("bioChanged",handleChangeBio);
-            socket.off("fnf",handleFollow)
+            socket.off("profileFollowers", handleCount);
+            unsubscribe();
         }
-    },[crntData.user_id, crntData.isFollowing, uID])
+    },[crntData.user_id, crntData.isFollowing, crntData.private_ac, uID])
 
     useEffect(() => {
-        const controller = new AbortController();
-        setData({});
+        let controller;
+        let profile;
         async function loadProfile() {
+            controller?.abort();
+            controller = new AbortController();
+            const { signal } = controller;
             try {
-                const response = await fetch(`/myServer/readUser/getUserInfo?username=${encodeURIComponent(username)}`, {
-                    signal: controller.signal,
-                });
+                const response = await fetch(`/myServer/readUser/getUserInfo?username=${encodeURIComponent(username)}`, { signal });
                 const result = await response.json();
-                if (controller.signal.aborted) return;
+                if (signal.aborted) return;
                 if (!response.ok || result.err) throw new Error(result.err || "Could not load profile");
-                setData(result.userInfo);
-                setBio(result.userInfo.bio);
-                if (result.userInfo.user_id !== UnivuUserInfo.getState().userInfo?.user_id) {
+                const initial = !profile;
+                profile = result.userInfo;
+                setLoadError("");
+                setData(profile);
+                if (initial) setBio(result.userInfo.bio);
+                if (initial && result.userInfo.user_id !== uID) {
                     void recordProfileOpen({ user_id: result.userInfo.user_id, visitId: interactionRequestId(),
                         sourcePostId, sourceCommentId, surface });
                 }
             } catch (error) {
-                if (controller.signal.aborted) return;
-                validation(prev => ({ ...prev, isUser: false }));
-                toast.error(error.message);
+                if (!signal.aborted && !profile) setLoadError(error.message);
             }
         }
-        void loadProfile();
-        return () => controller.abort();
-    }, [username, location.key, sourcePostId, sourceCommentId, surface, validation]);
+        const refresh = () => loadProfile();
+        const unsubscribe = onFollowChange(state => {
+            if (profile?.user_id !== state.user_id) return;
+            controller?.abort();
+            if (profile.private_ac && state.isFollowing) refresh();
+        });
+        const handlePrivacy = data => {
+            if (profile?.user_id !== data.user_id) return;
+            if (data.private_ac && data.user_id !== uID) {
+                setData(row => row.isFollowing ? row : { ...row, private_ac: true, bio: "This profile is private!" });
+            }
+            refresh();
+        };
+        refresh();
+        socket.on("profilePrivacy", handlePrivacy);
+        socket.on("bioChanged", refresh);
+        socket.on("connect", refresh);
+        window.addEventListener("focus", refresh);
+        return () => {
+            controller?.abort();
+            unsubscribe();
+            socket.off("profilePrivacy", handlePrivacy);
+            socket.off("bioChanged", refresh);
+            socket.off("connect", refresh);
+            window.removeEventListener("focus", refresh);
+        };
+    }, [username, location.key, sourcePostId, sourceCommentId, surface, uID]);
 
     function formatCount(num) {
         if(num === null || num === undefined) return;
@@ -172,6 +194,7 @@ export default function MyProfile({validation}) {
             })            
             let result = await rqst.json();
             if (result.err) throw new Error(result.err);
+            setData(current => ({ ...current, bio: tempBio }));
             toast.success(result.pass);
         } catch (error) {
             toast.error(error.message)
@@ -181,45 +204,34 @@ export default function MyProfile({validation}) {
     }
 
     const followUser = async () => {
-        toggleLoader(true);
+        if (followBusy || !crntData.user_id) return;
+        setFollowBusy(true);
         try {
-            let rqv = await fetch("/myServer/writeUser/follow",{
-                method:"POST",
-                headers:{
-                    "Content-Type":"application/json"
-                },
-                body:JSON.stringify({user_id:crntData.user_id, active: !crntData.isFollowing, sourcePostId, sourceCommentId, surface})
-            })
-            let result = await rqv.json();
-            if (result.err) throw new Error(result.err);
-            setData(current => current.user_id === crntData.user_id
-                ? { ...current, isFollowing: result.isFollowing } : current);
+            await setFollowing(crntData.user_id, !crntData.isFollowing && !crntData.requestId,
+                { sourcePostId, sourceCommentId, surface, requestId: crntData.requestId || undefined });
         } catch (error) {
-            toast.error(error.message)
+            toast.error(error.message);
         } finally {
-            toggleLoader(false)
+            setFollowBusy(false);
         }
-    }
+    };
 
-    const getRelation = (userData)=>{
-        if(Object.keys(userData).length === 0) return;
-        const {isFollowing,isFollowMe} = crntData;
-        if (isFollowing && isFollowMe) {
-            return "Both Are following each others"
-        } else if (isFollowing) {
-            return "Followed By you!"
-        } else if (isFollowMe) {
-            return "Following you!"
-        } else {
-            return "Strangers !"
-        }
+    const privateProfile = Boolean(crntData.private_ac) && !crntData.isFollowing && crntData.user_id !== uID;
+    function getRelation() {
+        const { isFollowing, isFollowMe } = crntData;
+        if (isFollowing && isFollowMe) return "You follow each other";
+        if (isFollowing) return "You follow this person";
+        if (isFollowMe) return "Follows you";
+        return "You don’t follow each other";
     }
+    if (loadError) return <p role="alert">{loadError}</p>;
+    if (!crntData.user_id) return <p role="status">Loading profile…</p>;
     return(
-        <div className="underTaker">
-           <div className="myLabProfileDiv h-full w-110 border  flex items-center justify-center gap-2.5 rounded-lg relative ">
+        <div className="lab-content">
+           <div className="myLabProfileDiv bg-skin-surface text-skin-text h-full w-110 border  flex items-center justify-center gap-2.5 rounded-lg relative ">
                 <div className="h-full w-full rounded-lg 
                 flex items-start flex-col p-2.5 bg-linear-to-br
-                from-blue-600/20 via-transparent to-transparent border border-cyan-500/20 
+                from-skin-accent/10 via-transparent to-transparent border border-cyan-500/20 
                 hover:bg-size-[200%_200%] gap-2.5 relative
                 shadow-[0_0_10px_rgba(0,255,255,0.1)] backdrop-blur-md">
                     <div className="userNameImg flex items-center flex-col p-2.5 h-1/6 w-full relative text-skin-text gap-2.5">
@@ -229,35 +241,44 @@ export default function MyProfile({validation}) {
                             {isEditing && <label htmlFor="DP" className="absolute bg-gray-500/20 p-2 backdrop-blur-2xl rounded-full" >✒️</label>}
                             <p className="ml-1.5 font-bold text-lg">{crntData?.username}</p>
                             <div className="h-full p-2.5 flex items-center flex-row gap-4.5">
-                                <span className="ml-5 font-bold">Follower <i className="bx w-full pl-2.5"> {formatCount(crntData?.follower_count)}</i></span>
+                                <span className="ml-5 font-bold">Followers <i className="bx w-full pl-2.5"> {formatCount(crntData?.follower_count)}</i></span>
                                 <span className=" font-bold">Following  <i className="bx w-full pl-2.5">{formatCount(crntData?.following_count)}</i></span>
                             </div>
                         </div>
                     </div>
 
                     <p className="h-auto w-3/5 flex items-start  text-wrap
-                        text-skin-ptext text-md p-2">
+                        text-skin-muted text-md p-2">
                             {isEditing ? <textarea name="" value={tempBio} onChange={(evnt)=>setBio(evnt.target.value)} className="resize-none my-scroll pl-1.5 text-lg h-30 w-full text-skin-text" id="BioCap"></textarea> : crntData?.bio}
                             {isEditing && <i onClick={()=>{setEdit(prev=>!prev),submitBio()}} className={`ml-2 bx bxs-save cursor-pointer`}></i>}
                     </p>
                     {isEditing && <span onClick={()=>setEdit(false)} className="cursor-pointer ml-2 text-2xl text-skin-text">x</span>}
 
                     <div className="followFollowing h-1/12 w-3/5 flex items-center flex-row gap-4 relative">
-                        {crntData?.user_id !== uID  && <><i className='bx bxs-info-circle text-2xl activaterIcon cursor-help  text-gray-600'></i>
-                        <p id="elementEl" className="backdrop-blur-xl z-20 bg-blue-900/50 font-bold">{getRelation(crntData)}</p></> }
-                        {crntData?.user_id === uID ? < button onClick={()=>setEdit(true)} className="cursor-pointer hover:text-blue-500 w-full  outline-2 outline-gray-600/50 rounded-lg border-none hover:outline-blue-600/20 text-skin-text p-1.5">Edit Profile</button> :
-                        <button onClick={followUser} className={`cursor-pointer ${crntData?.isFollowing ? "outline-2 tracking-wide outline-gray-600/50" : "tracking-wide hover:tracking-wider hover:font-bold bg-linear-to-r from-purple-500 via-blue-500 to-purple-600 p-1 cursor-pointer bg-size-[200%_200%] hover:bg-position-[100%_150%] transition-all duration-700 ease-in-out outline-none"} border-none pl-2 pr-2 rounded-lg text-skin-text p-1.5`}>{crntData?.isFollowing ? "Unfollow" : "Follow"}</button>}
-                        {crntData?.user_id !== uID &&  <button className={`cursor-pointer bg-linear-to-l  ${crntData?.isFollowing ? "bg-linear-to-r from-purple-500 via-blue-500 to-purple-600 postCommitBtn p-1 cursor-pointer bg-size-[200%_200%] hover:bg-position-[100%_150%] transition-all duration-700 ease-in-out overflow-hidden" : "hover:text-blue-500"}  outline-2 outline-gray-600/50 rounded-lg border-none text-skin-text p-1.5`}>
+                        {crntData?.user_id !== uID  && <><i className='bx bxs-info-circle text-2xl activaterIcon cursor-help  text-skin-muted'></i>
+                        <p id="elementEl" className="backdrop-blur-xl z-20 bg-skin-surface font-bold">{getRelation()}</p></> }
+                        {crntData?.user_id === uID ? < button onClick={()=>setEdit(true)} className="cursor-pointer hover:text-skin-accent w-full  outline-2 outline-gray-600/50 rounded-lg border-none hover:outline-blue-600/20 text-skin-text p-1.5">Edit Profile</button> :
+                        <button type="button" disabled={followBusy} onClick={followUser}
+                            className={`cursor-pointer rounded-lg px-2 py-1.5 tracking-wide transition-colors disabled:opacity-60
+                            ${crntData?.isFollowing ? "outline-2 outline-skin-edge text-skin-text" : "bg-skin-action text-skin-on-action hover:brightness-110"}`}>
+                            {crntData.requestId ? "Cancel request" : crntData.isFollowing ? "Unfollow" : privateProfile ? "Request to follow" : "Follow"}
+                        </button>}
+                        {crntData?.user_id !== uID && <button className={`cursor-pointer rounded-lg p-1.5 outline-2 outline-skin-edge
+                            ${crntData?.isFollowing ? "bg-skin-action text-skin-on-action" : "text-skin-text hover:text-skin-accent"}`}>
                                 <div className="text-md h-full w-full font-bold">
                                     <span>Connect</span> <i className="bx bxs-inbox"></i>
                                 </div>
                             </button>}
                     </div>
+                    {crntData.requestId && <p className="lab-pending" role="status">Follow request pending</p>}
                     <div className="mainAchiveHolder w-2/5 h-5/13  absolute top-1/5 right-0">
-                        <MainAchievments/>
+                        {!privateProfile && <MainAchievments key={crntData.username} username={crntData.username} />}
                     </div>
                 </div>
             </div>
+            {crntData.user_id === uID && <FollowRequests
+                privateAccount={Boolean(crntData.private_ac)}
+                updateProfile={changes => setData(current => ({ ...current, ...changes }))} />}
         </div>
     )
 }

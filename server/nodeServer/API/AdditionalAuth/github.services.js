@@ -68,18 +68,7 @@ export const githubCallBackHandler = async (rkv, rspo) => {
         const OAuthInfo = await handleOAuthLogin(authData);
         
         if (OAuthInfo.code === 202) {
-            let LoginRkv = await OAuthLogin(rkv, OAuthInfo);
-
-         
-            if (LoginRkv.err) {
-                return rspo.status(500).send(LoginRkv.err);
-            }
-            rspo.cookie("myAuthToken", LoginRkv, {
-                httpOnly: true,
-                secure:true,
-                sameSite:"lax",
-                maxAge: 24 * 60 * 60 * 1000
-            });
+            await OAuthLogin(rkv, rspo, OAuthInfo);
 
             return rspo.redirect(process.env.FRONTEND_URL);
         }
@@ -121,25 +110,16 @@ export const githubCallBackHandler = async (rkv, rspo) => {
 
             const createAccount = await NewOAuthAc(authData);
             if (createAccount.err) {
-                return rspo.status(500).send(createAccount.err);
+                return rspo.status(500).json({ err: "Unable to create account." });
             }
-            let LoginRkv = await OAuthLogin(rkv, createAccount);
-            if (LoginRkv.err) {
-                 return rspo.status(500).send(LoginRkv.err);
-            }
-            rspo.cookie("myAuthToken", LoginRkv, {
-                httpOnly:true,
-                secure:true,
-                sameSite:"lax",
-                maxAge: 24 * 60 * 60 * 1000
-          })
-          return rspo.redirect(process.env.FRONTEND_URL);
+            await OAuthLogin(rkv, rspo, createAccount);
+            return rspo.redirect(process.env.FRONTEND_URL);
         }
 
          rspo.redirect(`${process.env.FRONTEND_URL}?err="Something Went wrong"`);
 
     } catch (error) {
-        console.error("OAuth callback failed", error.message);
+        console.error("OAuth callback failed", error.code || error.name);
         rspo.redirect(`${process.env.FRONTEND_URL}?err="Something Went wrong"`)
     } finally {
         completeRequest(crntIP, crntAPI);

@@ -4,7 +4,6 @@ import jwt from 'jsonwebtoken'
 export const MergeRequestData = async (rkv, rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
-    console.log(crntIP)
     try {
         let token = rkv.cookies.myMergeData;
         if (!token) {

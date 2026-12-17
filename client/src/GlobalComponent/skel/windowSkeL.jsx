@@ -64,31 +64,3 @@ export function HeaderSkeleton() {
         </div>
     );
 }
-
-export function AbsoluteMenuSkeleton() {
-    return (
-        <div className="absoluteMenu no-copy z-99 absolute flex top-[9vh] h-[90vh] items-center justify-center flex-wrap
-        p-4 -left-87.5 opacity-100 bg-blue-800/5 backdrop-blur-lg w-3xs animate-pulse">
-
-            {/* Logo */}
-            <div className="Logotxt sticky top-0 flex items-center mt-3.5! flex-col w-30 gap-2">
-                <div className="h-12 w-12 bg-gray-500 rounded-full"></div>
-                <div className="h-6 w-24 bg-gray-500 rounded"></div>
-            </div>
-
-            {/* Menu Items */}
-            <div className="AbMenuDiv my-scroll w-full h-4/5 flex items-center flex-col text-md text-skin-text">
-                <ul className="w-full p-4 flex items-start justify-center flex-wrap gap-2">
-
-                    {[...Array(12)].map((_, i) => (
-                        <li key={i} className="flex items-center gap-2 w-full">
-                            <div className="h-5 w-5 bg-gray-500 rounded"></div>
-                            <div className="h-4 w-24 bg-gray-500 rounded"></div>
-                        </li>
-                    ))}
-
-                </ul>
-            </div>
-        </div>
-    );
-}

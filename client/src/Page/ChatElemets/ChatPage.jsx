@@ -43,7 +43,7 @@ export default function ChatPage() {
         setMessages(prev => ({ ...prev, [selected]: [...prev[selected], message] }));
         setDrafts(prev => ({ ...prev, [selected]: "" }));
     }
-    return <main className="ch-shell text-skin-text">
+    return <main className="ch-shell bg-skin-bg text-skin-text">
         <WallpaperLayer value={wallpaper}/>
         <div className={'ch-layout' + (mobileThread ? " ch-show-thread" : "") + (details === true ? " ch-show-info" : details === false ? " ch-hide-info" : "")}>
         <section className="ch-inbox ch-glass" aria-label="Conversations">
@@ -51,7 +51,7 @@ export default function ChatPage() {
             <label className="ch-search"><Search size={16}/><input ref={search} aria-label="Search conversations" placeholder="Search conversations" value={query} onChange={e => setQuery(e.target.value)}/>
                 {query ? <button aria-label="Clear search" onClick={() => setQuery("")}><X size={14}/></button> : <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>}</label>
             <div className="ch-filters">{["All", "Groups", "Requests"].map(label => <button key={label} aria-pressed={label === tab} onClick={() => setTab(label)}>{label}</button>)}</div>
-            <div className="ch-room-list">{filtered.map(r => {
+            <div className="ch-room-list my-scroll-visible">{filtered.map(r => {
                 const last = messages[r.id].at(-1);
                 return <button key={r.id} onClick={() => openRoom(r.id)} aria-current={r.id === selected ? "true" : undefined} className="ch-room">
                     <Avatar item={r} online={Boolean(r.online)}/><span className="ch-room-content"><strong>{r.name}</strong><small>{last.who === "me" ? "You: " : ""}{last.text}</small></span>

@@ -1,3 +1,4 @@
+import { jsonBody, text, flag, identifier, optional, requireMultipart } from "../middleware/requestBody.js";
 import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
 import {
@@ -18,9 +19,10 @@ import { verification, resetPassword } from "../../../API/Secure/userVerificatio
 import { Auth } from "../../../API/Login/tokenChecker.js";
 import { getUserinfo } from "../../../API/getUsers/prifileAPIs.js";
 import { profileOpen } from "../../../API/editProfileAPIs/profileOpen.js";
-import { followAPI } from "../../../API/editProfileAPIs/followUnfollow.js";
+import { followRequests, requestId } from "../../../API/getUsers/userInfo/followRequests.js";
+import { followAPI, respondToRequest, setPrivacy } from "../../../API/editProfileAPIs/followUnfollow.js";
 import { changeBio, changeDP } from "../../../API/editProfileAPIs/userInfoApis.js";
-import { upload } from "../middleware/upload.js";
+import { avatarUpload } from "../middleware/upload.js";
 import { CreateUser } from "../../../API/CreateUser/createUser.js";
 import { MergeRequestData } from "../../../API/getUsers/mergeRequestData.js";
 import { findUsers } from "../../../API/getUsers/userInfo/getUserforSerarch.js";
@@ -30,31 +32,37 @@ const userRoutes = Router();
 
 // Public endpoints: IP-based limits.
 userRoutes.get("/getUsername", ...commonStack, usernameCheckLimiter, getUsers);
-userRoutes.post("/CreateUser", ...commonStack, registrationIpLimiter, upload.single("avatar"), CreateUser);
+userRoutes.post("/CreateUser", ...commonStack, registrationIpLimiter, requireMultipart, avatarUpload("avatar"), CreateUser);
 userRoutes.get("/checkActivety", ...commonStack, publicReadIpLimiter, ActivityInfo);
-userRoutes.post("/ForgotPassword/verify", ...commonStack, passwordRecoveryIpLimiter, verification);
-userRoutes.patch("/ForgotPassword/reset", ...commonStack, passwordRecoveryIpLimiter, resetPassword);
+userRoutes.post("/ForgotPassword/verify", ...commonStack, passwordRecoveryIpLimiter, jsonBody({ Username: text, Email: text, token: text }), verification);
+userRoutes.patch("/ForgotPassword/reset", ...commonStack, passwordRecoveryIpLimiter, jsonBody({ pass: text, conPass: text, token: text }), resetPassword);
 userRoutes.get("/userFound", ...commonStack, publicReadIpLimiter, MergeRequestData);
 
 // Authenticated endpoints: Auth must run before the user-based limiter.
 userRoutes.get("/Logout", ...commonStack, Auth, userWriteLimiter, loggedMeOut);
-userRoutes.patch("/upDatePass", ...commonStack, passwordChangeIpLimiter, changePassSecure);
+userRoutes.patch("/upDatePass", ...commonStack, passwordChangeIpLimiter, jsonBody({ basePass: text, token: text }), changePassSecure);
 userRoutes.get("/searchUsers", ...commonStack, Auth, userReadLimiter, findUsers);
 
 const readRoutes = Router();
 readRoutes.get("/getUserInfo", ...commonStack, Auth, userReadLimiter, getUserinfo);
 readRoutes.get("/findFriends", ...commonStack, Auth, userReadLimiter, FindFriends);
 
+readRoutes.get("/followRequests", ...commonStack, Auth, userReadLimiter, followRequests);
+
 const writeRoutes = Router();
-writeRoutes.post("/profileOpen", ...commonStack, Auth, userWriteLimiter, profileOpen);
-writeRoutes.post("/follow", ...commonStack, Auth, userWriteLimiter, followAPI);
-writeRoutes.patch("/changeBio", ...commonStack, Auth, userWriteLimiter, changeBio);
+const source = { sourcePostId: optional(identifier), sourceCommentId: optional(identifier), surface: optional(text) };
+writeRoutes.post("/profileOpen", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, visitId: text, ...source }), profileOpen);
+writeRoutes.post("/follow", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, active: flag, requestId: optional(requestId), ...source }), followAPI);
+writeRoutes.post("/followRequest", ...commonStack, Auth, userWriteLimiter, jsonBody({ requestId, approve: flag }), respondToRequest);
+writeRoutes.patch("/privacy", ...commonStack, Auth, userWriteLimiter, jsonBody({ private_ac: flag }), setPrivacy);
+writeRoutes.patch("/changeBio", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, bio: text }), changeBio);
 writeRoutes.put(
     "/changeDP",
     ...commonStack,
     Auth,
     userUploadLimiter,
-    upload.single("file"),
+    requireMultipart,
+    avatarUpload("file"),
     changeDP
 );
 

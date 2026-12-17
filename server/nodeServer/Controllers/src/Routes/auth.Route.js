@@ -1,3 +1,4 @@
+import { jsonBody, text, matchesFields, optional } from "../middleware/requestBody.js";
 import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
 import {
@@ -22,8 +23,12 @@ authRoute.get("/google/callback", ...commonStack, oauthCallbackIpLimiter, google
 authRoute.get("/github", ...commonStack, oauthStartIpLimiter, startGithubLogin);
 authRoute.get("/github/callback", ...commonStack, oauthCallbackIpLimiter, githubCallBackHandler);
 authRoute.get("/verify/mergeToken", ...commonStack, mergeTokenIpLimiter, VerifyMergeToken);
-authRoute.post("/login", ...commonStack, loginIpLimiter, LoginAPI);
+const loginBody = jsonBody({
+    Email: text, Password: text, device_id: optional(text),
+    clientInfo: value => matchesFields(value, { timeZone: text, userAgent: optional(text) }),
+});
+authRoute.post("/login", ...commonStack, loginIpLimiter, loginBody, LoginAPI);
 authRoute.get("/checkAuth", ...commonStack, checkAuthIpLimiter, checkAuth);
-authRoute.post("/verifyPassword", ...commonStack, verifyPasswordIpLimiter, verifyPassword);
+authRoute.post("/verifyPassword", ...commonStack, verifyPasswordIpLimiter, jsonBody({ password: text }), verifyPassword);
 
 export { authRoute };

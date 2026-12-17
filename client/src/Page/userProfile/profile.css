@@ -1,0 +1,67 @@
+.routeContainer:has(.lab-page) {transition-property:left;right:0;width:auto;height:calc(100dvh - 50px)}
+.lab-page {width:100%;height:100%;padding:clamp(.8rem,2.2vw,2rem)}
+.lab-content {display:flex;align-items:start;justify-content:center;gap:1.2rem;flex-wrap:wrap;max-width:74rem;margin:auto}
+.lab-page .myLabProfileDiv,.lab-requests {
+    width:100%;height:auto;min-width:0;max-width:36rem;flex:1 1 26rem;
+    background:linear-gradient(135deg,var(--color-skin-surface),var(--color-skin-bg));border:1px solid var(--color-skin-edge);border-radius:1rem;
+}
+.lab-page .myLabProfileDiv>div {height:auto;min-height:20rem;gap:1.2rem;padding:1rem}
+.lab-page .userNameImg {height:auto;padding:0}
+.lab-page .userNameImg>div {flex-wrap:wrap}
+.lab-page .userNameImg p {overflow-wrap:anywhere;max-width:75%}
+.lab-page .userNameImg>div>div {margin-left:auto;padding:0;gap:1rem}
+.lab-page .userNameImg>div span {margin:0;font-size:.84rem}
+.lab-page .userNameImg i {font:inherit;display:block;padding:0}
+.lab-page .mainAchiveHolder {position:static;order:1;width:100%;height:auto}
+.lab-page .myLabProfileDiv>div>p {width:100%;overflow-wrap:anywhere;padding:0}
+.lab-page .followFollowing {width:100%;height:auto;flex-wrap:wrap;gap:.7rem}
+.lab-page .followFollowing button {min-height:2.5rem}
+.lab-page .lab-pending {color:var(--color-skin-accent);font-size:.9rem}
+.lab-requests {padding:clamp(.88rem,2vw,1.45rem);container-type:inline-size}
+.lab-requests :where(h2,p,span,strong,button,a) {color:inherit}
+.lab-requests :is(header,.lab-privacy,.lab-actions,li,a,button) {display:flex;align-items:center;gap:.6rem}
+.lab-requests svg {flex:none}
+.lab-requests button {cursor:pointer;justify-content:center;border-radius:.6rem;min-height:2.45rem}
+.lab-requests button:disabled {opacity:.6;cursor:wait}
+.lab-requests button:focus-visible {outline:2px solid var(--color-skin-accent);outline-offset:3px}
+.lab-requests .lab-privacy {align-items:start;border-bottom:1px solid var(--color-skin-edge);padding-bottom:1.1rem}
+.lab-requests h2 {font-size:1.08rem;font-weight:650}
+.lab-requests p,.lab-requests a span {font-size:.88rem;color:var(--color-skin-muted);line-height:1.5}
+.lab-requests p {margin-top:.4rem}
+.lab-requests .lab-privacy>svg,.lab-requests header>svg {color:var(--color-skin-accent);margin-top:3px}
+.lab-requests button[role=switch] {
+    margin-left:auto;position:relative;background:var(--color-skin-surface);min-height:1.55rem;width:2.85rem;flex:none;
+    border:1px solid var(--color-skin-muted);border-radius:2rem;
+}
+.lab-requests button[role=switch] span {position:absolute;left:3px;width:1.1rem;height:1.1rem;background:var(--color-skin-text);border-radius:50%}
+.lab-requests [role=switch][aria-checked=true] {background:var(--color-skin-action);border-color:var(--color-skin-accent)}
+.lab-requests [role=switch][aria-checked=true] span {background:var(--color-skin-on-action);left:auto;right:3px}
+.lab-requests header {margin-top:.85rem}
+.lab-requests header span {background:color-mix(in srgb,var(--color-skin-accent) 13%,var(--color-skin-bg));border-radius:2rem;font-size:.8rem;padding:.08rem .55rem}
+.lab-requests header button {margin-left:auto;width:2.5rem;color:var(--color-skin-accent)}
+.lab-requests li {justify-content:space-between;border-bottom:1px solid var(--color-skin-edge);padding:.95rem 0}
+.lab-requests li:last-child {border:0;padding-bottom:0}
+.lab-requests :is(a,a div) {min-width:0}
+.lab-requests a :is(span,strong) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab-requests a:hover strong {text-decoration:underline}
+.lab-requests img {width:2.65rem;height:2.65rem;border-radius:50%}
+.lab-requests .lab-actions button,.lab-requests .lab-more {background:var(--color-skin-surface);border:1px solid var(--color-skin-edge);font-size:.87rem;gap:.3rem;padding:.45rem .7rem}
+.lab-requests .lab-actions button:first-child {background:var(--color-skin-action);color:var(--color-skin-on-action);border-color:var(--color-skin-accent)}
+.lab-requests button:hover {filter:brightness(1.22)}
+.lab-requests .lab-empty {text-align:center;padding:1.35rem .5rem}
+.lab-requests .lab-more {margin:1rem auto 0}
+@container (max-width:25rem) {
+    .lab-requests li {align-items:stretch;flex-direction:column;gap:.85rem}
+    .lab-requests button {min-height:2.75rem}
+    .lab-requests .lab-actions button {flex:1}
+}
+@media (max-width:1025px) {
+    .routeContainer:has(.lab-page) {width:calc(100vw - 50px)!important;height:93dvh}
+}
+@media (max-width:600px) {
+    .routeContainer:has(.lab-page) {width:100vw!important;transition:none}
+    .lab-page {padding-bottom:5rem}
+    .lab-page .myLabProfileDiv>div {min-height:0}
+    .lab-page .userNameImg>div>div {width:100%;justify-content:space-around}
+    .lab-page .userNameImg i {display:inline;padding-left:.35rem}
+}

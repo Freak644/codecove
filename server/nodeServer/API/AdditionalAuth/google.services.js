@@ -42,17 +42,8 @@ export const googleCallBackHandler = async (rkv, rspo) => {
     const OAuthInfo = await handleOAuthLogin(authData);
     
     if (OAuthInfo.code === 202) {
-      let LoginRkv = await OAuthLogin(rkv, OAuthInfo);
-          if (LoginRkv.err) {
-            return rspo.status(500).send(LoginRkv.err);
-          }
-          rspo.cookie("myAuthToken", LoginRkv, {
-            httpOnly:true,
-            secure:true,
-            sameSite:"lax",
-            maxAge: 24 * 60 * 60 * 1000
-          })
-          return rspo.redirect(process.env.FRONTEND_URL);
+      await OAuthLogin(rkv, rspo, OAuthInfo);
+      return rspo.redirect(process.env.FRONTEND_URL);
     }
     //check for cooldown
     const key = `isCoolDown:${authData.email}`
@@ -94,26 +85,17 @@ export const googleCallBackHandler = async (rkv, rspo) => {
 
           const request = await NewOAuthAc({...authData, username});
           if (request.err) {
-            return rspo.status(500).send(request.err);
+            return rspo.status(500).json({ err: "Unable to create account." });
           }
-          let LoginRkv = await OAuthLogin(rkv, request);
-          if (LoginRkv.err) {
-            return rspo.status(500).send(LoginRkv.err);
-          }
-          rspo.cookie("myAuthToken", LoginRkv, {
-            httpOnly:true,
-            secure:true,
-            sameSite:"lax",
-            maxAge: 24 * 60 * 60 * 1000
-          })
+          await OAuthLogin(rkv, rspo, request);
           return rspo.redirect(process.env.FRONTEND_URL);
       }
 
     
        rspo.redirect(`${process.env.FRONTEND_URL}?err="Something Went wrong"`);
   } catch (error) {
-    console.error("OAuth callback failed", error.message)
-    rspo.json({err:"Server side error"})
+    console.error("OAuth callback failed", error.code || error.name)
+    rspo.status(500).json({err:"Server side error"})
   } finally {
     completeRequest(crntIP, crntAPI);
   } 

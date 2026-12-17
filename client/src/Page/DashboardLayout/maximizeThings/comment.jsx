@@ -4,7 +4,8 @@ import { toast } from "react-toastify";
 import { UnivuUserInfo } from "../../../lib/basicUserinfo";
 import { starAudio } from "../../../utils/sound";
 import CommentSkeleton from "./commentSkeL";
-import { AchievementsI, DeleteForever, HeartBeat, ThreeDot } from "../../../utils/SVG/menuSVG";
+import { BadgeCheck } from "lucide-react";
+import { DeleteForever, HeartBeat, ThreeDot } from "../../../utils/SVG/menuSVG";
 import { ReportIcon } from "../../../utils/SVG/SVG";
 import { HeartOL, PinSvg } from "../../../utils/SVG/TODOsvg";
 
@@ -40,9 +41,10 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
         comment, isLiked, totalLike, created_at } = commentData;
     const authorID = commentData.user_id;
     const warnCategory = Array.isArray(commentData.warnCategory) ? commentData.warnCategory : [];
-    const { post_moment, isPostOwner } = crntPost;
+    const { isPostOwner } = crntPost;
     const viewerID = UnivuUserInfo(state => state.userInfo?.user_id);
     const canDelete = (viewerID != null && viewerID === authorID) || Number(isPostOwner) === 1;
+    const canAccept = Boolean(commentData.canAccept) && Number(isPostOwner) === 1 && viewerID !== authorID && !isAccepted;
     const [open, setOpen] = useState(false);
     const menuRef = useRef(null);
     const pending = useRef(false);
@@ -68,6 +70,7 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                 }),
             });
             const data = await response.json();
+            if (action === "accept" && response.status === 409) updateComment(commentID, { canAccept: false });
             if (!response.ok || data.err) throw new Error(data.err || "Comment action failed");
             if (action === "like") {
                 updateComment(commentID, { isLiked: data.isLiked, totalLike: data.totalLike });
@@ -75,7 +78,7 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                 starAudio.play().catch(() => {});
             } else {
                 if (action === "delete") removeComment(commentID);
-                if (action === "accept") updateComment(commentID, { isAccepted: true });
+                if (action === "accept") updateComment(commentID, { isAccepted: true, canAccept: false });
                 if (action === "report") updateComment(commentID, { isReported: true });
                 setOpen(false);
                 toast.success(data.pass);
@@ -103,7 +106,7 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                             <div className="flex flex-col gap-1">
                                 <Link className="flex items-center gap-1.5" to={`/Lab/${username}`} state={{ surface: "detail", sourcePostId: post_id, sourceCommentId: commentID }}>
                                     <span className="font-semibold">{username}</span>
-                                    {isAccepted ? <AchievementsI title="Comment accept by Post Owner" className="text-green-400"/> : ""}
+
                                     {warnCategory.length !== 0 && <div className="comment-warn warnCat ml-1">
                                         <p className="animate-pulse hoverMe">
                                             ⚠️
@@ -115,32 +118,39 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                                         </div>
                                         </div>}
                                 </Link>
+                                {Boolean(isAccepted) && <span className="flex items-center gap-1 text-xs text-emerald-400">
+                                    <BadgeCheck size={15} /> Accepted solution
+                                </span>}
                                 <p className="text-wrap wrap-break-words pointer-events-none text-skin-ptext">{comment}</p>
                             </div>
                         </div>
                         <div className="likeCommentd flex items-center flex-col gap-1 w-[7%] text-md">
                             <div className="relative" ref={menuRef}>
-                                <ThreeDot className="text-gray-500 cursor-pointer" onClick={()=>setOpen(true)} />
-                                <div className={`cmtTdLi ${open ? "top-0! opacity-100" : "-top-5 opacity-0 pointer-events-none "} p-1 rounded-md bg-purple-500/20 backdrop-blur-md`}>
+                                <ThreeDot className="text-skin-muted cursor-pointer" onClick={()=>setOpen(true)} />
+                                <div className={`cmtTdLi ${open ? "top-0! opacity-100" : "-top-5 opacity-0 pointer-events-none "} p-1 rounded-md bg-skin-surface backdrop-blur-md`}>
                                     <ul>
                                         <li onClick={()=>{
                                             if (isReported) return;
                                             performAction("report");
-                                        }}  className="border-b m-1 text-gray-500"><ReportIcon className="cursor-pointer"/>{isReported ? "Reported" : "Report"}</li>
+                                        }}  className="border-b m-1 text-skin-muted"><ReportIcon className="cursor-pointer"/>{isReported ? "Reported" : "Report"}</li>
                                         {canDelete && <li onClick={()=>performAction("delete")} className="border-b m-1 text-red-500 text-nowrap"><DeleteForever className="cursor-pointer"/>Delete</li>}
-                                        {isPostOwner ? <>{ isPinned ? <li className="border-b m-1 text-red-500 text-nowrap"></li> : <li className="border-b m-1 text-gray-500 text-nowrap"><PinSvg/> Pin</li>}</> : ""}
-                                        {(isPostOwner && post_moment === "Bugs" && !isAccepted) ? <li onClick={()=>performAction("accept")} className="border-b m-1 text-nowrap cursor-pointer text-green-400"><AchievementsI />Accepte</li> : ""}
+                                        {isPostOwner ? <>{ isPinned ? <li className="border-b m-1 text-red-500 text-nowrap"></li> : <li className="border-b m-1 text-skin-muted text-nowrap"><PinSvg/> Pin</li>}</> : ""}
+
                                     </ul>
                                 </div>
                             </div>
                             {isLiked
                                 ? <HeartBeat onClick={() => performAction("like")} className="text-rose-500 cursor-pointer" />
-                                : <HeartOL onClick={() => performAction("like")} className="cursor-pointer text-gray-500" />}
+                                : <HeartOL onClick={() => performAction("like")} className="cursor-pointer text-skin-muted" />}
                         </div>
                     </div>
-                    <div className="layerTwo flex items-center w-full pl-10  justify-start text-gray-500 text-[13px] gap-4">
+                    <div className="layerTwo flex items-center w-full pl-10  justify-start text-skin-muted text-[13px] flex-wrap gap-x-4">
                         <i className="">{`${totalLike} like`}</i>
                         <i className="">{timeAgoIntl(created_at)}</i>
+                        {canAccept && <button type="button" onClick={() => performAction("accept")}
+                            className="flex items-center gap-1 cursor-pointer py-2 text-emerald-400 hover:underline">
+                            <BadgeCheck size={15} /> Accept solution
+                        </button>}
                     </div>
                 </div>}
             </>

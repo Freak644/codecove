@@ -1,11 +1,18 @@
-import path from 'path'
+import path from "node:path";
+import { existsSync } from "node:fs";
 
-export const getAvatarPath = (userId) => {
-  const a = userId.slice(0, 2);
-  const b = userId.slice(2, 4);
+function shard(root, id) {
+    return path.join(root, id.slice(0, 2), id.slice(2, 4));
+}
 
-  const dir = path.join(process.cwd(), "Images/avatars/original", a, b);
-  const filePath = path.join(dir, `${userId}.webp`);
+export function getAvatarPath(userId) {
+    const dir = shard(path.join(process.cwd(), "Images/avatars/original"), userId);
+    return { dir, filePath: path.join(dir, userId + ".webp") };
+}
 
-  return { dir, filePath };
-};
+export function getProjectPath(storageId) {
+    const root = path.join(process.cwd(), "Images/projects");
+    // Older projects, including their covers and releases, used just one level.
+    const legacy = path.join(root, storageId.slice(0, 2), storageId);
+    return existsSync(legacy) ? legacy : path.join(shard(root, storageId), storageId);
+}

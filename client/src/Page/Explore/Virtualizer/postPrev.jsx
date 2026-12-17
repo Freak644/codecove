@@ -1,3 +1,4 @@
+import { PostActionButton } from "../../DashboardLayout/miniCom/PostActions";
 import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { BadgeCheck, Bookmark, Code2, EllipsisVertical, Eye, FileText, Heart, Image, MessageSquare } from "lucide-react";
@@ -19,7 +20,7 @@ function age(date) {
 export default function PostPreview({ post, onTag, onUpdate }) {
     const { post_id: id, ownerName, username, created_at, cover } = post;
     const location = useLocation();
-    const target = { to: "/post/" + id, state: { background: location } };
+    const target = post.post_moment === "project" ? { to: "/project/" + id } : { to: "/post/" + id, state: { background: location } };
     const [failedCover, setFailedCover] = useState(false);
     const [busy, setBusy] = useState({});
     const menu = useRef(null);
@@ -67,7 +68,9 @@ export default function PostPreview({ post, onTag, onUpdate }) {
                     menu.current.open = false;
                     try { await navigator.clipboard.writeText(new URL(target.to, window.location.origin).href); toast.success("Post link copied"); }
                     catch { toast.error("Could not copy the link"); }
-                }}>Copy link</button></div>
+                }}>Copy link</button>
+                    <PostActionButton post={post} onUpdate={onUpdate} closeMenu={() => { menu.current.open = false; }} />
+                </div>
             </details>
         </div>
         <Link {...target} className="ex-preview" aria-label={'Read ' + title}>
@@ -77,7 +80,7 @@ export default function PostPreview({ post, onTag, onUpdate }) {
             <div className="ex-tags">{post.tags.slice(0, 3).map(t => <button key={t.tag_id} onClick={() => onTag(t.tag_name)}>#{t.tag_name}</button>)}</div>
         </div>
         <footer><Link {...target} aria-label={"View post, " + post.totalViews + " views"} title="Unique viewers"><Eye size={19}/>{formatCount(post.totalViews)}</Link>
-            <Link {...target} aria-label={post.totalComment + " comments"}><MessageSquare size={17}/>{formatCount(post.totalComment)}</Link>
+            <Link {...target} to={type === "project" ? target.to + "?tab=comments#project-files" : target.to} aria-label={post.totalComment + " comments"}><MessageSquare size={17}/>{formatCount(post.totalComment)}</Link>
             <button aria-label="Like post" aria-pressed={Boolean(post.isLiked)} className="ex-like" disabled={busy.like} onClick={() => toggle("like")}>
                 <Heart size={19}/>{Boolean(post.likeCount) && formatCount(post.totalLike)}</button>
             <button aria-label="Save post" aria-pressed={Boolean(post.isSaved)} disabled={!canSave || busy.save} className="ex-bookmark" onClick={() => toggle("save")}><Bookmark size={19}/></button>

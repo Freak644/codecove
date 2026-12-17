@@ -130,9 +130,15 @@ export default function CommentEl({ pID, scrollerRef }) {
     const listContext = { ...paging, manualNext: !comments.length || !pageAddedRows };
 
     const updateComment = useCallback((commentID, changes) => {
-        setComments(previous => previous.map(comment =>
-            comment.commentID === commentID ? { ...comment, ...changes } : comment
-        ));
+        setComments(previous => {
+            const credited = changes.canAccept === false
+                ? previous.find(row => row.commentID === commentID)?.user_id : null;
+            return previous.map(comment => {
+                if (comment.commentID === commentID) return { ...comment, ...changes };
+                if (credited && comment.user_id === credited) return { ...comment, canAccept: false };
+                return comment;
+            });
+        });
     }, []);
 
     const removeComment = useCallback(commentID => {
@@ -185,7 +191,7 @@ export default function CommentEl({ pID, scrollerRef }) {
                         <CrossIcon/>
                     </p>
                 </div>}
-                <div className={`virtuoso mt-2 relative ${showWarning ? "h-13/15" : "h-14/15"} w-full bg-black/50 rounded-lg flex items-start justify-start flex-wrap gap-4 `}>
+                <div className={`virtuoso mt-2 relative ${showWarning ? "h-13/15" : "h-14/15"} w-full bg-skin-bg/60 rounded-lg flex items-start justify-start flex-wrap gap-4 `}>
                     {paging.status === "initial" && comments.length === 0 ? <CommentListSkeleton /> :
                         comments.length === 0 ? <CommentFooter context={listContext} /> :
                         <Virtuoso
@@ -227,7 +233,7 @@ export default function CommentEl({ pID, scrollerRef }) {
                             </Suspense>
                         }
                         
-                        <div className="absolute  right-1/7  text-[20px] flex items-center justify-center cursor-pointer text-white" onClick={()=> setEmoji(prev=>!prev)}>
+                        <div className="absolute  right-1/7  text-[20px] flex items-center justify-center cursor-pointer text-skin-text" onClick={()=> setEmoji(prev=>!prev)}>
                              {isEmoji ? <KeyBoardSvg/> : <SmileEmoji/>}
                         </div>
                         <div className="avtDiv rounded-full h-10 w-10 relative">
@@ -235,14 +241,14 @@ export default function CommentEl({ pID, scrollerRef }) {
                             <div className="h-2.5 w-2.5 bg-green-600 absolute right-0.5 bottom-px rounded-full"/>
                         </div>
                         <form action="" className="h-full w-8/10 flex items-center justify-center">
-                            <textarea autoCorrect="off" spellCheck={false} ref={commentRef} onClick={()=>setEmoji(false)}  className="my-scroll bg-black/80 rounded-lg p-2 resize-none text-skin-ptext h-full border border-violet-700/50  text-sm  placeholder:pt-px w-full placeholder:text-sm!" 
+                            <textarea autoCorrect="off" spellCheck={false} ref={commentRef} onClick={()=>setEmoji(false)}  className="my-scroll bg-skin-bg rounded-lg p-2 resize-none text-skin-ptext h-full border border-violet-700/50  text-sm  placeholder:pt-px w-full placeholder:text-sm!" 
                                 placeholder="Share your thought...">
                             </textarea>
                         </form>
                         <button
                         onClick={handleSubmit}
                         className={`flex items-center justify-center w-15 rounded-md border border-blue-800/50
-                    cursor-pointer hover:text-white hover:scale-95 duration-300 bg-indigo-900/50`}
+                    cursor-pointer hover:text-skin-text hover:scale-95 duration-300 bg-skin-accent/15`}
                         
                         ><div className="h-full w-full  text-skin-ptext hover:text-skin-text"> <SendSvg className="text-3xl ml-4.5"/>
                         </div></button>

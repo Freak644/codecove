@@ -1,4 +1,4 @@
-const MOMENT_CATEGORIES = new Set(["memes", "miniblog", "wip", "til"]);
+const MOMENT_CATEGORIES = new Set(["memes", "miniblog", "wip", "til", "bugs", "Bugs", "bug"]);
 const CAPTION_LIMITS = new Map([["moment", 500], ["project", 5000], ["article", 15000]]);
 const MAX_TAGS = 10;
 const MAX_TAG_ID = 18446744073709551615n;

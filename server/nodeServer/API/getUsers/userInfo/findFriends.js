@@ -12,14 +12,10 @@ export const FindFriends = async (rkv, rspo) => {
                 SELECT 1 FROM follows
                 WHERE follower_id = ?
                 AND following_id = u.user_id
-            ) AS isFollowing FROM users u WHERE u.user_id != ?
+            ) AS isFollowing FROM users u WHERE u.user_id != ? AND u.acStatus = 1 AND u.private_ac = 0
                 ORDER BY RAND() LIMIT 20`,[user_id, user_id]);
             
-            if (0 === rows.length) {
-                return rspo.status(404).send({err:"No users found"});
-            }
-
-             rspo.status(200).send({usersRow:rows});
+        rspo.status(200).send({usersRow:rows});
     } catch (error) {
         rspo.status(500).send({err:"Server side error"});
     } finally {

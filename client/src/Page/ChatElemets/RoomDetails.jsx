@@ -5,7 +5,7 @@ import { Avatar, fileHref } from "./ChatRow";
 export default function RoomDetails({ room, people, onClose }) {
     const [expanded, setExpanded] = useState("files");
     const files = room.files || [];
-    return <aside className="ch-details ch-glass" aria-label="Conversation details">
+    return <aside className="ch-details ch-glass my-scroll-visible" aria-label="Conversation details">
         <div className="ch-cover"><button className="ch-icon" onClick={onClose} aria-label="Hide conversation details"><PanelRightClose/></button></div>
         <div className="ch-details-body">
             <Avatar item={room}/>

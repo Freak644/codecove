@@ -34,7 +34,7 @@ export const savePost = async (rkv,rspo) => {
     let {pst_id: post_id, active} = rkv.body || {};
     try {
         if (active !== undefined && typeof active !== "boolean") return rspo.status(400).json({err:"Invalid save state"});
-        if (!post_id || post_id.length !== 21) return rspo.status(401).send("Validation Error");
+        if (!post_id || post_id.length !== 21) return rspo.status(400).json({err:"Invalid post ID."});
         const result = await withTransaction(database, async connection => {
             await connection.execute("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE", [user_id]);
             await connection.query("SELECT post_id FROM posts WHERE post_id = ? FOR UPDATE", [post_id]);

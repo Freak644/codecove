@@ -40,7 +40,7 @@ export default function WallpaperDialog({ current, onClose, onSave }) {
             setError("Browser storage is unavailable or full. Try a smaller image or a preset.");
         }
     }
-    return <dialog ref={dialog} className="ch-dialog text-skin-text" aria-labelledby="ch-wall-title" onCancel={onClose}>
+    return <dialog ref={dialog} className="ch-dialog text-skin-text my-scroll-visible" aria-labelledby="ch-wall-title" onCancel={onClose}>
         <header><div><SlidersHorizontal size={18}/><h2 id="ch-wall-title">Chat background</h2></div>
             <button className="ch-icon" aria-label="Close background settings" onClick={onClose}><X/></button></header>
         <div className="ch-preview"><WallpaperLayer value={draft}/><span>Wallpaper preview</span></div>

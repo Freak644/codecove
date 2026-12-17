@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { AltMail, CodeBlockI, ExploreIcon, FileSvg, HomeIcon, MeneHI } from "../utils/SVG/menuSVG";
+import { AchievementsI, AltMail, CodeBlockI, ExploreIcon, FileSvg, HomeIcon, MeneHI } from "../utils/SVG/menuSVG";
 import { GradientSVG } from "../utils/getSVG";
 import { Link, useLocation } from "react-router-dom";
 import MenuProfile from "./miniCom/menuProfile";
@@ -35,6 +35,11 @@ const discoverLiArray = [
         to:"/Explore?type=article",
         pTxt:"Read & share knowledge",
         svgCom:FileSvg
+    },
+    {
+        expPath:"Achievements",
+        pTxt:"Badges and progress",
+        svgCom:AchievementsI
     },
     {
         expPath:"Events",

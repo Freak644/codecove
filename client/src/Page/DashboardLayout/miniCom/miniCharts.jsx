@@ -103,7 +103,7 @@ export default function ChartsEL() {
 
 
     return(
-        <div className="underTaker gap-4 my-scroll bg-black/5 backdrop-blur-md flex-wrap">
+        <div className="underTaker gap-4 my-scroll bg-skin-bg/5 backdrop-blur-md flex-wrap">
             <> <div className="lineChart flex-1 h-1/2">
                 <Line
                     data={{

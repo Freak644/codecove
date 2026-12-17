@@ -17,13 +17,13 @@ export default function CaptionComponent ({UName = ""}) {
     return(
         <div className="relative flex flex-col">
             <textarea onClick={()=>setEmoji(false)} name="caption" placeholder={postType === "article" ? "Write your article" : postType === "project" ? "Describe your project" : `What's on your mind, ${UName.split(" ")[0]}?`} maxLength={limit} id="caption"
-            className="my-scroll min-h-32 h-[22dvh] w-full rounded-lg p-2 text-base text-white md:text-sm" value={caption} onChange={(evnt) => setCaption(evnt.target.value)}></textarea>
+            className="my-scroll min-h-32 h-[22dvh] w-full rounded-lg p-2 text-base text-skin-text md:text-sm" value={caption} onChange={(evnt) => setCaption(evnt.target.value)}></textarea>
 
             <div className="flex flex-wrap items-center gap-x-2 px-2 text-xs">
-                <button type="button" aria-label="Choose emoji" aria-expanded={isEmoji} onClick={()=>setEmoji(prev=>!prev)} className="grid size-10 place-items-center text-xl text-gray-500"><SmileEmoji /></button>
+                <button type="button" aria-label="Choose emoji" aria-expanded={isEmoji} onClick={()=>setEmoji(prev=>!prev)} className="grid size-10 place-items-center text-xl text-skin-muted"><SmileEmoji /></button>
                 <p className="text-skin-ptext">Markdown supported ✨</p>
 
-                <span className={`ml-auto ${caption.length > limit ? "text-red-500 font-bold" : "text-gray-500"}`}>{caption.length}/{limit}</span>
+                <span className={`ml-auto ${caption.length > limit ? "text-red-500 font-bold" : "text-skin-muted"}`}>{caption.length}/{limit}</span>
             </div>
             {
                 isEmoji &&

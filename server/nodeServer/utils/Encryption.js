@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 
 function getKey() {
     const key = process.env.encryption_key || '';
-    console.log(key);
     if (!/^[a-f0-9]{64}$/i.test(key)) throw new Error('Invalid encryption_key');
     return Buffer.from(key, 'hex');
 }

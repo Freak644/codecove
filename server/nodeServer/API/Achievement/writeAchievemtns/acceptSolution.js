@@ -1,33 +1,32 @@
-import { nanoid } from "nanoid";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
+import { trackProgress } from "../progress.js";
 
-
-export const acceptSolution = async (rkv,rspo) => {
-    let {id} = rkv.authData;
-    let {commentID} = rkv.body || {};
-    let token_id = nanoid(32);
-    try {
-        if (!commentID || !commentID.trim()) return rspo.status(401).send({err:"Unauthorize Request"});
-        const denied = await withTransaction(database, async connection => {
-            let [rows] = await connection.query("SELECT p.id AS owner_id, p.post_id, p.post_moment, c.id AS commentOwner_id, c.isAccepted FROM comments c INNER JOIN posts p ON c.post_id = p.post_id WHERE c.commentID = ? FOR UPDATE",
-                [commentID]
-            );
-            if (rows.length === 0) return { status: 404, body: {err:"The comment is Deleted or hidden"} };
-            let {owner_id,post_moment,commentOwner_id,isAccepted,post_id} = rows[0];
-            if (isAccepted) return { status: 409, body: {err:"Solution Already Accepted"} };
-            if (post_moment !== "Bugs") return { status: 401, body: {err:"Not Allowed"} };
-            if (owner_id !== id) return { status: 401, body: {err:"You didn't have Owner Access"} }
-            if (commentOwner_id === owner_id) return { status: 403, body: {err:"You Can't accept your own Solution"} }
-            await connection.query("UPDATE comments SET isAccepted = 1 WHERE commentID = ?",[commentID]);
-
-            await connection.query("INSERT INTO achievement_shoutouts (shoutout_id, post_id, id, commentID) VALUES (?,?,?,?)",
-                [token_id, post_id, commentOwner_id, commentID])
-        });
-        if (denied) return rspo.status(denied.status).send(denied.body);
-        rspo.status(200).send({pass:"Done"})
-    } catch (error) {
-        console.log({message:error.message,error});
-        rspo.status(500).send({err:"Server side error"});
-    }
+export async function acceptSolution(req, res) {
+    const { commentID } = req.body;
+    const viewer = req.authData.user_id;
+    const result = await withTransaction(database, async connection => {
+        const [[row]] = await connection.execute(
+            `SELECT p.post_id, p.user_id AS owner, p.post_moment, c.user_id AS author, c.isAccepted
+             FROM comments c JOIN posts p ON c.post_id = p.post_id
+             WHERE c.commentID = ? AND c.isBlocked = 0 AND p.status IN ('published','publiced')
+             FOR UPDATE`, [commentID]);
+        if (!row) return { status: 404, err: "Comment unavailable." };
+        if (row.owner !== viewer || row.author === viewer ||
+            !["bugs", "bug", "project"].includes(row.post_moment.toLowerCase())) {
+            return { status: 403, err: "Only the owner of a Bugs moment or project can accept another user's solution." };
+        }
+        if (row.isAccepted) return { status: 409, err: "Solution already accepted." };
+        try {
+            await connection.execute("INSERT INTO achievement_solutions (user_id, post_id) VALUES (?, ?)",
+                [row.author, row.post_id]);
+        } catch (error) {
+            if (error.code !== "ER_DUP_ENTRY") throw error;
+            return { status: 409, err: "This contributor already has a solution on this post." };
+        }
+        await connection.execute("UPDATE comments SET isAccepted = 1 WHERE commentID = ?", [commentID]);
+        await trackProgress(connection, row.author, { solved: 1 });
+    });
+    if (result) return res.status(result.status).json({ err: result.err });
+    return res.json({ pass: "Solution accepted.", isAccepted: true });
 }

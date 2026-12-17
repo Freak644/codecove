@@ -32,10 +32,10 @@ export default function Header() {
     return(
         <>
         {(Object.keys(userData).length !== 0) && <div className={`headerContainer no-copy h-[7dvh] cursor-pointer lg:hidden  w-full  rounded flex items-center justify-between
-                bg-blue-800/10 backdrop-blur-lg 
-                bg-size-[200%_200%]  hover:text-skin-text transition-all duration-700 ease-in-out text-skin-text border-b border-gray-500 z-20`}>
+                bg-skin-surface/90 backdrop-blur-lg 
+                bg-size-[200%_200%]  hover:text-skin-text transition-all duration-700 ease-in-out text-skin-text border-b border-skin-edge z-20`}>
                 <div className="firstHalf lg:hidden w-1/2 flex items-center pl-3 gap-2">
-                <div onClick={()=>toggleMenu(!isMenuToggling)} className="h-10 w-10 menuBTN flex items-center justify-center text-3xl border-gray-500 border rounded-lg"><MenuIcon/></div>
+                <button type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded={isMenuToggling} aria-controls="account-menu" onClick={()=>toggleMenu(!isMenuToggling)} className="h-10 w-10 menuBTN flex items-center justify-center text-3xl border-skin-edge border rounded-lg"><MenuIcon/></button>
                         <GradientSVG id={"abMenui"} />
                         <CodeBlockI style={{fill: "url(#abMenui)"}} className="text-3xl " />
                                        
@@ -64,11 +64,11 @@ export default function Header() {
                     </Link>
                 </div>
                 <div className="userMenu relative flex items-center lg:hidden text-skin-text!">
-                    <div onClick={()=>setToggle(prev=>!prev)} className=" h-10 w-10 bg-black rounded-full flex items-center justify-center border-2 border-amber-200">
+                    <div onClick={()=>setToggle(prev=>!prev)} className=" h-10 w-10 bg-skin-bg rounded-full flex items-center justify-center border-2 border-skin-edge">
                         <img className="h-7.5 w-7.5 rounded-full" src={userData.avatar ? userData.avatar :"https://i.postimg.cc/7ZTJzX5X/icon.png"} alt="" />
                     </div>
                     {
-                    isToggle && <div className="dropDown absolute px-3 border border-white-20 shadow-lg rounded-2xl
+                    isToggle && <div className="dropDown absolute px-3 border border-skin-edge shadow-lg rounded-2xl
                     z-50 backdrop-blur-md bg-skin-bg/50 
                     ">
                         <ul>

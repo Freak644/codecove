@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom"
-import { UnivuUserInfo } from "../lib/basicUserinfo";
+import { Link, useLocation, useMatch } from "react-router-dom"
+import { UnivuUserInfo, univPostStore } from "../lib/basicUserinfo";
 import { toggleABMenu } from "../lib/toggleTheme";
 import {getColor} from '../utils/getGradnt';
 import { toggleSlider } from "../lib/tabToggle";
@@ -15,6 +15,9 @@ import { CodeBlock, PlusCircle } from "../utils/SVG/TODOsvg";
 
 export default function WindowHerder() {
     let location = useLocation();
+    const projectId = useMatch("/project/:id/*")?.params.id;
+    const creatingProject = useMatch("/projects/new");
+    const projectCaption = univPostStore(state => state.postsById[projectId]?.caption);
     let [pathName,setPath] = useState("");
     let [userData,setData] = useState({});
     let [toggleMiniOp, setMiniOp] = useState({
@@ -74,13 +77,16 @@ export default function WindowHerder() {
         <div className=" h-1 absolute w-full bg-linear-to-l from-purple-600 via-pink-600 to-yellow-500 ]"></div>
         </div>
         <div className="mainheaderCom relative w-screen h-12.5 flex items-center justify-between p-1 
-            border-amber-200 border-b border-b-gray-500 bg-blue-800/10 backdrop-blur-md z-40
+            border-b border-skin-edge bg-skin-surface/90 backdrop-blur-md z-40
         "> 
             <div className="leftHeader text-4xl flex flex-1 gap-4 pl-5">
-                <div onClick={()=>toggleMenu(!isMenuToggling)} className="h-10 menuBTN cursor-pointer w-10 flex logotxt items-center justify-center text-3xl border-skin-ptext/30 border rounded-full"><MenuIcon className="text-skin-ptext"/></div>
+                <button type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded={isMenuToggling} aria-controls="account-menu" onClick={()=>toggleMenu(!isMenuToggling)} className="h-10 menuBTN cursor-pointer w-10 flex logotxt items-center justify-center text-3xl border-skin-ptext/30 border rounded-full"><MenuIcon className="text-skin-muted"/></button>
                 <GradientSVG id={"winHeader"} />
                 <CodeBlockI style={{fill: "url(#winHeader)"}}/>
-                <span className="text-skin-ptext text-[15px]  flex items-center">{pathName}</span>
+                {projectId || creatingProject ? <nav className="pj-window-path flex items-center gap-2 text-[15px] text-skin-text" aria-label="Project navigation">
+                    {projectId && <><Link to="/Explore">Explore</Link> › </>}
+                    <Link to="/Explore?type=project">Projects</Link> › <span>{creatingProject ? "Create Project" : projectCaption?.split("\n")[0] || "Project"}</span>
+                </nav> : <span className="text-skin-ptext text-[15px] flex items-center">{pathName}</span>}
             </div>
             
             <div className="rightHeader flex justify-end flex-1 text-skin-text ">
@@ -104,10 +110,10 @@ export default function WindowHerder() {
                             isPost:true,
                         }))}><TringleIcon className='text-[18px] mb-1 p-0.5'/></div>
 
-                        <div className={`absolute miniToggleMenu h-15 w-18 bg-black/80  rounded-md ${toggleMiniOp.isPost ? "translate-y-7 opacity-100" : "translate-y-0 opacity-0 pointer-events-none"}`}>
+                        <div className={`absolute miniToggleMenu h-15 w-18 bg-skin-bg/90  rounded-md ${toggleMiniOp.isPost ? "translate-y-7 opacity-100" : "translate-y-0 opacity-0 pointer-events-none"}`}>
                             <ul>
                                 <li><Link className="flex items-center" to={`/Create/new_post`} state={{background:location}} ><CommitIcon/> Post</Link></li>
-                                <li><Link className="flex items-center" to={`/Create/new_post`} ><CodeBlock /> Project</Link></li>
+                                <li><Link className="flex items-center" to="/projects/new" onClick={() => setMiniOp(prev => ({ ...prev, isPost: false }))}><CodeBlock /> Project</Link></li>
                             </ul>
                         </div>
                     </div>

@@ -8,8 +8,11 @@ export const SendEmailVerify = async (rkv,rspo) => {
     const crntAPI = rkv.originalUrl.split("?")[0];
     let {username,email} = rkv.body || {};
     try {
-        if (!username || !username.trim() || !email || !email.trim()) return rspo.status(401).json({err:"Invalid Info"});
-        
+        if (!username?.trim() || username.length > 50 || !email || email.length > 100 ||
+            !/^[A-Za-z0-9][A-Za-z0-9._%+-]*@gmail\.com$/.test(email)) {
+            return rspo.status(400).json({ err: "Enter a valid username and Gmail address." });
+        }
+
         const key = `otp:${rkv.sessionID}:${email}`;
 
         let isBlock = await redis.exists(`emailBlocked:${email}`);
@@ -37,13 +40,6 @@ export const SendEmailVerify = async (rkv,rspo) => {
 
         if(row.some(crntRow=>crntRow.username === username)) return rspo.status(406).send({err:`${username} is Already taken`});
         if (row.some(crntRow=>crntRow.email === email)) return rspo.status(406).send({err:`Account Exists on ${email}`});
-        if (!email ||
-        !email.endsWith("@gmail.com") ||
-       !/^[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)
-         ) {
-        return rspo.status(400).send({err:"Please Enter a valid Email"})
-        }
-
         const otp = crypto.randomInt(100000, 1000000);
         
         await emailQueue.add("mail-job",{
@@ -88,7 +84,7 @@ export const verifyEmail = async (rkv,rspo) => {
     
    try {
     if (
-            !username?.trim() || !email?.trim() || !inOTP?.trim()
+            !username?.trim() || !email?.trim() || !/^\d{6}$/.test(inOTP ?? "")
         ) {
             return rspo.status(401).send({err:"Unauthorized Request"})
         }
@@ -127,7 +123,7 @@ export const verifyEmail = async (rkv,rspo) => {
         
    } catch (error) {
     console.log(error.message)
-    rspo.status(500).send({err:"server side error",details:error.message})
+    rspo.status(500).send({err:"server side error"})
    } finally {
         completeRequest(crntIP,crntAPI)
    }

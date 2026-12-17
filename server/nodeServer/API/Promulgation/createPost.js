@@ -17,7 +17,7 @@ export async function CreatePost(req, res) {
   const requestKey = req.get("Idempotency-Key");
 
   try {
-    console.log("here 1");
+    if (req.body?.postType === "project") throw new ValidationError("Use Create Project to publish project files or a GitHub repository.");
     const { user_id } = req.authData;
     const { tagIds, ...post } = validatePost(req.body ?? {}, files.length);
     post.caption = sanitize(post.caption).trim();
@@ -25,7 +25,6 @@ export async function CreatePost(req, res) {
       throw new ValidationError("Enter post text within the storage limit");
     }
 
-    console.log("here");
     if (requestKey !== undefined && !/^[a-zA-Z0-9_-]{16,80}$/.test(requestKey)) {
       throw new ValidationError("Invalid idempotency key");
     }

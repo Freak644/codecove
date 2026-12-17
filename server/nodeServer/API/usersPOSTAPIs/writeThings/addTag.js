@@ -84,25 +84,8 @@ export const AddTag = async (rkv, rspo) => {
     }
 
     const { tagArray } = rkv.body;
-    if (tagArray === undefined) {
-      throw new ValidationError("Missing 'tagArray' field");
-    }
-
-    let tags_withId = []
-    let strTags = []
-    const stringTag = () => {
-      
-      tagArray.forEach(tag=> {
-        if (tag.tag_id) {
-          tags_withId.push(tag)
-        } else if (!tag.tag_id) {
-          strTags.push(tag.tag_name)
-        }
-      })
-      return strTags
-    }
-  
-    const tags = normalizeTags(stringTag());
+    if (!Array.isArray(tagArray) || tagArray.length > MAX_TAGS) throw new ValidationError("Use up to five tags.");
+    const tags = normalizeTags(tagArray.map(tag => typeof tag === "string" ? tag : tag?.tag_name));
     const placeholders = tags.map(() => "(?)").join(", ");
     await database.query(
       `INSERT INTO tags (tag_name) VALUES ${placeholders}
@@ -110,13 +93,10 @@ export const AddTag = async (rkv, rspo) => {
       tags
     );
 
-    const [rows] = await database.query('SELECT * FROM tags WHERE tag_name IN (?)',strTags)
-    rows.forEach(tag=> tags_withId.push(tag));
-    console.log(tags_withId);
-
-    return rspo.json({pass:"added", tags_withId});
+    const [rows] = await database.query("SELECT tag_id, tag_name FROM tags WHERE tag_name IN (?)", [tags]);
+    return rspo.json({ pass: "added", tags_withId: rows });
   } catch (error) {
-
+    if (error instanceof ValidationError) return rspo.status(400).json({ err: error.message });
     return rspo.status(500).json({ err: "Server side error" });
   } finally {
     completeRequest(crntIp, crntAPI);

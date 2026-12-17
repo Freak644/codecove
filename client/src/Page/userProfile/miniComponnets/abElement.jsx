@@ -1,23 +1,20 @@
-export default function MainAchievments({achiveData}) {
-    
-    return(
-        <div className="underTaker">
-            <div className="h-full w-full overflow-hidden rounded-full  perspective-distant flex items-center justify-center">
-                <div className="miniCube  h-full w-full text-skin-text transition-all transform-3d duration-1000 relative! flex items-center justify-center">
-                    <div className="miniFace">
-                        <img src="https://res.cloudinary.com/dcq0dge7f/image/upload/v1768566724/Heroic_heart_lfftur.png" className="h-full w-full rounded-full " alt="" />
-                    </div>
-                    <div className="miniFace">
-                        <img src="https://res.cloudinary.com/dcq0dge7f/image/upload/v1769183137/bugWizard_cijg6l.png" className="h-full w-full rounded-full " alt="" />
-                    </div>
-                    <div className="miniFace">
-                        <img src="https://res.cloudinary.com/dcq0dge7f/image/upload/v1768566633/Knowledge_Monke_r2menj.png" className="h-full w-full rounded-full " alt="" />
-                    </div>
-                    <div className="miniFace">
-                        <img src="https://res.cloudinary.com/dcq0dge7f/image/upload/v1768566631/bugWizard_yhqiye.png" className="h-full w-full rounded-full " alt="" />
-                    </div>
-                </div>
-            </div>
-        </div>
-    )
+import { Link } from "react-router-dom";
+import { Trophy } from "lucide-react";
+import { useCollection } from "../../Achievements/useCollection";
+import { designs } from "../../Achievements/catalog";
+
+export default function MainAchievments({ username }) {
+    const { data } = useCollection(username || null);
+    if (!data) return null;
+    const earned = data.badges.filter(badge => badge.achieved_at);
+    return <Link className="flex flex-col items-center px-2 text-xs text-skin-text hover:underline"
+        to={data.own ? "/Achievements" : "/Achievements/" + encodeURIComponent(username)}>
+        <span className="flex flex-wrap justify-center items-center gap-1"><Trophy size={15} className="text-amber-400" />
+            Achievements {earned.length}/{data.badges.length}
+        </span>
+        <span className="grid grid-cols-3">
+            {earned.map(badge => <img key={badge.code} className="w-12" src={badge.badge_url}
+                title={designs[badge.code].name} alt={designs[badge.code].name} />)}
+        </span>
+    </Link>;
 }

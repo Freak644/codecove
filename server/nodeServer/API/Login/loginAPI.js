@@ -4,7 +4,6 @@ import bcrypt from 'bcrypt';
 import { database } from '../../Controllers/myConnectionFile.js';
 import { withTransaction } from "../../Controllers/withTransaction.js";
 import { SaveThisSession } from './userSession.js';
-import { nanoid } from 'nanoid';
 import { completeRequest } from '../../Controllers/src/middleware/progressTracker.js';
 import { emailQueue } from '../../Controllers/src/queue/myQue.js';
 export const LoginAPI = async (rkv,rspo) => {
@@ -18,6 +17,11 @@ export const LoginAPI = async (rkv,rspo) => {
     try {
         if (typeof Email !== "string" || !Email.trim() || typeof Password !== "string" || !Password.trim() || !clientInfo || typeof clientInfo.timeZone !== "string") {
             return rspo.status(400).send({ err: "Please Provide proper information"})
+        }
+        try {
+            new Intl.DateTimeFormat("en-US", { timeZone: clientInfo.timeZone });
+        } catch {
+            return rspo.status(400).json({ err: "Invalid time zone." });
         }
         let [isUser] = await database.query(
             "SELECT username,password,user_id,email,acStatus,avatar FROM users WHERE username=? OR email=?",
@@ -83,7 +87,7 @@ export const LoginAPI = async (rkv,rspo) => {
         rspo.status(200).send({ pass: "Login",authToken:isUser[0].username,session_id})
         
     } catch (error) {
-        console.log(error.message)
+        console.error("Login failed", error.code || error.name);
         rspo.clearCookie("myAuthToken", { httpOnly: true, secure: true, sameSite: "strict", path: "/" });
         rspo.clearCookie("myRefreshToken", { httpOnly: true, secure: true, sameSite: "strict", path: "/" });
         await database.query("DELETE v,s FROM validationToken v JOIN user_sessions s ON v.session_id = s.session_id WHERE v.token_id = ?",[token_id]);

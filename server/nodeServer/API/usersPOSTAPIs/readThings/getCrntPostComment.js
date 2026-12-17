@@ -28,7 +28,7 @@ export const getComment = async (rkv, rspo) => {
            CHECK POST ACCESS
         ========================== */
         if (typeof post_id !== "string" || post_id.length !== 21) {
-            return rspo.status(401).send({err:"Your Like is broken"})
+            return rspo.status(400).json({err:"Invalid post ID."});
         }
 
         const [rows] = await database.query(
@@ -85,6 +85,11 @@ export const getComment = async (rkv, rspo) => {
             u.username,
             u.avatar,
             u.name as ownerName,
+            (p.user_id = ? AND p.user_id <> c.user_id AND p.status IN ('published','publiced')
+              AND LOWER(p.post_moment) IN ('bugs','bug','project') AND c.isAccepted = 0
+              AND NOT EXISTS (SELECT 1 FROM achievement_solutions s
+                              WHERE s.user_id = c.user_id AND s.post_id = c.post_id)
+            ) AS canAccept,
 
             EXISTS(
                 SELECT 1
@@ -117,6 +122,7 @@ export const getComment = async (rkv, rspo) => {
         LIMIT ?
             `,
             [
+                user_id,
                 user_id,
                 user_id,
                 user_id,

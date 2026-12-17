@@ -1,3 +1,4 @@
+import { apiError } from "./middleware/requestBody.js";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -7,7 +8,9 @@ import sessionConfig from "./config/session.js";
 import { timeOut } from "./middleware/timeOut.js";
 import { readRoutes, userRoutes, writeRoutes } from "./Routes/user.route.js";
 import { authRoute } from "./Routes/auth.Route.js";
+import { readAchievement, writeAchievement } from "./Routes/achievement.Route.js";
 import { readPost, writePost } from "./Routes/post.Route.js";
+import { readProject, writeProject } from "./Routes/project.Route.js";
 import emailRoute from "./Routes/email.Route.js";
 import { imgRoutes } from "./Routes/image.route.js";
 
@@ -50,11 +53,11 @@ myApp.use(
 );
 
 
-myApp.use(express.json({ limit: "20mb" }));
 myApp.use(cookieParser());
 myApp.use(requestIp.mw());
 myApp.use(sessionConfig);
 myApp.use(timeOut);
+
 
 // Routes
 myApp.use(imgRoutes);
@@ -65,12 +68,10 @@ myApp.use("/readUser", readRoutes);
 myApp.use("/writeUser", writeRoutes);
 myApp.use("/readPost", readPost);
 myApp.use("/writePost", writePost);
+myApp.use("/readAchievement", readAchievement);
+myApp.use("/writeAchievement", writeAchievement);
 
-myApp.use((err, req, res, next) => {
-  if (err.type === "entity.parse.failed") {
-    return res.status(400).json({ err: "Request body contains invalid JSON" });
-  }
-
-  next(err);
-});
+myApp.use("/projects", readProject, writeProject);
+myApp.use((_req, res) => res.status(404).json({ err: "API route not found." }));
+myApp.use(apiError);
 export default myApp;

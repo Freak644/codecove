@@ -1,3 +1,4 @@
+import { trackProgress } from "../Achievement/progress.js";
 import { ValidationError } from "./postValidator.js";
 
 export class PostCommitError extends Error {}
@@ -32,6 +33,7 @@ export async function savePost(database, {
         throw error;
       }
     }
+    if (post_moment === "til") await trackProgress(connection, user_id, { lessons: 1 });
     commitStarted = true;
     await connection.commit();
   } catch (error) {

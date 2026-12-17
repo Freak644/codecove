@@ -11,9 +11,9 @@
 .create-post-panel {
     min-width: 0;
     padding: 0.625rem;
-    border: 1px solid var(--color-gray-900);
+    border: 1px solid var(--color-skin-edge);
     border-radius: 0.5rem;
-    background-color: color-mix(in srgb, var(--color-violet-950) 10%, transparent);
+    background-color: var(--color-skin-surface);
 }
 
 /* The feed card normally has a fixed width and outer margins. */

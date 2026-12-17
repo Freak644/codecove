@@ -9,7 +9,7 @@ export const timeOut = (req, res, next) => {
     controller.abort();
 
     if (!res.headersSent) {
-      res.status(408).json({ error: "Request Timeout" });
+      res.status(408).json({ err: "Request Timeout" });
     }
   }, TIMEOUT);
 

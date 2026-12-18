@@ -1,3 +1,4 @@
+import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import axios from "axios";
@@ -39,5 +40,5 @@ export default function ProjectDownload({ project }) {
     }
     if (project.github_repo) return <a className="pd-download" href={"https://github.com/" + project.github_repo + "/archive/HEAD.zip"}><Download size={15} />Download ZIP</a>;
     if (!project.files.length) return null;
-    return <button className="pd-download" disabled={busy} onClick={download}><Download size={15} />{busy ? "Preparing ZIP…" : "Download ZIP"}</button>;
+    return <button className="pd-download" disabled={busy} onClick={debounceClick("project:download:" + project.post_id, download)}><Download size={15} />{busy ? "Preparing ZIP…" : "Download ZIP"}</button>;
 }

@@ -1,3 +1,4 @@
+import { debounceClick } from "../../utils/debounceFun.js";
 import { useRef, useState } from "react";
 import { SendSvg } from "../../utils/SVG/menuSVG";
 import { usePostStore } from "../../lib/basicUserinfo";
@@ -55,7 +56,7 @@ export default function Promulgation() {
 
     return (
         <footer className="flex shrink-0 justify-end border-t border-gray-900 pt-2 text-skin-text">
-            <button type="button" onClick={publish}
+            <button type="button" onClick={debounceClick("post:publish", publish)}
                 className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-violet-800/70 px-4 font-bold md:w-auto"
                 disabled={post.isUploading || sameDraft(publishedPost, post)}>
                 <SendSvg /> {post.isUploading ? "Publishing…" : `Publish ${labels[post.postType] ?? "post"}`}

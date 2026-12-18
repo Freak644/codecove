@@ -1,3 +1,4 @@
+import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, FileCode2, Folder, FolderOpen, ChevronRight, ArrowUp } from "lucide-react";
 import axios from "axios";
@@ -70,7 +71,7 @@ function FileViewer({ project, file, branch, onSaved, navigate, dirty }) {
         } catch (e) { setError(message(e)); } finally { setBusy(false); }
     }
     return <section className="pj-file">
-        {(error || loaded.error) && <p role="alert">{error || loaded.error} <button type="button" onClick={() => { setDraft(null); setError(""); setRetry(n => n + 1); }}>Reload file</button></p>}
+        {(error || loaded.error) && <p role="alert">{error || loaded.error} <button type="button" onClick={debounceClick("project:reload:" + project.post_id + ":" + file.path, () => { setDraft(null); setError(""); setRetry(n => n + 1); })}>Reload file</button></p>}
         {loaded.text === undefined && !loaded.error && <p>Loading file…</p>}
         {loaded.text !== undefined && <><div className="pj-toolbar">
             {isMarkdown && <button type="button" onClick={() => setRaw(!raw)}>{raw ? "Preview Markdown" : "View source"}</button>}
@@ -79,7 +80,7 @@ function FileViewer({ project, file, branch, onSaved, navigate, dirty }) {
             {project.canEdit && !repo && (draft === null ? <>
                 {loaded.text !== null && <button type="button" onClick={() => setDraft(loaded.text)}>Edit file</button>}
                 <label className="pj-pick">Replace file<input type="file" disabled={busy} onChange={e => { const f = e.target.files[0]; e.target.value = ""; if (f) save(f); }} /></label></> :
-                <><button type="button" disabled={busy} onClick={() => save()}>Save changes</button><button type="button" disabled={busy} onClick={() => setDraft(null)}>Cancel</button></>)}
+                <><button type="button" disabled={busy} onClick={debounceClick("project:file:" + project.post_id + ":" + file.path, () => save())}>Save changes</button><button type="button" disabled={busy} onClick={() => setDraft(null)}>Cancel</button></>)}
         </div>
             {draft !== null ? <textarea className="pj-code my-scroll-visible" aria-label={"Edit " + file.path} spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)} /> :
                 loaded.text === null ? <p>Binary file · text preview unavailable.</p> : isMarkdown && !raw ?
@@ -148,7 +149,7 @@ export default function ProjectFiles({ project, branch, onSaved, place, onNaviga
             {project.canEdit && !repo && kind === "tree" && <details className="pj-add-source"><summary>Add files</summary><fieldset disabled={uploading}>
                 <small>Files with matching paths will be replaced.</small><SourcePicker onChoose={addFiles} />{uploading && <p role="status">Adding files…</p>}
                 {uploadError && <p role="alert">{uploadError}</p>}<ZipExample key={uploadError} open={Boolean(uploadError)} /></fieldset></details>}</div>
-            {current?.error && <p role="alert">{current.error} <button type="button" onClick={() => { setRemote(null); setRetry(n => n + 1); }}>Retry</button></p>}
+            {current?.error && <p role="alert">{current.error} <button type="button" onClick={debounceClick("project:folder:" + project.post_id + ":" + folder, () => { setRemote(null); setRetry(n => n + 1); })}>Retry</button></p>}
             {!entries && !current?.error && <p>Loading files…</p>}
             {entries && (kind === "blob" ? selected ? <FileViewer key={path} {...{ project, branch, onSaved, navigate, dirty }} file={selected} /> : <p>File unavailable.</p> :
                 <>

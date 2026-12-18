@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react"
+import { debounceSubmit } from "../../../utils/debounceFun.js";
+import { useEffect, useState } from "react"
 import { mngCrop } from "../../../lib/toggleTheme";
 import FaceToggle, { toggleMini } from "../../../lib/tabToggle";
 import { Loader } from "../../../lib/loader";
 import verifyZu from "../../../lib/verifyZu";
 import { toast } from "react-toastify";
 import LogoCom from "../../../utils/logoComp";
-import { debouncerGlob } from "../../../utils/debounceFun";
 import { ImageSearch, UserShield } from "../../../utils/SVG/SVG";
 import { EyeOpn, EyeSl } from "../../../utils/SVG/menuSVG";
 export default function CpassEL() {
@@ -171,7 +171,6 @@ export default function CpassEL() {
         return true;
         }
     const handleSubmit = async (evnt,imgHere) => {
-        evnt.preventDefault();
         toggleLoader(true)
         if (!email?.trim() || !Tusername?.trim()) {
             return toast.info("Please provide proper information");
@@ -220,14 +219,12 @@ export default function CpassEL() {
             toggleLoader(false);
         }
     }
-    const submitBounce = useMemo(()=> {
-        return debouncerGlob(handleSubmit, 500);
-    },[])
+
     return(
         <div className="underTaker">
             <div className="picPass flex items-center justify-center">
                 <div className="formDiv">
-                    <form action="" onSubmit={(evtn)=>{evtn.preventDefault(); submitBounce(evtn,finalIMG)}}>
+                    <form action="" onSubmit={debounceSubmit("auth:register", event => handleSubmit(event, finalIMG), 500)}>
                         <LogoCom/>
                         <div className="inputDiv flex-col! h-20!  items-center!">
                             <input type="file" onChange={(evnt)=>handleImg(evnt)} style={{display:"none"}} id="files" name="files" accept="image/*" multiple={false} />

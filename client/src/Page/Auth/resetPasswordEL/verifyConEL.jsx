@@ -1,10 +1,9 @@
+import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { toast } from "react-toastify";
 import { Loader } from "../../../lib/loader";
 import LogoCom from "../../../utils/logoComp";
 import {useNavigate, useParams} from 'react-router-dom';
 
-import { useMemo } from "react";
-import { debouncerGlob } from "../../../utils/debounceFun";
 import { UserSvg } from "../../../utils/SVG/SVG";
 import { AltMail } from "../../../utils/SVG/menuSVG";
 
@@ -34,7 +33,6 @@ export default function VerifyCon({toggle}) {
     }
 
     const handleSubmit = async (evnt) => {
-        evnt.preventDefault();
         toggleLoader(true)
         let formData = new FormData(evnt.target);
         let {Username,Email} = Object.fromEntries(formData);
@@ -61,13 +59,11 @@ export default function VerifyCon({toggle}) {
         }
     }
 
-    const verifyDebounce = useMemo(()=> {
-        return debouncerGlob(handleSubmit, 500)
-    },[])
+
     return(
         <div className="underTaker">
             <div className="formDiv">
-                <form action="" onSubmit={verifyDebounce}>
+                <form action="" onSubmit={debounceSubmit("auth:verifyRecovery", handleSubmit, 500)}>
                     <LogoCom/>
                         <div className="inputDiv">
                             <input type="text"

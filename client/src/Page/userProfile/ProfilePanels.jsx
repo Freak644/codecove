@@ -1,3 +1,4 @@
+import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, CodeXml, FileText, Image, Monitor, Pin, Star, X } from "lucide-react";
@@ -34,7 +35,7 @@ function Achievements({ username, own }) {
     const to = own ? "/Achievements" : "/Achievements/" + encodeURIComponent(username);
     return <section className="lab-card lab-awards">
         <h2><Link to={to}>Achievements <ArrowRight size={16}/></Link></h2>
-        {error ? <button onClick={retry}>Retry loading achievements</button> :
+        {error ? <button onClick={debounceClick("achievements:retry:" + username, retry)}>Retry loading achievements</button> :
             !data ? <p role="status">Loading…</p> : earned.length ?
                 <Link to={to} className="lab-badges">{earned.slice(0,3).map(badge =>
                     <span key={badge.code} title={badge.description}>
@@ -144,9 +145,9 @@ function Library({ type, username, overview, close, reload }) {
             {busy && <p role="status">Loading…</p>}
             {error && <p role="alert">{error}</p>}
             {!busy && (page.next || (error && !page.items.length)) &&
-                <button className="lab-link" onClick={() => load(page.next)}>Load more</button>}
+                <button className="lab-link" onClick={debounceClick("profile:load:" + username + ":" + type, () => load(page.next))}>Load more</button>}
             {project && <footer><button onClick={() => setSelected([])}>Clear pins</button>
-                <button className="lab-action" disabled={busy} onClick={submit}>Save pins</button></footer>}
+                <button className="lab-action" disabled={busy} onClick={debounceClick("profile:pins", submit)}>Save pins</button></footer>}
         </div>
     </dialog>;
 }

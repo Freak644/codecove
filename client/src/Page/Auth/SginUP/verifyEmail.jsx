@@ -1,17 +1,17 @@
-import React, { useEffect, useMemo, useRef,useState } from 'react'
+import { debounceClick, debounceSubmit } from "../../../utils/debounceFun.js";
+import React, { useEffect, useRef,useState } from 'react'
 import verifyZu from '../../../lib/verifyZu';
 import { toast } from 'react-toastify';
 import { Loader } from '../../../lib/loader';
 import { toggleMini } from '../../../lib/tabToggle';
 import LogoCom from '../../../utils/logoComp';
-import { debouncerGlob } from '../../../utils/debounceFun';
 export default function VerifyEl() {
     const {email,Tusername,setVTab,setMail,setEstatus} = verifyZu();
     const {isTrue,toggleLoader} = Loader();
     const [isLoader,setLoader] = useState(isTrue);
     const [username] = useState(Tusername);
     const {toggleMiniTab} = toggleMini();
-    let btnRef = useRef();
+    const [resendIn, setResendIn] = useState(120);
     let vbtnRef = useRef();
 
     useEffect(()=>{
@@ -23,7 +23,8 @@ export default function VerifyEl() {
     },[])
     const handleAPICall = async () => {
       
-      if (btnRef.current.disabled != true) {
+      if (resendIn === 0) {
+        setResendIn(120);
         toggleLoader(true);
         try {
             if (!username || !email) {
@@ -51,28 +52,15 @@ export default function VerifyEl() {
         }
       }
     }
-    function setCoundown() {
-        let coundown = 120;
-        let btn= btnRef.current;
-        btn.disabled = true;
-        btn.style.opacity = 0.7;
-        btn.textContent = `${coundown}`
-        const intervel = setInterval(()=>{
-            coundown--;
-            btn.textContent = ` Resend in ${coundown}`
+    useEffect(() => {
+        if (resendIn <= 0) return;
+        const timer = setTimeout(() => setResendIn(seconds => seconds - 1), 1000);
+        return () => clearTimeout(timer);
+    }, [resendIn]);
 
-            if (coundown <= 0) {
-                clearInterval(intervel);
-                btn.disabled = false;
-                btn.style.opacity = 1;
-                btn.textContent = "Resend"
-            }
-        },1000)
-}
-    useEffect(()=>{
-        setCoundown();
-        vbtnRef.current.disabled = true
-    },[])
+    useEffect(() => {
+        vbtnRef.current.disabled = true;
+    }, []);
 
  const [otp, setOtp] = useState(Array(6).fill(""));
   const inputsRef = useRef([]);
@@ -126,10 +114,7 @@ export default function VerifyEl() {
       setVTab(false)
     }, 1500);
   }
-  const handleSubmit = async (evnt) => {
-    if (evnt) {
-      evnt.preventDefault();
-    }
+  const handleSubmit = async () => {
     toggleLoader(true);
     vbtnRef.current.disabled = true;
     let inOTP = otp.join("");
@@ -158,18 +143,13 @@ export default function VerifyEl() {
     vbtnRef.current.disabled = false;
    }
   }
-  const submitBounce = useMemo(()=> {
-          return debouncerGlob(handleSubmit, 500)
-    })
 
-    const handleAPIbounc = useMemo(()=> {
-        return debouncerGlob(handleAPICall, 500)
-    },[])
+
     return(
         <div className="underTaker my-scroll">
             <div className="verifyDiv flex items-center justify-center h-full w-full">
                 <div className="formDiv">
-                    <form action="" onSubmit={(evnt)=>{evnt.preventDefault(); submitBounce(evnt)}}>
+                    <form action="" onSubmit={debounceSubmit("auth:verifyEmail", handleSubmit, 500)}>
                  
                         <div className="txtDiv relative top-10 flex items-center flex-col p-2 gap-2">
                             <img className='h-25' src="./Logo/LOGO.webp" alt="" />
@@ -193,11 +173,10 @@ export default function VerifyEl() {
                            }
                         </div>
                         <div className="inputDiv">
-                            <button ref={btnRef} onClick={() => {
-                                  handleAPIbounc();
-                                  setCoundown();
-                                }}
-                                 type='button' className='text-btn w-auto!'>Resend (120s)</button>
+                            <button disabled={resendIn > 0} onClick={debounceClick("auth:resend", handleAPICall, 500)}
+                                 type="button" className="text-btn w-auto! disabled:opacity-70">
+                                {resendIn > 0 ? "Resend in " + resendIn : "Resend"}
+                            </button>
                             <button ref={vbtnRef} type='submit' className='btn'>{isLoader ? <div className="miniLoader"></div> :"Verify"}</button>
                         </div>
                     </form>

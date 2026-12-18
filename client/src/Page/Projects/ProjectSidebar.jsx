@@ -1,3 +1,4 @@
+import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Star, ArrowUpRight, Code2, Eye, GitFork, Info, Layers3, Users } from "lucide-react";
@@ -83,7 +84,7 @@ export default function ProjectSidebar({ project, post, remote, onSaved, vote })
                 return repo ? <a key={name} aria-label={name} title={name} href={person.html_url} target="_blank" rel="noreferrer">{face}</a> :
                     <Link key={name} aria-label={name} title={name} to={"/Lab/" + name}>{face}</Link>;
             })}
-                {people?.next && <button onClick={more} disabled={busy} aria-label="Load more contributors">+</button>}</div>
+                {people?.next && <button onClick={debounceClick("project:contributors:" + project.post_id, more)} disabled={busy} aria-label="Load more contributors">+</button>}</div>
             {error && <p role="alert">{error}</p>}
         </section>
     </aside>;

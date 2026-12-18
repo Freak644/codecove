@@ -1,3 +1,4 @@
+import { debounceClick } from "../../../utils/debounceFun.js";
 import { Navigate, useParams } from "react-router-dom";
 import PostsCon from "../postContainer";
 import PostSkeleton from "../skeleton/postSkeleton";
@@ -9,7 +10,7 @@ function StandalonePost({ postID, trackWatches }) {
     return (
         <div className="underTaker p-10!">
             {post ? <PostsCon posts={post} watchSource={trackWatches ? "detail" : null} /> : error ?
-                <button onClick={retry} className="text-skin-text">{error} · Retry</button> :
+                <button onClick={debounceClick("post:retry:" + postID, retry)} className="text-skin-text">{error} · Retry</button> :
                 <PostSkeleton />}
         </div>
     );

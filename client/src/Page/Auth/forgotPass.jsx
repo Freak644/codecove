@@ -1,10 +1,10 @@
+import { debounceSubmit } from "../../utils/debounceFun.js";
 import { toast } from "react-toastify";
 import FaceToggle from "../../lib/tabToggle"
 import { Loader } from "../../lib/loader";
 import ChangePassword from "./changePassword";
 import LogoCom from "../../utils/logoComp";
-import { useMemo, useState } from "react";
-import { debouncerGlob } from "../../utils/debounceFun";
+import { useState } from "react";
 import { UserFI, UserShield } from "../../utils/SVG/SVG";
 export default function ForgotEl() {
     let {setTab} = FaceToggle();
@@ -34,7 +34,6 @@ export default function ForgotEl() {
         }
     }
     const handleSubmit = async (evnt) => {
-        evnt.preventDefault();
         toggleLoader(true)
         let formData = new FormData(evnt.target);
         let {Email,e_mail} = Object.fromEntries(formData);
@@ -70,13 +69,11 @@ export default function ForgotEl() {
             toggleLoader(false);
         }
     }
-    const submitDebouce = useMemo(()=> {
-        return debouncerGlob(handleSubmit);
-    },[])
+
     return(
         <div className="underTaker">
             <div className="formDiv">
-                <form action="" onSubmit={(e)=>{e.preventDefault(); submitDebouce}}>
+                <form action="" onSubmit={debounceSubmit("auth:recover", handleSubmit)}>
                     <LogoCom/>
 
                         <div className="inputDiv">

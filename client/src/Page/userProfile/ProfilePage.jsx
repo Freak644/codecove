@@ -1,3 +1,4 @@
+import { debounceClick, debounceSubmit } from "../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { BadgeCheck, Camera, Link as Chain, Mail, MapPin, Pencil, Plus, UserPlus, Users, X } from "lucide-react";
@@ -21,7 +22,6 @@ function EditProfile({ user, patch, close }) {
         return () => dialog.close();
     }, []);
     async function submit(event) {
-        event.preventDefault();
         setBusy(true);
         try {
             const values = Object.fromEntries(new FormData(event.currentTarget));
@@ -30,7 +30,7 @@ function EditProfile({ user, patch, close }) {
         } catch (err) { setBusy(false); setError(err.message); }
     }
     return <dialog ref={ref} className="lab-dialog text-skin-text" onCancel={close} aria-label="Edit profile">
-        <form className="my-scroll-visible" onSubmit={submit}>
+        <form className="my-scroll-visible" onSubmit={debounceSubmit("profile:edit:" + user.user_id, submit)}>
             <header><h2>Edit profile</h2><button type="button" aria-label="Close" onClick={close}><X/></button></header>
             <label>Bio<textarea className="my-scroll-visible" name="bio" rows={3} maxLength={100} defaultValue={user.bio}/></label>
             <label>Location<input name="location" maxLength={80} defaultValue={user.location || ""}/></label>
@@ -79,7 +79,7 @@ function Profile({ username, viewer }) {
     const { user, overview, error, reload, patch, source } = useProfile(username, viewer);
     const [editing, edit] = useState(false);
     const [busy, setBusy] = useState(false);
-    const retry = <p role="alert">{error} <button className="lab-link" onClick={reload}>Retry</button></p>;
+    const retry = <p role="alert">{error} <button className="lab-link" onClick={debounceClick("profile:retry:" + username, reload)}>Retry</button></p>;
     if (!user) return error ? retry : <p role="status">Loading profile…</p>;
     const own = user.user_id === viewer;
     async function follow() {
@@ -107,7 +107,7 @@ function Profile({ username, viewer }) {
                     {own ? (
                         <button className="lab-action" onClick={() => edit(true)}><Pencil size={16}/> Edit profile</button>
                     ) : <>
-                        <button className="lab-action" disabled={busy} onClick={follow}>
+                        <button className="lab-action" disabled={busy} onClick={debounceClick("follow:" + user.user_id, follow)}>
                             {!user.isFollowing && <Plus size={19}/>}
                             {user.isFollowing ? "Unfollow" : "Follow"}
                         </button>

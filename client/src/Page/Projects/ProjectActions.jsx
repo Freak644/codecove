@@ -1,3 +1,4 @@
+import { debounceClick } from "../../utils/debounceFun.js";
 import { useRef, useState } from "react";
 import { Star, Bookmark, Eye, GitFork, MessageCircle, Upload } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -22,7 +23,7 @@ export function useProjectVote(id, liked, onUpdate) {
         } catch (e) { toast.error(e.response?.data?.err || e.message); }
         finally { inFlight.current = false; setBusy(false); }
     }
-    return { click, busy };
+    return { click: debounceClick("post:like:" + id, click), busy };
 }
 export async function shareProject(id) {
     const url = new URL("/project/" + id, window.location.origin).href;
@@ -50,9 +51,9 @@ export function ProjectActionRow({ post, vote, detail = false }) {
         <button aria-label="Star project" aria-pressed={Boolean(post.isLiked)} disabled={vote.busy} onClick={vote.click}><Star /> {post.totalLike == null ? "Star" : formatCount(post.totalLike)}</button>
         <Link aria-label="Project comments" to={url + "?tab=comments#project-files"}><MessageCircle />{formatCount(post.totalComment ?? 0)}</Link>
         {post.github_repo ? <a href={"https://github.com/" + post.github_repo + "/fork"} target="_blank" rel="noreferrer" aria-label="Fork on GitHub"><GitFork /> Fork</a> : !detail ? <Link to={url}>Open project</Link> :
-            <button aria-label="Fork project" disabled={busy} onClick={() => action("fork")}><GitFork />{formatCount(post.forks ?? post.forkCount ?? 0)}</button>}
+            <button aria-label="Fork project" disabled={busy} onClick={debounceClick("project:fork:" + post.post_id, () => action("fork"))}><GitFork />{formatCount(post.forks ?? post.forkCount ?? 0)}</button>}
         <Link aria-label="Project watches" to={url}><Eye />{formatCount(post.totalViews ?? 0)}</Link>
-        {detail && <span className="pd-action-end">{Boolean(post.canSave) && post.canSave !== "0" && <button aria-label="Save project" aria-pressed={Boolean(post.isSaved)} disabled={busy} onClick={() => action("save")}><Bookmark /></button>}
+        {detail && <span className="pd-action-end">{Boolean(post.canSave) && post.canSave !== "0" && <button aria-label="Save project" aria-pressed={Boolean(post.isSaved)} disabled={busy} onClick={debounceClick("post:save:" + post.post_id, () => action("save"))}><Bookmark /></button>}
             <button aria-label="Share project" onClick={() => shareProject(post.post_id)}><Upload /></button></span>}
     </div>;
 }

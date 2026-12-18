@@ -1,3 +1,4 @@
+import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, Flag, Pencil, Trash2, X } from "lucide-react";
@@ -75,8 +76,7 @@ function PostActionDialog({ post, deleting, onUpdate, close }) {
         return () => element.close();
     }, []);
 
-    async function submit(event) {
-        event.preventDefault();
+    async function submit() {
         if (pending.current || (!deleting && !reason)) return;
         pending.current = true;
         setBusy(true);
@@ -114,7 +114,7 @@ function PostActionDialog({ post, deleting, onUpdate, close }) {
     return <dialog ref={dialog} aria-labelledby="post-action-title" className={"post-action-dialog my-scroll-visible text-skin-text" + (deleting ? " deleting" : "")}
         onCancel={event => { event.preventDefault(); if (!pending.current) close(); }}
         onClick={event => { if (event.target === dialog.current && !pending.current) close(); }}>
-        <form onSubmit={submit} aria-busy={busy}>
+        <form onSubmit={debounceSubmit((deleting ? "post:delete:" : "post:report:") + post_id, submit)} aria-busy={busy}>
             <header>
                 <span className="post-action-icon"><Icon size={21} /></span>
                 <h2 id="post-action-title">{deleting ? "Delete this post?" : "Report post"}</h2>

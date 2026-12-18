@@ -1,3 +1,4 @@
+import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CalendarDays, Check, ChevronDown, Code2, Compass, FileText, Flame, Funnel, Image, LayoutGrid, List, Search, TrendingUp, X } from "lucide-react";
@@ -135,7 +136,7 @@ export default function BaseExplore() {
             </section>
             <section className="ex-panel ex-trends"><h2><Flame size={19} /> Trending This Week</h2>
                 {trendStatus === "loading" && <p role="status">Loading trends…</p>}
-                {trendStatus === "error" && <button onClick={() => setAttempt(n => n + 1)}>Retry loading trends</button>}
+                {trendStatus === "error" && <button onClick={debounceClick("explore:trends", () => setAttempt(n => n + 1))}>Retry loading trends</button>}
                 {trendStatus === "ready" && !trends.length && <p>No tagged posts this week.</p>}
                 <ol>{trends.slice(0, 3).map(({ tag_name, posts }, i) => <li key={tag_name}><button onClick={() => {
                     change("tag", tag_name); setFiltersOpen(false);

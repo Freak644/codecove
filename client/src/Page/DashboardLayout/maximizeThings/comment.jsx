@@ -1,3 +1,4 @@
+import { runAction } from "../../../utils/debounceFun.js";
 import { sessionFetch } from "../../../lib/session.js";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -59,7 +60,11 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
         return () => document.removeEventListener("click", outside);
     }, [open]);
 
-    async function performAction(action) {
+    function performAction(action) {
+        return runAction("comment:" + action + ":" + commentID, () => sendAction(action));
+    }
+
+    async function sendAction(action) {
         if (pending.current) return;
         pending.current = true;
         try {

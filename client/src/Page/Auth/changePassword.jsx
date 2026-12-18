@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { debounceSubmit } from "../../utils/debounceFun.js";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import verifyZu from "../../lib/verifyZu";
+import { EyeOpn } from "../../utils/SVG/menuSVG";
 import FaceToggle from "../../lib/tabToggle";
 import LogoCom from "../../utils/logoComp";
-import { debouncerGlob } from "../../utils/debounceFun";
 
 export default function ChangePassword({toggle}) {
     let {token}= useParams();
@@ -36,8 +36,7 @@ export default function ChangePassword({toggle}) {
             })
         }
     }
-    const handleSubmit = async (evnt) => {
-        evnt.preventDefault();
+    const handleSubmit = async () => {
         let {basePass,confPass} = mgmtPassword;
         if (!basePass.trim()) {return toast.error("Empty ^_^")}
         if(basePass !== confPass) return toast.error("Password === Confirm.password()")
@@ -78,20 +77,18 @@ export default function ChangePassword({toggle}) {
             }))
     }
 }
-    const submitDebouce = useMemo(()=>{
-        return debouncerGlob(handleSubmit, 500)
-    },[])
+
     return(
         <div className="flex thornPrincess items-center flex-col absolute z-50 top-0
                         bg-linear-to-br from-white/10 via-white/5 to-transparent
                         border border-cyan-500/20 shadow-[0_0_30px_rgba(0,255,255,0.15)]
                         backdrop-blur-lg bg-skin-bg">
                 <div className="formDiv relative mt-1/10!">
-                    <form action="" onSubmit={submitDebouce} className="bg-skin-bg p-10! rounded-lg shadow-[0_0_30px_rgba(0,255,255,0.15)]">
+                    <form action="" onSubmit={debounceSubmit("auth:changePassword", handleSubmit, 500)} className="bg-skin-bg p-10! rounded-lg shadow-[0_0_30px_rgba(0,255,255,0.15)]">
                         <LogoCom/>
                         <button className="text-2xl text-red-600 absolute top-0 right-0 font-bold cursor-pointer" onClick={()=>toggle(false)} type="button">X</button>
                         <div className="inputDiv">
-                            <EyeOpn onClick={(evnt)=>togglePassword(evnt.target)} className="absolute text-gray-500 right-3 top-3 transition-all duration-300 cursor-pointer"></EyeOpn>
+                            <EyeOpn onClick={(evnt)=>togglePassword(evnt.currentTarget)} className="absolute text-gray-500 right-3 top-3 transition-all duration-300 cursor-pointer"></EyeOpn>
                             <input value={mgmtPassword.basePass} onChange={(evnt)=>setPassword(prev=>({
                                 ...prev,
                                 basePass:evnt.target.value
@@ -99,7 +96,7 @@ export default function ChangePassword({toggle}) {
                             <label htmlFor="basePassType">Password</label>
                         </div>
                         <div className="inputDiv">
-                            <EyeOpn onClick={(evnt)=>togglePassword(evnt.target)} className="absolute text-gray-500 right-3 top-3 transition-all duration-300 cursor-pointer"></EyeOpn>
+                            <EyeOpn onClick={(evnt)=>togglePassword(evnt.currentTarget)} className="absolute text-gray-500 right-3 top-3 transition-all duration-300 cursor-pointer"></EyeOpn>
                             <input value={mgmtPassword.confPass} onChange={(evnt)=>setPassword(prev=>({
                                 ...prev,
                                 confPass:evnt.target.value

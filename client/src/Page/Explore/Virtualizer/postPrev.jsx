@@ -1,3 +1,4 @@
+import { debounceClick } from "../../../utils/debounceFun.js";
 import { PostActionButton } from "../../DashboardLayout/miniCom/PostActions";
 import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -81,9 +82,9 @@ export default function PostPreview({ post, onTag, onUpdate }) {
         </div>
         <footer><Link {...target} aria-label={"View post, " + post.totalViews + " views"} title="Unique viewers"><Eye size={19}/>{formatCount(post.totalViews)}</Link>
             <Link {...target} to={type === "project" ? target.to + "?tab=comments#project-files" : target.to} aria-label={post.totalComment + " comments"}><MessageSquare size={17}/>{formatCount(post.totalComment)}</Link>
-            <button aria-label="Like post" aria-pressed={Boolean(post.isLiked)} className="ex-like" disabled={busy.like} onClick={() => toggle("like")}>
+            <button aria-label="Like post" aria-pressed={Boolean(post.isLiked)} className="ex-like" disabled={busy.like} onClick={debounceClick("post:like:" + id, () => toggle("like"))}>
                 <Heart size={19}/>{Boolean(post.likeCount) && formatCount(post.totalLike)}</button>
-            <button aria-label="Save post" aria-pressed={Boolean(post.isSaved)} disabled={!canSave || busy.save} className="ex-bookmark" onClick={() => toggle("save")}><Bookmark size={19}/></button>
+            <button aria-label="Save post" aria-pressed={Boolean(post.isSaved)} disabled={!canSave || busy.save} className="ex-bookmark" onClick={debounceClick("post:save:" + id, () => toggle("save"))}><Bookmark size={19}/></button>
         </footer>
     </article>;
 }

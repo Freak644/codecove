@@ -1,8 +1,10 @@
 import { sessionFetch } from "../lib/session.js";
-export const handleLogoutGlobal = async () => {
+import { debounceClick } from "../utils/debounceFun.js";
+
+export const handleLogoutGlobal = debounceClick("auth:logout", async () => {
     const rqst = await sessionFetch("/myServer/user/Logout", { method: "POST" });
     const result = await rqst.json();
     if (result.pass) {
         location.reload();
     }
-}
+});

@@ -1,3 +1,4 @@
+import { debounceClick } from "../../../utils/debounceFun.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { Link, useLocation } from "react-router-dom";
@@ -69,13 +70,13 @@ export default function ExploreFeed({ scroller, list, type, sort, range, q, tag,
             itemContent={(_, row) => <div className="ex-row" style={{gridTemplateColumns: 'repeat(' + columns + ', minmax(0,1fr))'}}>
                 {row.map(post => <PostPreview key={post.post_id} post={post} onTag={onTag} onUpdate={updatePost} />)}
             </div>} />}
-        {status === "error" && <div className="ex-feedback" role="alert">{error}{expired ? <button onClick={() => window.location.reload()}>Sign in</button> : <button onClick={retry}>Try again</button>}</div>}
+        {status === "error" && <div className="ex-feedback" role="alert">{error}{expired ? <button onClick={() => window.location.reload()}>Sign in</button> : <button onClick={debounceClick("explore:retry", retry)}>Try again</button>}</div>}
         {status === "end" && !posts.length && <div className="ex-feedback" role="status">
             {filtered ? <><h2>No matching posts</h2><button onClick={onReset}>Clear filters</button></>
                 : <><h2>No public posts to explore yet</h2>
                     <Link to="/Create/new_post" state={{ background: location }}>Create a post</Link></>}
         </div>}
         {status === "more" && <p className="ex-feedback" role="status">Loading more posts…</p>}
-        {status === "ready" && <button className="ex-more" onClick={loadMore}>Load more posts</button>}
+        {status === "ready" && <button className="ex-more" onClick={debounceClick("explore:more", loadMore)}>Load more posts</button>}
     </div>;
 }

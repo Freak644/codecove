@@ -1,3 +1,4 @@
+import { debounceClick } from "../../../utils/debounceFun.js";
 import axios from "axios";
 import { useState } from "react";
 import {toast} from 'react-toastify'
@@ -69,7 +70,7 @@ export default function MergeType({pramsData}) {
                 </div>
 
                 {/* CTA Button */}
-                <button onClick={sendMail} disabled={iscalling} className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 active:scale-[0.99] cursor-pointer text-white font-medium rounded-lg transition flex items-center justify-center">
+                <button onClick={debounceClick("auth:mergeMail", sendMail)} disabled={iscalling} className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 active:scale-[0.99] cursor-pointer text-white font-medium rounded-lg transition flex items-center justify-center">
                  {iscalling ? <div className="miniLoader"></div> : "Continue with Email Link 🔗"}
                 </button>
 

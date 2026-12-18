@@ -1,3 +1,4 @@
+import { debounceClick } from "../../../utils/debounceFun.js";
 import { useState } from "react";
 import { Download, Eye, EyeOff, MessageCircle, MessageCircleOff, X } from "lucide-react";
 import axios from "axios";
@@ -44,17 +45,17 @@ export default function MiniDropDown({ postInfo, toggle, onUpdate, onFollow, fol
 
     return <div className="post-options my-scroll bg-skin-bg/20 backdrop-blur-lg text-skin-text" role="group" aria-label="Post actions">
         {owner && <>
-            <button type="button" disabled={busy} onClick={() => change("likeCount")}>
+            <button type="button" disabled={busy} onClick={debounceClick("post:likeCount:" + post_id, () => change("likeCount"))}>
                 {likeCount ? <EyeOff /> : <Eye />}{likeCount ? "Hide star count" : "Show star count"}
             </button>
-            <button type="button" disabled={busy} onClick={() => change("canComment")}>
+            <button type="button" disabled={busy} onClick={debounceClick("post:canComment:" + post_id, () => change("canComment"))}>
                 {canComment ? <MessageCircleOff /> : <MessageCircle />}{canComment ? "Turn off comments" : "Turn on comments"}
             </button>
         </>}
         {!owner && onFollow && <button type="button" disabled={followingBusy} onClick={() => { onFollow(); close(); }}>
             {(following ? "Unfollow @" : "Follow @") + username}
         </button>}
-        {images_url?.length > 0 && <button type="button" disabled={busy} onClick={downloadAll}><Download />Download</button>}
+        {images_url?.length > 0 && <button type="button" disabled={busy} onClick={debounceClick("post:download:" + post_id, downloadAll)}><Download />Download</button>}
         <PostActionButton post={postInfo} closeMenu={close} onUpdate={onUpdate} />
         <button type="button" className="post-options-cancel" onClick={close}><X />Cancel</button>
     </div>;

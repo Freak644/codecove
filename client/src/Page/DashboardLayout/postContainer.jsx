@@ -1,3 +1,4 @@
+import { debounceClick } from "../../utils/debounceFun.js";
 import { setFollowing } from "../../lib/follow";
 import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import PostMedia from "./miniCom/postMedia";
@@ -20,7 +21,7 @@ function PostsCon({posts, watchSource, onUpdate}) {
     const [followingBusy, setFollowingBusy] = useState(false);
     const { pathname } = useLocation();
     const surface = pathname.startsWith("/post/") ? "detail" : pathname.toLowerCase().startsWith("/explore") ? "explore" : "feed";
-    async function followAuthor() {
+    const followAuthor = debounceClick("follow:" + posts.user_id, async () => {
         if (followingBusy || !posts.user_id || posts.user_id === viewer) return;
         setFollowingBusy(true);
         try {
@@ -30,7 +31,7 @@ function PostsCon({posts, watchSource, onUpdate}) {
         } finally {
             setFollowingBusy(false);
         }
-    }
+    });
     const [isDropDown, setDropDown] = useState(false);
     const menuRef = useRef(null);
     const cached = univPostStore(state => Boolean(state.postsById[post_id]?.post_id));

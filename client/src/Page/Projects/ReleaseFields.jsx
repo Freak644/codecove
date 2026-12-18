@@ -1,3 +1,4 @@
+import { debounceSubmit } from "../../utils/debounceFun.js";
 import { useState } from "react";
 import { Download, Layers, Link2, Upload } from "lucide-react";
 import axios from "axios";
@@ -42,7 +43,6 @@ export function ProjectRelease({ project, onSaved }) {
     const release = project.release;
     const [edit, setEdit] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
     async function save(e) {
-        e.preventDefault();
         const body = new FormData(e.currentTarget);
         body.set("previous", release?.id || "");
         setError(""); setBusy(true);
@@ -56,7 +56,7 @@ export function ProjectRelease({ project, onSaved }) {
         {release ? <><strong className="pd-release-version">{release.version}<small>Latest</small></strong>{release.notes && <p>{release.notes}</p>}
             <a className="pj-download" href={release.url || "/myServer/projects/" + project.post_id + "/release"}
                 target={release.url ? "_blank" : undefined} rel="noreferrer"><Download size={15} />{release.name || "Download release"}</a></> : <p>No release published yet.</p>}
-        {project.canEdit && (edit ? <form onSubmit={save}><fieldset disabled={busy}><ReleaseFields release={release} required />
+        {project.canEdit && (edit ? <form onSubmit={debounceSubmit("project:release:" + project.post_id, save)}><fieldset disabled={busy}><ReleaseFields release={release} required />
             {error && <p role="alert">{error}</p>}<button type="submit">{busy ? "Saving…" : "Save release"}</button>
             <button type="button" onClick={() => setEdit(false)}>Cancel</button></fieldset></form> :
             <button type="button" className="pj-release-edit" onClick={() => { setEdit(true); setError(""); }}>{release ? "Replace release" : "Add release"}</button>)}

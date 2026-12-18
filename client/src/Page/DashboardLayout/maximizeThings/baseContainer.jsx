@@ -1,3 +1,4 @@
+import { debounceClick } from "../../../utils/debounceFun.js";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 import { ZoomOutSvg, ZoomSvg } from "../../../utils/SVG/SVG";
@@ -52,7 +53,7 @@ function PostDialog({ pID }) {
                                     ))
                                 }
                             </div>
-                            </> : error ? <button onClick={retry} className="text-skin-text">{error} · Retry</button> : <PostSkeleton />}
+                            </> : error ? <button onClick={debounceClick("post:retry:" + pID, retry)} className="text-skin-text">{error} · Retry</button> : <PostSkeleton />}
                         </div>
                     </div>
                    <div className={`${isFull ? "w-0!" : "flex-1"} transition-all duration-200 flex items-center justify-center h-full `}>

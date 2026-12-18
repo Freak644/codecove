@@ -1,14 +1,13 @@
+import { debounceSubmit } from "../../../utils/debounceFun.js";
 import axios from "axios";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {toast} from 'react-toastify';
-import { debouncerGlob } from "../../../utils/debounceFun";
 import { GitHubIcon, GoogleSvg, UserShield } from "../../../utils/SVG/SVG";
 
 export default function Password({pramsData}) {
     const [iscalling, setCalling] = useState(false);
     
     const verfiyPwd = async (evnt) => {
-        evnt.preventDefault();
         try {
             let formData = new FormData(evnt.target);
             let {password} = Object.fromEntries(formData);
@@ -28,9 +27,7 @@ export default function Password({pramsData}) {
         }
     }
 
-    const verifyDebounce = useMemo(()=> {
-        return debouncerGlob(verfiyPwd, 500)
-    },[])
+
     return(
         <div className="h-full flex items-center justify-center bg-gray-900 px-4">
             <div className="max-w-md w-full bg-gray-950 shadow-xl rounded-2xl p-8 flex flex-col items-center gap-5 border border-gray-800">
@@ -76,7 +73,7 @@ export default function Password({pramsData}) {
                 </div>
 
                 <div className="formDiv">
-                    <form action="" onSubmit={verfiyPwd}>
+                    <form action="" onSubmit={debounceSubmit("auth:mergePassword", verfiyPwd, 500)}>
                         <div className="inputDiv">
                             <input type="password" name="password" id="pwd"  required/>
                             <label htmlFor="pwd"> <UserShield/> <span>Password</span> </label>

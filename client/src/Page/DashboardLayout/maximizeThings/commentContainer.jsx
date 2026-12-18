@@ -1,3 +1,4 @@
+import { debounceClick } from "../../../utils/debounceFun.js";
 import { sessionFetch } from "../../../lib/session.js";
 import { interactionRequestId } from "../../../utils/interactionRequestId";
 import { lazy, memo, Suspense, useCallback, useRef, useState } from "react";
@@ -15,13 +16,13 @@ const EmojiPicker = lazy(() => import("emoji-picker-react"));
 const CommentRow = memo(CommentsContainer);
 const commentKey = (_, comment) => comment.commentID;
 
-function CommentFooter({ context: { status, error, retry, manualNext, loadMore } }) {
+function CommentFooter({ context: { pID, status, error, retry, manualNext, loadMore } }) {
     return (
         <div className="h-20 w-full flex justify-center items-center">
             {status === "more" && <div role="status" aria-label="Loading more comments" className="miniLoader" />}
-            {status === "ready" && manualNext && <button onClick={loadMore} className="text-skin-text">Load more comments</button>}
+            {status === "ready" && manualNext && <button onClick={debounceClick("comments:more:" + pID, loadMore)} className="text-skin-text">Load more comments</button>}
             {status === "end" && <p className="text-skin-text/20">No more Comment</p>}
-            {status === "error" && <button onClick={retry} className="text-skin-text">{error} · Retry</button>}
+            {status === "error" && <button onClick={debounceClick("comments:retry:" + pID, retry)} className="text-skin-text">{error} · Retry</button>}
         </div>
     );
 }
@@ -128,7 +129,7 @@ export default function CommentEl({ pID, scrollerRef }) {
     }, [pID]);
 
     const paging = useCursorPages(readPage);
-    const listContext = { ...paging, manualNext: !comments.length || !pageAddedRows };
+    const listContext = { pID, ...paging, manualNext: !comments.length || !pageAddedRows };
 
     const updateComment = useCallback((commentID, changes) => {
         setComments(previous => {
@@ -247,7 +248,7 @@ export default function CommentEl({ pID, scrollerRef }) {
                             </textarea>
                         </form>
                         <button
-                        onClick={handleSubmit}
+                        onClick={debounceClick("comment:send:" + pID, handleSubmit)}
                         className={`flex items-center justify-center w-15 rounded-md border border-blue-800/50
                     cursor-pointer hover:text-skin-text hover:scale-95 duration-300 bg-indigo-900/50`}
                         

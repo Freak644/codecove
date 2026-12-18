@@ -1,3 +1,4 @@
+import { runAction } from "../../../../utils/debounceFun.js";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { univPostStore } from "../../../../lib/basicUserinfo";
@@ -5,7 +6,11 @@ import { starAudio } from "../../../../utils/sound";
 
 const pending = new Set();
 
-export async function reactToPost(postID, action, onlyLike = false) {
+export function reactToPost(postID, action, onlyLike = false) {
+    return runAction("post:" + action + ":" + postID, () => sendReaction(postID, action, onlyLike));
+}
+
+async function sendReaction(postID, action, onlyLike) {
     const { postsById, setUnivPost } = univPostStore.getState();
     const post = postsById[postID];
     if (!post || pending.has(postID) || (onlyLike && post.isLiked)) return;

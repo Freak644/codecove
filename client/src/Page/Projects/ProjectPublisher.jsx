@@ -1,3 +1,4 @@
+import { debounceClick, debounceSubmit } from "../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Code2, FolderOpen, Github, ImagePlus, Layers, Send, Eye, ChevronDown, X } from "lucide-react";
@@ -69,7 +70,6 @@ export default function ProjectPublisher({ previewDialog, onExit, exitLabel = "C
         catch (e) { setError(e.message); } finally { setBusy(""); }
     }
     async function publish(e) {
-        e.preventDefault();
         if (busy) return;
         const form = new FormData(e.currentTarget);
         if (mode === "files" && !files.length) { setError("Choose the source files for your project."); return; }
@@ -124,7 +124,7 @@ export default function ProjectPublisher({ previewDialog, onExit, exitLabel = "C
         </details>
     </aside>;
 
-    return <form className="pj-publisher text-skin-text my-scroll" onSubmit={publish} onChange={() => { attempt.current = null; }}>
+    return <form className="pj-publisher text-skin-text my-scroll" onSubmit={debounceSubmit("project:publish", publish)} onChange={() => { attempt.current = null; }}>
         <fieldset disabled={Boolean(busy)} className="pj-create-grid">
             <section className="pj-editor-panel">
                 <label>Project Title *<input required name="title" maxLength={140} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. EchoNexy CLI" /></label>
@@ -140,7 +140,7 @@ export default function ProjectPublisher({ previewDialog, onExit, exitLabel = "C
                     <div className="pj-modes">{[[false, "Upload files", FolderOpen], [true, "Link GitHub", Github]].map(([isRepo, label, Icon]) =>
                         <button type="button" key={label} aria-pressed={github === isRepo} onClick={() => { setMode(isRepo ? "github" : "files"); setPlace(rootFolder); setError(""); attempt.current = null; }}><Icon size={15} />{label}</button>)}</div>
                     {github ? <><label>Public repository<input type="url" required value={repoUrl} onChange={e => { setRepoUrl(e.target.value); setRepo(""); }} placeholder="https://github.com/owner/repository" /></label>
-                        <button type="button" onClick={previewRepo}>Preview repository</button></> : <><SourcePicker onChoose={choose} />
+                        <button type="button" onClick={debounceClick("project:preview", previewRepo)}>Preview repository</button></> : <><SourcePicker onChoose={choose} />
                         {previewDialog && files.length > 0 && <button type="button" className="pj-view-tree" onClick={showStructure}>
                             <FolderOpen size={16} /> View project structure
                         </button>}

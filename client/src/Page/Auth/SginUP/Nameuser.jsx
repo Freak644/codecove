@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { debounceSubmit } from "../../../utils/debounceFun.js";
+import { useEffect, useRef, useState } from "react";
 import FaceToggle, { toggleMini } from "../../../lib/tabToggle";
 import {toast} from 'react-toastify'
 import verifyZu from "../../../lib/verifyZu";
 import { Loader } from "../../../lib/loader";
 import LogoCom from "../../../utils/logoComp";
-import { debouncerGlob } from "../../../utils/debounceFun";
 import { UserFI } from "../../../utils/SVG/SVG";
 import { AltMail, CheckSQ } from "../../../utils/SVG/menuSVG";
 export default function UserNameEl({stoggle}) {
@@ -113,7 +113,6 @@ export default function UserNameEl({stoggle}) {
     }
 
     const handleSubmit = async (evnt) => {
-        evnt.preventDefault();
         toggleLoader(true)
         if (emailStatus) {
             return toggleMiniTab("pass")
@@ -153,14 +152,12 @@ export default function UserNameEl({stoggle}) {
             toggleLoader(false);
         }
     }
-    const submitBounce = useMemo(()=> {
-        return debouncerGlob(handleSubmit, 500)
-    },[])
+
     return(
         <div className="underTaker">
             <div className="nameComDiv flex items-center justify-center">
                 <div className="formDiv">
-                    <form action="" onSubmit={(evtn)=>{evtn.preventDefault(); submitBounce(evtn)}}>
+                    <form action="" onSubmit={debounceSubmit("auth:registerEmail", handleSubmit, 500)}>
                         <LogoCom/>
                         {/* <h1 className="flex items-center justify-center text-red-600 font-bold">Stay 
                             <span>

@@ -1,3 +1,4 @@
+import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useState } from "react";
 import { Loader } from "../../../lib/loader";
 import LogoCom from "../../../utils/logoComp";
@@ -97,8 +98,7 @@ export default function ChangePassword({toggle}) {
         }
     }
 
-    const handleSubmit = async (evnt) =>{
-        evnt.preventDefault();
+    const handleSubmit = async () =>{
         toggleLoader(true)
         try {
             if(token.length !== 32) throw new Error("Invalid token");
@@ -127,12 +127,12 @@ export default function ChangePassword({toggle}) {
     return(
         <div className="underTaker">
             <div className="formDiv">
-                <form action="" onSubmit={handleSubmit}>
+                <form action="" onSubmit={debounceSubmit("auth:resetPassword", handleSubmit)}>
                     <LogoCom/>
                     <div className="inputDiv">
                         <input onChange={(evnt)=>handleChange(evnt)} value={password.pass} required onBlur={(evnt)=>handleBlur(evnt.target)} type={password.type} name="pass" id="Password"/>
                         <label htmlFor="Password">Password</label>
-                       {mgmtPass.pwdType === "password" ? <EyeOpn onClick={togglePassword} className="absolute text-gray-500 hover:text-skin-text right-3 top-3 transition-all duration-300 cursor-pointer" /> : <EyeSl onClick={togglePassword} className="absolute text-gray-500 hover:text-skin-text right-3 top-3 transition-all duration-300 cursor-pointer" />}
+                       {password.type === "password" ? <EyeOpn onClick={togglePassword} className="absolute text-gray-500 hover:text-skin-text right-3 top-3 transition-all duration-300 cursor-pointer" /> : <EyeSl onClick={togglePassword} className="absolute text-gray-500 hover:text-skin-text right-3 top-3 transition-all duration-300 cursor-pointer" />}
                         <div className="suggestionDiv absolute flex items-center justify-center -bottom-4 gap-2.5">
                             {
                                 [1,2,3].map(bar=>{

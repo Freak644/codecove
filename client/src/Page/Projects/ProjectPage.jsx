@@ -1,3 +1,4 @@
+import { debounceClick } from "../../utils/debounceFun.js";
 import { PostActionButton } from "../DashboardLayout/miniCom/PostActions";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -79,7 +80,7 @@ function ProjectDetail({ id, trackWatches }) {
         <div className="pd-wrap"><nav className="pj-breadcrumb" aria-label="Breadcrumb"><Terminal size={16} /><Link to="/Explore">Explore</Link><ChevronRight size={13} />
             <Link to="/Explore?type=project">Projects</Link><ChevronRight size={13} /><span>{project?.title || "Project"}</span>
             <Link className="pd-create" to="/projects/new"><Plus size={15} />Create project</Link></nav>
-            {(error || postError) && <p role="alert">{error || postError} <button onClick={() => { refresh(); retryPost(); }}>Retry</button></p>}
+            {(error || postError) && <p role="alert">{error || postError} <button onClick={debounceClick("project:retry:" + id, () => { refresh(); retryPost(); })}>Retry</button></p>}
             {(!project || !post) && !error && !postError && <p role="status">Loading project…</p>}
             {detail && <div className="pd-layout"><article className="pd-main">
                 <header className="pd-post"><div className="pd-byline">
@@ -100,7 +101,7 @@ function ProjectDetail({ id, trackWatches }) {
                     <ProjectGallery project={project} post={post} readme={readme} />
                     <ProjectActionRow post={detail} vote={vote} detail />
                 </header>
-                {remoteError && <p role="alert">{remoteError} <button onClick={() => setRemoteAttempt(n => n + 1)}>Retry GitHub</button></p>}
+                {remoteError && <p role="alert">{remoteError} <button onClick={debounceClick("project:github:" + id, () => setRemoteAttempt(n => n + 1))}>Retry GitHub</button></p>}
                 <section className="pd-repository" id="project-files"><nav className="pd-tabs" aria-label="Project sections">
                     {tabs.map(([name, label, Icon]) => <button key={name} aria-pressed={tab === name} onClick={() => showTab(name)}><Icon size={15} />{label}</button>)}
                     {tab === "comments" && <button aria-pressed="true"><MessageCircle size={15} />Comments</button>}

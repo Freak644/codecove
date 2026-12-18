@@ -1,3 +1,4 @@
+import { debounceClick } from "../../utils/debounceFun.js";
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Check, CircleCheck, ChevronLeft, ChevronRight, LockKeyhole, Sparkles, Trophy } from "lucide-react";
@@ -31,7 +32,7 @@ export default function Achievements() {
     const [selected, select] = useState(null);
     const stage = useRef(null);
     if (!data) return <main className="ach-page ach-wait text-skin-text" role="status">
-        {error ? <><p>{error}</p><button onClick={retry}>Try again</button></> : "Loading achievements…"}
+        {error ? <><p>{error}</p><button onClick={debounceClick("achievements:retry:" + username, retry)}>Try again</button></> : "Loading achievements…"}
     </main>;
 
     const { badges, progress, own } = data;

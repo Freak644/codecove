@@ -1,12 +1,11 @@
 import ThemeButton from "../components/toggleButton";
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { handleLogoutGlobal } from "../hooks/useLogout";
 import { UnivuUserInfo } from "../lib/basicUserinfo";
 import { Link, useLocation } from "react-router-dom";
 import {toggleABMenu} from '../lib/toggleTheme';
 import {getColor} from '../utils/getGradnt'
 import { GradientSVG } from "../utils/getSVG";
-import { debouncerGlob } from "../utils/debounceFun";
 import { CodeBlockI, CogIcon, CommentSvg } from "../utils/SVG/menuSVG";
 import { GhotIcon, MenuIcon, ReportIcon, TringleIcon, UserLogOUtSvg, UserSvg } from "../utils/SVG/SVG";
 export default function Header() {
@@ -22,13 +21,6 @@ export default function Header() {
         setdata(userInfo);
     },[userInfo])
 
-    const handleLogout = async () => {
-        await handleLogoutGlobal();
-    }
-
-    const debounceLogout = useMemo(()=>{
-        return debouncerGlob(handleLogout)
-    },[])
     return(
         <>
         {(Object.keys(userData).length !== 0) && <div className={`headerContainer no-copy h-[7dvh] cursor-pointer lg:hidden  w-full  rounded flex items-center justify-between
@@ -75,7 +67,7 @@ export default function Header() {
                             <li><UserSvg/> Profile</li>
                             <li><ThemeButton/></li>
                             <li><CogIcon/> Setting</li>
-                            <li onClick={debounceLogout}><UserLogOUtSvg/> Logout</li>
+                            <li onClick={handleLogoutGlobal}><UserLogOUtSvg/> Logout</li>
                         </ul>
                     </div>
                     }

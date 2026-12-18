@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { debounceClick, debounceSubmit } from "../../utils/debounceFun.js";
+import { useEffect, useRef, useState } from "react";
 import FaceToggle from "../../lib/tabToggle";
 import { toast } from "react-toastify";
 import { Loader} from "../../lib/loader";
 import LogoCom from "../../utils/logoComp";
 import bat from '../../assets/Images/bat.gif';
-import { debouncerGlob } from "../../utils/debounceFun";
 import { GitHubIcon, GoogleSvg, UserFI, UserShield } from "../../utils/SVG/SVG";
 import { EyeOpn, EyeSl } from "../../utils/SVG/menuSVG";
 import { getDeviceId } from "../../utils/deviceId";
@@ -106,15 +106,12 @@ export default function LoginCon({toggle}) {
         window.location.href = `http://localhost:3222/auth/github`;
     }
     
-    const LoginBounce = useMemo(()=>{
-        return debouncerGlob(handleSubmit,300);
-    },[])
 
     return(
         <div className="underTaker">
             <div className="mainLogDiv flex items-center justify-center h-full w-full">
                 <div className="formDiv">
-                    <form action="" onSubmit={(evnt)=>{evnt.preventDefault(); LoginBounce(evnt);}}>
+                    <form action="" onSubmit={debounceSubmit("auth:login", handleSubmit)}>
                          <LogoCom/>
                             <div className="inputDiv">
                                 <input onBlur={(evnt)=>handleBlur(evnt.target)} type="text" name="Email" id="Email" required autoComplete="off"/>
@@ -141,8 +138,8 @@ export default function LoginCon({toggle}) {
                                 <p className="opacity-50 text-sm text-gray-300"><span className="font-bold">___________</span> OR <span className="font-bold">___________</span></p>
                                 <div className="iconHelper flex items-center flex-row p-1
                                 ">
-                                    <button type="button" disabled={isTrue} onClick={loginWithGithub} title="Continue With GigHub" className="flex items-center justify-center text-nowrap">Continue With <GitHubIcon className=" -top-px relative"/> </button>
-                                    <button type="button" disabled={isTrue} onClick={loginWithGoogle} title="Continue With Google" className="flex items-center justify-center text-nowrap">Continue With <GoogleSvg/> </button>
+                                    <button type="button" disabled={isTrue} onClick={debounceClick("auth:oauth", loginWithGithub)} title="Continue With GigHub" className="flex items-center justify-center text-nowrap">Continue With <GitHubIcon className=" -top-px relative"/> </button>
+                                    <button type="button" disabled={isTrue} onClick={debounceClick("auth:oauth", loginWithGoogle)} title="Continue With Google" className="flex items-center justify-center text-nowrap">Continue With <GoogleSvg/> </button>
                                 </div>
                             </div>
                     </form>

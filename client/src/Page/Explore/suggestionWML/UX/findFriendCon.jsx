@@ -1,3 +1,4 @@
+import { debounceClick } from "../../../../utils/debounceFun.js";
 import { onFollowChange, setFollowing } from "../../../../lib/follow";
 import axios from "axios";
 import { useEffect, useState } from "react";
@@ -60,7 +61,7 @@ export default function FindFriends () {
                                 <p  className='text-skin-ptest hover:text-skin-text hover:underline underline-offset-1'>{uInfo.username}</p>
                             </Link>
                             <p className={`-translate-x-2`}>{uInfo.isFollowing ? "Following" : 
-                                <button type="button" disabled={Boolean(pending)} onClick={()=> handleFollow(uInfo.user_id)}  className={`cursor-pointer tracking-wide hover:tracking-wider hover:font-bold bg-linear-to-r from-purple-500 via-blue-500 to-purple-600 p-1 bg-size-[200%_200%] hover:bg-position-[100%_150%] transition-all duration-700 ease-in-out outline-none border-none pl-2 pr-2 rounded-lg text-skin-text `}>Follow</button>}</p>
+                                <button type="button" disabled={Boolean(pending)} onClick={debounceClick("follow:" + uInfo.user_id, () => handleFollow(uInfo.user_id))}  className={`cursor-pointer tracking-wide hover:tracking-wider hover:font-bold bg-linear-to-r from-purple-500 via-blue-500 to-purple-600 p-1 bg-size-[200%_200%] hover:bg-position-[100%_150%] transition-all duration-700 ease-in-out outline-none border-none pl-2 pr-2 rounded-lg text-skin-text `}>Follow</button>}</p>
                         </div>
                     ))}
                 </div>

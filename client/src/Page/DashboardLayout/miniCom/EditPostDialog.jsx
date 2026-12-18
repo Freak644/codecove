@@ -1,3 +1,4 @@
+import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";
 import { toast } from "react-toastify";
@@ -31,8 +32,7 @@ export default function EditPostDialog({ post, close, onEdit }) {
         };
     }, [post_id, project]);
 
-    async function save(event) {
-        event.preventDefault();
+    async function save() {
         if (!draft || busy) return;
         setBusy(true);
         setError("");
@@ -61,7 +61,7 @@ export default function EditPostDialog({ post, close, onEdit }) {
 
     return <dialog ref={dialog} aria-labelledby="edit-post-title" className="post-action-dialog my-scroll-visible text-skin-text"
         onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
-        <form onSubmit={save} aria-busy={busy}>
+        <form onSubmit={debounceSubmit("post:edit:" + post_id, save)} aria-busy={busy}>
             <header>
                 <span className="post-action-icon"><Pencil size={21} /></span>
                 <h2 id="edit-post-title">Edit {project ? "project" : article ? "article" : "moment"}</h2>

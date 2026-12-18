@@ -1,3 +1,4 @@
+import { debounceClick } from "../../../../utils/debounceFun.js";
 import { BookmarkHeartIcon, BookmarkIcon } from "../../../../utils/SVG/SVG";
 import axios from "axios";
 import { univPostStore } from "../../../../lib/basicUserinfo";
@@ -25,7 +26,7 @@ export default function SvCom({ Data }) {
         }
     }
     return (
-        <div onClick={toggleSave} className="underTaker cursor-pointer">
+        <div onClick={debounceClick("post:save:" + post_id, toggleSave)} className="underTaker cursor-pointer">
             {isSaved ? <BookmarkHeartIcon className="svgicon" /> : <BookmarkIcon className="svgicon" />}
         </div>
     );

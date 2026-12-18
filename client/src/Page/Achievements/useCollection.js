@@ -1,3 +1,4 @@
+import { sessionFetch } from "../../lib/session.js";
 import { useEffect, useState } from "react";
 import { designs } from "./catalog";
 
@@ -11,7 +12,7 @@ export function useCollection(username) {
         async function load() {
             const url = "/myServer/readAchievement/collection" + (username ? "?username=" + encodeURIComponent(username) : "");
             try {
-                const response = await fetch(url, { signal:controller.signal });
+                const response = await sessionFetch(url, { signal:controller.signal });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.err || "Could not load achievements.");
                 const badges = Object.keys(designs).map(code => data.badges.find(row => row.code === code)).filter(Boolean);

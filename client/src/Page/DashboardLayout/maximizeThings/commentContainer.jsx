@@ -1,3 +1,4 @@
+import { sessionFetch } from "../../../lib/session.js";
 import { interactionRequestId } from "../../../utils/interactionRequestId";
 import { lazy, memo, Suspense, useCallback, useRef, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
@@ -101,7 +102,7 @@ export default function CommentEl({ pID, scrollerRef }) {
         const params = new URLSearchParams(cursor ?? "");
         params.set("post_id", pID);
         params.set("Limit", 20);
-        const response = await fetch(`/myServer/readPost/getComment?${params}`, { signal });
+        const response = await sessionFetch(`/myServer/readPost/getComment?${params}`, { signal });
         const data = await response.json();
         if (signal.aborted) return null;
         if (data.isComment === false) {
@@ -160,7 +161,7 @@ export default function CommentEl({ pID, scrollerRef }) {
             if (draftRequest.current?.text !== text || draftRequest.current?.pID !== pID) {
                 draftRequest.current = { pID, text, requestId: interactionRequestId() };
             }
-            const response = await fetch("/myServer/writePost/addComment", {
+            const response = await sessionFetch("/myServer/writePost/addComment", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(draftRequest.current),

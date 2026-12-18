@@ -1,3 +1,4 @@
+import { sessionFetch } from "../../lib/session.js";
 import React, { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-toastify';
 import ShowUser from './showUsers';
@@ -13,7 +14,7 @@ export default function SearchEl({inputClass='', iconClass=''}) {
     const findUsers = async () => {
 
         try {
-            let request = await fetch(`/myServer/user/searchUsers?username=${username}`);
+            let request = await sessionFetch(`/myServer/user/searchUsers?username=${username}`);
             let result = await request.json();
             if (result.err) {
                 throw new Error(result.err);

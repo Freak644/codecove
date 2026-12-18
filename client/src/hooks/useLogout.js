@@ -1,7 +1,7 @@
+import { sessionFetch } from "../lib/session.js";
 export const handleLogoutGlobal = async () => {
-    let rqst = await fetch("/myServer/user/Logout")
-    let result = await rqst.json();
-    console.log(result)
+    const rqst = await sessionFetch("/myServer/user/Logout", { method: "POST" });
+    const result = await rqst.json();
     if (result.pass) {
         location.reload();
     }

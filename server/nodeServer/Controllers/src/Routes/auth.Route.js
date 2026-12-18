@@ -1,8 +1,9 @@
-import { jsonBody, text, matchesFields, optional } from "../middleware/requestBody.js";
+import { jsonBody, noBody, text, matchesFields, optional } from "../middleware/requestBody.js";
 import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
 import {
     checkAuthIpLimiter,
+    refreshIpLimiter,
     loginIpLimiter,
     mergeTokenIpLimiter,
     oauthCallbackIpLimiter,
@@ -14,7 +15,7 @@ import { googleCallBackHandler } from "../../../API/AdditionalAuth/google.servic
 import { githubCallBackHandler } from "../../../API/AdditionalAuth/github.services.js";
 import { VerifyMergeToken, verifyPassword } from "../../../API/AdditionalAuth/merge/handleMerge.js";
 import { LoginAPI } from "../../../API/Login/loginAPI.js";
-import { checkAuth } from "../../../API/Login/tokenChecker.js";
+import { checkAuth, refreshSession } from "../../../API/Login/tokenChecker.js";
 
 const authRoute = Router();
 
@@ -28,6 +29,8 @@ const loginBody = jsonBody({
     clientInfo: value => matchesFields(value, { timeZone: text, userAgent: optional(text) }),
 });
 authRoute.post("/login", ...commonStack, loginIpLimiter, loginBody, LoginAPI);
+// The access cookie may already have expired. Renewal authenticates the refresh cookie.
+authRoute.post("/refresh", ...commonStack, refreshIpLimiter, noBody, refreshSession);
 authRoute.get("/checkAuth", ...commonStack, checkAuthIpLimiter, checkAuth);
 authRoute.post("/verifyPassword", ...commonStack, verifyPasswordIpLimiter, jsonBody({ password: text }), verifyPassword);
 

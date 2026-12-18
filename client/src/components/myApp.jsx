@@ -40,7 +40,7 @@ export default function MyApp() {
   const { toggleTheme } = useThemeStore();
   const currentTheme = localStorage.getItem("theme") || "dark-white";
 
-  const { isLogin, isAuth } = useAuthCheck(toggleTheme, currentTheme);
+  const { isLogin, isAuth, unavailable } = useAuthCheck(toggleTheme, currentTheme);
 
   const { isTrue, toggleLoader } = Loader();
 
@@ -87,6 +87,12 @@ export default function MyApp() {
       {!isLogin && !isChecking && <Suspense fallback={null}>
         <AbsoluteMenu />
       </Suspense>}
+
+      {unavailable && !isChecking && (
+        <p className="grid min-h-dvh place-items-center text-skin-text" role="status">
+          Checking your session again shortly…
+        </p>
+      )}
 
       {isLogin && !isAuth && !isChecking && (
             <div className="loginContainer flex items-center content-center h-screen w-screen">

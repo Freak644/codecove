@@ -47,7 +47,7 @@ export function ProjectActionRow({ post, vote, detail = false }) {
         } catch (e) { toast.error(e.response?.data?.err || e.message); } finally { setBusy(false); }
     }
     return <div className="pj-actions" aria-label="Project actions">
-        <button aria-label="Star project" aria-pressed={Boolean(post.isLiked)} disabled={vote.busy} onClick={vote.click}><Star /> {formatCount(post.totalLike ?? 0)}</button>
+        <button aria-label="Star project" aria-pressed={Boolean(post.isLiked)} disabled={vote.busy} onClick={vote.click}><Star /> {post.totalLike == null ? "Star" : formatCount(post.totalLike)}</button>
         <Link aria-label="Project comments" to={url + "?tab=comments#project-files"}><MessageCircle />{formatCount(post.totalComment ?? 0)}</Link>
         {post.github_repo ? <a href={"https://github.com/" + post.github_repo + "/fork"} target="_blank" rel="noreferrer" aria-label="Fork on GitHub"><GitFork /> Fork</a> : !detail ? <Link to={url}>Open project</Link> :
             <button aria-label="Fork project" disabled={busy} onClick={() => action("fork")}><GitFork />{formatCount(post.forks ?? post.forkCount ?? 0)}</button>}

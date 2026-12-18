@@ -13,7 +13,8 @@ export async function checkProjectOwner(id, viewer) {
 }
 
 const selectProject = `SELECT pr.*, p.user_id, p.status, u.username, p.created_at AS published_at,
-    EXISTS(SELECT 1 FROM roles ur WHERE ur.user_id=u.user_id AND ur.role_name='verified') AS verified, p.moderationLevel, p.totalViews, p.totalComment, p.totalLike,
+    EXISTS(SELECT 1 FROM roles ur WHERE ur.user_id=u.user_id AND ur.role_name='verified') AS verified, p.moderationLevel, p.totalViews, p.totalComment,
+    CASE WHEN p.likeCount THEN p.totalLike END AS totalLike,
     (SELECT COUNT(*) FROM projects f WHERE f.forked_from = p.post_id) AS forks
     FROM projects pr JOIN posts p ON p.post_id=pr.post_id JOIN users u ON u.user_id=p.user_id
     WHERE p.post_id=? AND ${projectAccess}`;

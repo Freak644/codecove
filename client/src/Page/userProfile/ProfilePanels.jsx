@@ -53,8 +53,8 @@ function Projects({ overview, own, open }) {
             {overview.projects.map(project => <Link to={"/project/" + project.id} key={project.id}>
                 <h3><Monitor size={19}/><span>{project.title}</span><ArrowUpRight size={17}/></h3>
                 <p>{project.summary}</p>
-                <div>{project.language && <><i style={{ backgroundColor:color(project.language) }}/>{project.language}<b/></>}
-                    <Star size={16}/> {formatCount(project.stars)}</div>
+                <div>{project.language && <><i style={{ backgroundColor:color(project.language) }}/>{project.language}{project.stars != null && <b/>}</>}
+                    {project.stars != null && <><Star size={16}/> {formatCount(project.stars)}</>}</div>
             </Link>)}
         </div> : <p className="lab-empty">{own ? <Link className="lab-link" to="/projects/new"><CodeXml size={18}/> Publish your first project</Link> : "No projects yet."}</p>}
     </section>;

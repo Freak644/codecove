@@ -1,28 +1,20 @@
+export function timeOut(req, res, next) {
+    const controller = new AbortController();
+    req.abortController = controller;
+    const timer = setTimeout(() => {
+        controller.abort();
+        if (res.destroyed || res.writableEnded) return;
+        if (res.headersSent) return res.destroy();
+        res.status(408).json({ err: "Request Timeout" });
+    }, 60_000);
+    timer.unref();
 
-export const timeOut = (req, res, next) => {
-  const controller = new AbortController();
-  req.abortController = controller;
-
-  const TIMEOUT = 60_000; // 60 seconds 
-
-  const timer = setTimeout(() => {
-    controller.abort();
-
-    if (!res.headersSent) {
-      res.status(408).json({ err: "Request Timeout" });
+    function cancel() {
+        clearTimeout(timer);
+        if (!res.writableFinished) controller.abort();
     }
-  }, TIMEOUT);
-
-  // Clear timer when response finishes normally
-  res.on("finish", () => {
-    clearTimeout(timer);
-  });
-
-  // Clear timer if client aborts early
-  req.on("aborted", () => {
-    controller.abort();
-    clearTimeout(timer);
-  });
-
-  next();
+    res.once("finish", () => clearTimeout(timer));
+    res.once("close", cancel);
+    req.once("aborted", cancel);
+    next();
 }

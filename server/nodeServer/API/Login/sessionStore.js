@@ -21,10 +21,17 @@ export async function cacheSession(row, access, ip, create = false) {
       redis.call('EXPIREAT',KEYS[2],last[2])
       return 1`, {keys:[key,index], arguments:[row.user_id,row.session_id,row.device_id,expiry,nowSeconds()].map(String)});
 }
-export async function recentlyCached(claims) {
+export async function cachedSession(sessionId) {
     ready();
-    const [uid, sid, device, expiry] = await redis.hmGet(`auth:session:${claims.session_id}`, ['user_id','session_id','device_id','expires_at']);
-    return uid === claims.user_id && sid === claims.session_id && device === claims.device_id && Number(expiry)>nowSeconds();
+    const [user_id, session_id, device_id, expiry] = await redis.hmGet(
+        `auth:session:${sessionId}`, ["user_id", "session_id", "device_id", "expires_at"]);
+    if (session_id !== sessionId || !user_id || !device_id || !(Number(expiry) > nowSeconds())) return null;
+    return { user_id, device_id };
+}
+
+export async function recentlyCached(claims) {
+    const row = await cachedSession(claims.session_id);
+    return Boolean(row && row.user_id === claims.user_id && row.device_id === claims.device_id);
 }
 export async function removeSessions(uid, ids) {
     ready();

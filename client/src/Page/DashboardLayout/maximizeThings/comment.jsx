@@ -1,3 +1,4 @@
+import { sessionFetch } from "../../../lib/session.js";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -62,7 +63,7 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
         if (pending.current) return;
         pending.current = true;
         try {
-            const response = await fetch(endpoints[action], {
+            const response = await sessionFetch(endpoints[action], {
                 method: action === "delete" ? "DELETE" : "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(action === "accept" ? { commentID } : { commentID, post_id,

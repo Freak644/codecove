@@ -5,7 +5,15 @@ import redis from "./src/config/redis.js";
 const createRedisStore = (prefix) => new RedisStore({
     prefix,
     // This project uses node-redis (not ioredis).
-    sendCommand: (...args) => redis.sendCommand(args),
+    async sendCommand(...args) {
+        try {
+            return await redis.sendCommand(args);
+        } catch (error) {
+            // Let the store reload its script after a Redis restart.
+            if (error.message?.startsWith("NOSCRIPT")) throw error;
+            throw Object.assign(new Error("Rate limit store unavailable", { cause: error }), { code: "LIMIT_STORE_UNAVAILABLE" });
+        }
+    },
 });
 
 const makeRateLimitResponse = (code, message) => ({
@@ -43,7 +51,8 @@ const getRouteIdentity = (req) => {
     // baseUrl contains the mounted router prefix (e.g. /writePost).
     // Do not include query strings or user-provided parameter values.
     const fullPath = `${req.baseUrl || ""}${routePart || "/unknown"}`;
-    return `${req.method}:${fullPath.replace(/\/{2,}/g, "/")}`;
+    const method = req.method === "HEAD" ? "GET" : req.method;
+    return `${method}:${fullPath.toLowerCase().replace(/\/{2,}/g, "/")}`;
 };
 
 /**
@@ -127,6 +136,13 @@ export const mergeTokenIpLimiter = createIpRateLimiter({
     max: 10,
     code: "MERGE_TOKEN_RATE_LIMITED",
     message: "Too many merge-token checks. Please try again shortly.",
+});
+
+export const refreshIpLimiter = createIpRateLimiter({
+    prefix: "codecove:ratelimit:v2:ip:refresh:",
+    windowMs: 60 * 1000,
+    max: 120,
+    code: "REFRESH_RATE_LIMITED",
 });
 
 export const checkAuthIpLimiter = createIpRateLimiter({

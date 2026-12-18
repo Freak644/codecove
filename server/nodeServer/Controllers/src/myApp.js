@@ -15,6 +15,7 @@ import emailRoute from "./Routes/email.Route.js";
 import { imgRoutes } from "./Routes/image.route.js";
 
 const myApp = express();
+myApp.disable("x-powered-by");
 
 // This value is safe only for the current topology:
 // Cloudflare Tunnel -> Nginx -> Vite proxy -> Express.
@@ -53,17 +54,30 @@ myApp.use(
 );
 
 
+// Only OAuth callbacks and other reads accept ordinary cross-site navigation.
+myApp.use((req, res, next) => {
+    res.set("X-Content-Type-Options", "nosniff");
+    const site = req.get("Sec-Fetch-Site");
+    const origin = req.get("Origin");
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && site !== "same-origin" &&
+        (origin || site === "cross-site" || site === "same-site") && !allowedOrigins.has(origin)) {
+        return res.status(403).json({ err: "Untrusted request origin." });
+    }
+    next();
+});
+
 myApp.use(cookieParser());
 myApp.use(requestIp.mw());
-myApp.use(sessionConfig);
 myApp.use(timeOut);
 
 
 // Routes
 myApp.use(imgRoutes);
-myApp.use("/email", emailRoute);
-myApp.use("/user", userRoutes);
-myApp.use("/auth", authRoute);
+// Browser state is used by registration, recovery and OAuth. API authentication
+// independently verifies the access cookie against Redis in Auth.
+myApp.use("/email", sessionConfig, emailRoute);
+myApp.use("/user", sessionConfig, userRoutes);
+myApp.use("/auth", sessionConfig, authRoute);
 myApp.use("/readUser", readRoutes);
 myApp.use("/writeUser", writeRoutes);
 myApp.use("/readPost", readPost);

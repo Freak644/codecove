@@ -1,7 +1,7 @@
 import { database } from "../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../Controllers/withTransaction.js";
 import { api, cookieOptions, deviceId, newRefresh, nowSeconds, sessionSeconds, signAccess, validRefresh, verifyAccess } from "./accessTokens.js";
-import { cacheSession, recentlyCached } from "./sessionStore.js";
+import { cacheSession, cachedSession, recentlyCached } from "./sessionStore.js";
 
 const select = `SELECT s.user_id,s.session_id,s.revoked,s.ip,s.browser,s.os,s.device_type,
     UNIX_TIMESTAMP(s.created_at) AS created_epoch,c.device_id,c.refresh_token_hash,c.expires_at
@@ -40,18 +40,26 @@ export async function activeSession(cookie, audience = api, ip) {
 export async function renewSession(req, res) {
     const match = /^([\w-]{21})\.([\w-]{43})$/.exec(req.cookies?.myRefreshToken || "");
     if (!match) return null;
+    const [, sessionId, secret] = match;
+    // Avoid holding a connection or a row lock while waiting for Redis.
+    const cached = await cachedSession(sessionId);
+    if (!cached || req.aborted || res.destroyed || res.writableEnded) return null;
     const access = await withTransaction(database, async db => {
-        const [[row]] = await db.execute(select.replace("FOR SHARE", "FOR UPDATE"), [match[1]]);
-        if (!row || Number(row.revoked) || Number(row.expires_at) <= nowSeconds() ||
-            !await recentlyCached({user_id: row.user_id, session_id: row.session_id, device_id: row.device_id}) ||
-            !validRefresh(match[2], row.refresh_token_hash)) return null;
+        // A second request using the same cookie must see the rotated hash.
+        const [[row]] = await db.execute(
+            `SELECT s.user_id, s.session_id, c.device_id, c.refresh_token_hash, c.expires_at
+             FROM user_sessions s JOIN session_credentials c ON c.session_id=s.session_id
+             JOIN users u ON u.user_id=s.user_id
+             WHERE s.session_id=? AND s.revoked=0 AND u.acStatus=1 FOR UPDATE`, [sessionId]);
+        if (!row || row.session_id !== sessionId || row.user_id !== cached.user_id ||
+            row.device_id !== cached.device_id || Number(row.expires_at) <= nowSeconds() ||
+            !validRefresh(secret, row.refresh_token_hash) || req.aborted || res.destroyed || res.writableEnded) return null;
         const refresh = newRefresh(row.session_id);
         await db.execute("UPDATE session_credentials SET refresh_token_hash=? WHERE session_id=?", [refresh.hash, row.session_id]);
         const access = await signAccess(row);
         return { ...access, row, refresh };
     });
-    if (!access) return null;
-    if (!await recentlyCached(access.claims)) return null;
+    if (!access || !await recentlyCached(access.claims) || res.destroyed || res.writableEnded) return null;
     res.cookie("myRefreshToken", access.refresh.cookie, { ...cookieOptions, maxAge: Math.max(0, (Number(access.row.expires_at) - nowSeconds()) * 1000) });
     setAccess(res, access);
     return access.claims;

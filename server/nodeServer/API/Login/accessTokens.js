@@ -5,6 +5,7 @@ import { Encrypt, Decrypt } from "../../utils/Encryption.js";
 export const issuer = "echonexy-auth";
 export const api = "echonexy-api";
 export const chat = "echonexy-chat";
+export const accessSeconds = 15 * 60;
 export const sessionSeconds = 24 * 60 * 60;
 export const nowSeconds = () => Math.floor(Date.now() / 1000);
 export const cookieOptions = { httpOnly: true, secure: true, sameSite: "strict", path: "/" };
@@ -24,7 +25,7 @@ export function validRefresh(secret, expected) {
         timingSafeEqual(Buffer.from(refreshDigest(secret), "hex"), Buffer.from(expected, "hex"));
 }
 export async function signAccess(row) {
-    const now = nowSeconds(), exp = Math.min(now + 900, Number(row.expires_at));
+    const now = nowSeconds(), exp = Math.min(now + accessSeconds, Number(row.expires_at));
     if (exp <= now) throw new Error("Session expired");
     const claims = { user_id: row.user_id, session_id: row.session_id, device_id: row.device_id,
         iss: issuer, aud: [api, chat], iat: now, exp };
@@ -41,7 +42,7 @@ export async function verifyAccess(cookie, audience) {
         // Pre-migration cookies are accepted only against pre-migration SQL sessions.
         const legacy = claims.iss === undefined && claims.aud === undefined && claims.device_id === undefined;
         if (!legacy && (claims.iss !== issuer || !Array.isArray(claims.aud) || !claims.aud.includes(audience) ||
-            typeof claims.device_id !== "string" || claims.iat > nowSeconds() + 5 || claims.exp <= claims.iat || claims.exp - claims.iat > 900)) return null;
+            typeof claims.device_id !== "string" || claims.iat > nowSeconds() + 5 || claims.exp <= claims.iat || claims.exp - claims.iat > accessSeconds)) return null;
         return { signed, claims, legacy };
     } catch {
         return null;

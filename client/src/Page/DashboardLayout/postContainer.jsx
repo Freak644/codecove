@@ -90,7 +90,7 @@ function PostsCon({posts, watchSource, onUpdate}) {
                         </div>
 
                         <div className="captionDiv w-full h-auto">
-                                {post_moment === "project" ? <Link to={"/project/" + post_id} className="block whitespace-pre-line warp-break-word first-line:text-lg first-line:font-bold hover:text-violet-300">{caption}</Link> : <Caption markdown={caption}/>}
+                                {post_moment === "project" ? <Link to={"/project/" + post_id} className="block whitespace-pre-line wrap-break-word first-line:text-lg first-line:font-bold hover:text-violet-300">{caption}</Link> : <Caption markdown={caption}/>}
                         </div>
                         
                         <div className="w-full flex items-center flex-row gap-1.5 text-indigo-600 hover:underline underline-offset-1">

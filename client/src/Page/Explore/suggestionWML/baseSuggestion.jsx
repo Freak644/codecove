@@ -1,3 +1,4 @@
+import { sessionFetch } from "../../../lib/session.js";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { univPostStore, UnivuUserInfo } from "../../../lib/basicUserinfo";
@@ -20,7 +21,7 @@ export default function BaseSuggestion () {
         toggleLoader(true);
 
         try {
-            let jsonData = await fetch(`/myServer/readPost/getImage?post_id=${post_id}`);
+            let jsonData = await sessionFetch(`/myServer/readPost/getImage?post_id=${post_id}`);
             let postData = await jsonData.json();
             console.log(postData.pass);
             if (postData.err) {

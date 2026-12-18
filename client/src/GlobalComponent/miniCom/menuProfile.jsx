@@ -1,3 +1,4 @@
+import { sessionFetch } from "../../lib/session.js";
 import socket from "../../utils/socket";
 import { onFollowChange } from "../../lib/follow";
 import { useEffect, useState } from "react";
@@ -14,7 +15,7 @@ export default function MenuProfile({ userInfo }) {
 
         async function loadStats() {
             try {
-                const response = await fetch(
+                const response = await sessionFetch(
                     `/myServer/readUser/getUserInfo?username=${encodeURIComponent(username)}`,
                     { signal: controller.signal }
                 );

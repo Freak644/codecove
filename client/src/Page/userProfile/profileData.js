@@ -1,3 +1,4 @@
+import { sessionFetch } from "../../lib/session.js";
 export const reputation = { legendary: 4, hard: 3, medium: 2, easy: 1 };
 
 export function rankedBadges(badges) {
@@ -31,7 +32,7 @@ export function languagesByShare(languages) {
 }
 
 export async function request(path, options = {}) {
-    const response = await fetch("/myServer/" + path, options);
+    const response = await sessionFetch("/myServer/" + path, options);
     const data = await response.json();
     if (!response.ok || data.err) throw new Error(data.err || "Could not load this profile.");
     return data;

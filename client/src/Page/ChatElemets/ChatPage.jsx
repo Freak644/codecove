@@ -1,3 +1,4 @@
+import { sessionFetch } from "../../lib/session.js";
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, MessagesSquare, Search, X } from "lucide-react";
 import ChatRow, { Avatar } from "./ChatRow";
@@ -20,7 +21,7 @@ function Conversations({ to }) {
     useEffect(() => {
         if (!to) return;
         const controller = new AbortController();
-        fetch("/myServer/readUser/getUserInfo?username=" + encodeURIComponent(to), { signal: controller.signal })
+        sessionFetch("/myServer/readUser/getUserInfo?username=" + encodeURIComponent(to), { signal: controller.signal })
             .then(async response => {
                 const { userInfo, err } = await response.json();
                 if (!response.ok) throw new Error(err || "Could not load this profile.");

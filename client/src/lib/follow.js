@@ -1,3 +1,4 @@
+import { sessionFetch } from "./session.js";
 import { UnivuUserInfo, univPostStore } from "./basicUserinfo.js";
 
 const listeners = new Set();
@@ -19,7 +20,7 @@ export function applyFollow(state) {
 
 export async function setFollowing(target, active, { sourcePostId, sourceCommentId, surface } = {}) {
     const viewer = UnivuUserInfo.getState().userInfo?.user_id;
-    const response = await fetch("/myServer/writeUser/follow", {
+    const response = await sessionFetch("/myServer/writeUser/follow", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: target, active, sourcePostId, sourceCommentId, surface }),

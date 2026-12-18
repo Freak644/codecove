@@ -2,6 +2,8 @@ import mysql from "mysql2/promise";
 import chalk from "chalk";
 
 async function setConnection() {
+    const limit = Number(process.env.mySQL_limit || 20);
+    if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("mySQL_limit must be a positive integer");
     const pool = mysql.createPool({
         host: process.env.mySQL_host,
         user: process.env.mySQL_user,
@@ -9,7 +11,7 @@ async function setConnection() {
         database: process.env.mySQL_DB,
 
         waitForConnections: true,
-        connectionLimit: Number(process.env.mySQL_limit || 20),
+        connectionLimit: limit,
         queueLimit: 100,
 
         enableKeepAlive: true,

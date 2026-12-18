@@ -1,8 +1,6 @@
 import session from "express-session";
 import { RedisStore } from "connect-redis";
-import  redis  from "./redis.js";
-
-
+import redis from "./redis.js";
 
 const store = new RedisStore({
   client: redis
@@ -11,12 +9,13 @@ const store = new RedisStore({
 
 const sessionConfig = session({
   store,
-  secret: process.env.redis_sec,
+  secret: process.env.SESSION_SECRET || process.env.redis_sec,
   resave: false,
   saveUninitialized: false,
   cookie: {
     httpOnly: true,
-    secure: false,
+    secure: process.env.NODE_ENV === "production" ? true : "auto",
+    sameSite: "lax",
     maxAge: 1000 * 60 * 60 * 24
   }
 });

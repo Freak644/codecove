@@ -58,7 +58,7 @@ export default function ProjectSidebar({ project, post, remote, onSaved, vote })
     const size = repo ? (remote ? remote.info.size * 1024 : null) : project.files.reduce((sum, f) => sum + f.size, 0);
     return <aside className="pd-sidebar">
         <section className="pd-card"><h2><Info />Project Overview</h2><p>{project.summary}</p>
-            <div className="pd-statline"><span title="Star"><Star />{formatCount(post.totalLike || 0)}</span><span title="Forks"><GitFork />{formatCount(remote?.info.forks_count ?? project.forks ?? 0)}</span><span title="Watches"><Eye />{formatCount(post.totalViews || 0)}</span></div>
+            <div className="pd-statline"><span title="Star"><Star />{post.totalLike == null ? "—" : formatCount(post.totalLike)}</span><span title="Forks"><GitFork />{formatCount(remote?.info.forks_count ?? project.forks ?? 0)}</span><span title="Watches"><Eye />{formatCount(post.totalViews || 0)}</span></div>
             <div className="pd-overview-buttons">{repo ? <a className="pd-primary" href={"https://github.com/" + repo} target="_blank" rel="noreferrer">View on GitHub <ArrowUpRight size={16} /></a> :
                 <Link className="pd-primary" to={"/project/" + project.post_id + "?tab=files#project-files"}>Browse source <Code2 size={16} /></Link>}
                 <button aria-label="Star from overview" aria-pressed={Boolean(post.isLiked)} disabled={vote.busy} onClick={vote.click}><Star size={16} />Star</button></div>

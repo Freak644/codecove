@@ -1,4 +1,4 @@
-import { jsonBody, text, optional } from "../middleware/requestBody.js";
+import { jsonBody, noBody, text, optional } from "../middleware/requestBody.js";
 import { Router } from "express";
 import {
     EmailRateLimiter,
@@ -28,10 +28,11 @@ emailRoute.post(
     verifyEmail
 );
 
-emailRoute.get(
+emailRoute.post(
     "/sendMergeMail",
     ...commonStack,
     EmailRateLimiter,
+    noBody,
     VerifyUserMail
 );
 

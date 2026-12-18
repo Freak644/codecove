@@ -6,7 +6,7 @@ export default function MergeType({pramsData}) {
     const sendMail = async () => {
         setCalling(true);
         try {
-            await axios("/myServer/email/sendMergeMail");
+            await axios.post("/myServer/email/sendMergeMail");
          
             toast.success("Check Your Inbox")
         } catch (error) {

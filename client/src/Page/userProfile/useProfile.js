@@ -1,3 +1,4 @@
+import { sessionFetch } from "../../lib/session.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { onFollowChange } from "../../lib/follow";
@@ -8,7 +9,7 @@ import { request } from "./profileData";
 async function recordVisit(body) {
     for (let attempt = 0; attempt < 2; attempt++) {
         try {
-            const res = await fetch("/myServer/writeUser/profileOpen", {
+            const res = await sessionFetch("/myServer/writeUser/profileOpen", {
                 method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
             });
             if (res.status < 500) return;

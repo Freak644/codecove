@@ -43,9 +43,18 @@ export function requireMultipart(req, res, next) {
     next();
 }
 
+const unavailable = new Set([
+    "LIMIT_STORE_UNAVAILABLE", "ER_QUERY_TIMEOUT", "ER_CON_COUNT_ERROR", "ER_LOCK_WAIT_TIMEOUT",
+    "ETIMEDOUT", "ECONNREFUSED", "ECONNRESET", "PROTOCOL_CONNECTION_LOST",
+]);
+
 export function apiError(error, req, res, next) {
+    if (res.destroyed || res.writableEnded) return;
     if (res.headersSent) return next(error);
-    if (res.destroyed) return;
+    if (unavailable.has(error.code) || error.message === "Queue limit reached.") {
+        res.set("Retry-After", "2");
+        return res.status(503).json({ err: "Service temporarily unavailable. Please retry shortly." });
+    }
     if (error instanceof multer.MulterError) {
         const overLimit = ["LIMIT_FILE_SIZE", "LIMIT_FIELD_VALUE", "LIMIT_PART_COUNT", "LIMIT_FIELD_COUNT", "LIMIT_FILE_COUNT"].includes(error.code);
         return res.status(overLimit ? 413 : 400).json({ err: "Invalid upload field or upload limit exceeded." });

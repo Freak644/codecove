@@ -41,7 +41,7 @@ async function projects(connection, user) {
          GROUP BY f.lang ORDER BY bytes DESC, name`, [user]);
     const [rows] = await connection.execute(
         `SELECT pr.post_id AS id, pr.title, pr.summary, pr.files, pin.slot,
-            (SELECT COUNT(*) FROM likes l WHERE l.post_id=p.post_id) AS stars
+            CASE WHEN p.likeCount THEN p.totalLike END AS stars
          FROM projects pr JOIN posts p ON p.post_id=pr.post_id
          LEFT JOIN profile_pins pin ON pin.post_id=p.post_id AND pin.user_id=p.user_id
          ${projectFilter}

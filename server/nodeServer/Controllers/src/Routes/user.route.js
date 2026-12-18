@@ -1,4 +1,4 @@
-import { jsonBody, text, flag, identifier, optional, requireMultipart } from "../middleware/requestBody.js";
+import { jsonBody, noBody, text, flag, identifier, optional, requireMultipart } from "../middleware/requestBody.js";
 import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
 import {
@@ -41,7 +41,7 @@ userRoutes.patch("/ForgotPassword/reset", ...commonStack, passwordRecoveryIpLimi
 userRoutes.get("/userFound", ...commonStack, publicReadIpLimiter, MergeRequestData);
 
 // Authenticated endpoints: Auth must run before the user-based limiter.
-userRoutes.get("/Logout", ...commonStack, Auth, userWriteLimiter, loggedMeOut);
+userRoutes.post("/Logout", ...commonStack, Auth, userWriteLimiter, noBody, loggedMeOut);
 userRoutes.patch("/upDatePass", ...commonStack, passwordChangeIpLimiter, jsonBody({ basePass: text, token: text }), changePassSecure);
 userRoutes.get("/searchUsers", ...commonStack, Auth, userReadLimiter, findUsers);
 

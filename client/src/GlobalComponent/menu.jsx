@@ -18,7 +18,7 @@ export default function MenuEL() {
 
     return (
         <MenuLayout mobileContent={
-            <MiniMenu avatar={userInfo?.avatar} username={userInfo?.username} crntTab={currentTab} />
+            <MiniMenu avatar={userInfo?.avatar} username={userInfo?.username} />
         }>
             <WindowsMenu userInfo={userInfo} crntTab={currentTab} />
         </MenuLayout>

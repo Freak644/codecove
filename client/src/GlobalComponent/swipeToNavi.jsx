@@ -13,8 +13,9 @@ export default function SwipeNaigator({ children }) {
     const ROUTES = [
         "/",
         "/Chat",
-        "/Commit",
-        `/Lab/${username}`
+        "/Create/new_post",
+        "/Notifications",
+        `/Lab/${encodeURIComponent(username)}`
     ];
   const handleDragEnd = (_, info) => {
     const currentIndex = ROUTES.indexOf(location.pathname);
@@ -33,13 +34,9 @@ export default function SwipeNaigator({ children }) {
       info.offset.x > SWIPE_THRESHOLD ||
       info.velocity.x > VELOCITY_THRESHOLD;
 
-    if (swipeLeft && currentIndex < ROUTES.length - 1) {
-      navigate(ROUTES[currentIndex + 1]);
-    }
-
-    if (swipeRight && currentIndex > 0) {
-      navigate(ROUTES[currentIndex - 1]);
-    }
+    if (!swipeLeft && !swipeRight) return;
+    const next = ROUTES[currentIndex + (swipeLeft ? 1 : -1)];
+    if (next) navigate(next, next === "/Create/new_post" ? { state: { background: location } } : {});
   };
 
   return (

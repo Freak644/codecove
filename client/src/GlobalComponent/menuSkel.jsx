@@ -17,7 +17,7 @@ export function ProfileSkeleton() {
 export default function MenuSkeleton() {
     return (
         <MenuLayout mobileContent={
-            <div role="status" className="flex w-full justify-around motion-safe:animate-pulse">
+            <div role="status" className="relative flex h-full items-center justify-around pt-3 motion-safe:animate-pulse">
                 <span className="sr-only">Loading navigation</span>
                 {Array.from({ length: 5 }, (_, i) => (
                     <span key={i} className="size-7 rounded-full bg-gray-500/20" />

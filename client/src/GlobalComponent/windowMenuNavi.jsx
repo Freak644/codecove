@@ -6,6 +6,7 @@ import MenuProfile from "./miniCom/menuProfile";
 import { ProfileSkeleton } from "./menuSkel";
 import { Calnder, ChatIcon, CodeBlock, dbLsmUser, dbLuser, FireSvg } from "../utils/SVG/TODOsvg";
 import MenuLICon from "./miniCom/liContainer";
+import { useNotifications } from "../Page/Notification/notifications";
 import { NotificationBellIcon } from "../utils/SVG/SVG";
 
 
@@ -73,24 +74,24 @@ const connectLiArray = [
     }
 ];
 
-const notificationsLiArray = [
-    {
-        expPath:"Notification",
-        pTxt:"Activity & updates",
-        svgCom:NotificationBellIcon,
-        count:5
-    },
-    {
-        expPath:"Mentions",
-        pTxt:"Replies & mentions",
-        svgCom:AltMail,
-        count:1
-    }
-];
-
 export default function WindowsMenu({ userInfo, crntTab }) {
     const [isHidden, setHidden] = useState(false);
     const location = useLocation();
+    const items = useNotifications(state => state.items);
+    const mentions = new URLSearchParams(location.search).get("type") === "mentions";
+    const notificationsLiArray = [
+        {
+            expPath: "Notification", to: "/Notifications", tab: "Notifications",
+            pTxt: "Activity & updates", svgCom: NotificationBellIcon,
+            count: items.filter(item => !item.isRead).length || null,
+        },
+        {
+            expPath: "Mentions", to: "/Notifications?type=mentions",
+            pTxt: "Replies & mentions", svgCom: AltMail,
+            count: items.filter(item => !item.isRead && item.type === "Mention").length || null,
+        }
+    ];
+    const activeTab = crntTab === "Notifications" && mentions ? "Mentions" : crntTab;
 
     useEffect(() => {
         if (!isHidden) return;
@@ -146,7 +147,7 @@ export default function WindowsMenu({ userInfo, crntTab }) {
                         <div key={label} className="containerBigbos flex flex-col border-b border-gray-500/15 pb-1">
                             <p className={`px-2 text-[11px] font-bold uppercase ${color}`}>{label}</p>
                             <ul>
-                                {links.map(info => <MenuLICon key={info.expPath} crntTab={crntTab} crntLiInfo={info} />)}
+                                {links.map(info => <MenuLICon key={info.expPath} crntTab={activeTab} crntLiInfo={info} />)}
                             </ul>
                         </div>
                     ))}

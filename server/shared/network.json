@@ -1,0 +1,4 @@
+{
+    "network": { "capacity": 600, "refillPerMinute": 12000, "cost": 1 },
+    "anonymous": { "capacity": 300, "refillPerMinute": 3000, "cost": 1 }
+}

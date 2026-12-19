@@ -1,3 +1,4 @@
+import { authResult } from "../../lib/authResponse.js";
 import { debounceClick, debounceSubmit } from "../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import FaceToggle from "../../lib/tabToggle";
@@ -84,8 +85,7 @@ export default function LoginCon({toggle}) {
                 method:"POST",
                 body:JSON.stringify({Email,Password,clientInfo,"device_id":getDeviceId()})
             })
-            let result = await rkv.json();
-            console.log(result)
+            const result = await authResult(rkv);
             if (result.err) {
                 throw new Error(result.err)
             }

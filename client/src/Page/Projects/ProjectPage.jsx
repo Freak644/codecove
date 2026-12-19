@@ -1,3 +1,4 @@
+import { avatarSrc } from "../../utils/avatar.js";
 import { debounceClick } from "../../utils/debounceFun.js";
 import { PostActionButton } from "../DashboardLayout/miniCom/PostActions";
 import { useEffect, useRef, useState } from "react";
@@ -85,7 +86,7 @@ function ProjectDetail({ id, trackWatches }) {
             {detail && <div className="pd-layout"><article className="pd-main">
                 <header className="pd-post"><div className="pd-byline">
                     <Link className="pd-author" to={"/Lab/" + project.username} state={{ sourcePostId: id, surface: "detail" }}>
-                        <span className="pd-avatar">{post.avatar ? <img src={post.avatar + "?size=48"} alt="" /> : project.username.slice(0, 2)}</span>
+                        <span className="pd-avatar">{post.avatar ? <img src={avatarSrc(post.avatar)} alt="" /> : project.username.slice(0, 2)}</span>
                         <span><strong>{post.ownerName || project.username}{Boolean(Number(project.verified)) && <BadgeCheck size={15} />}</strong>
                             <small>@{project.username}{project.published_at && <> · <time dateTime={project.published_at}>{new Date(project.published_at).toLocaleDateString()}</time></>}</small></span>
                     </Link><span className="pd-type"><Code2 size={14} />Project</span>

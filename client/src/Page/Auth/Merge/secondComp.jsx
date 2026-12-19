@@ -12,7 +12,7 @@ export default function MergeType({pramsData}) {
             toast.success("Check Your Inbox")
         } catch (error) {
     
-            toast.info(error.response?.data?.err);
+            toast.info(error.response?.data?.err || error.response?.data?.message || error.message);
         } finally {
             setCalling(false);
         }

@@ -1,3 +1,4 @@
+import { authResult } from "../../../lib/authResponse.js";
 import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useEffect, useState } from "react"
 import { mngCrop } from "../../../lib/toggleTheme";
@@ -9,17 +10,12 @@ import LogoCom from "../../../utils/logoComp";
 import { ImageSearch, UserShield } from "../../../utils/SVG/SVG";
 import { EyeOpn, EyeSl } from "../../../utils/SVG/menuSVG";
 export default function CpassEL() {
-    const [myImage,setimg] = useState({
-        file:null,
-        fileUrl:""
-    })
+    const [preview, setPreview] = useState("");
     const {setTab} = FaceToggle();
-    // const [prevImage,setPrevImg] = useState(null);
-    const finalIMG = mngCrop(stat=> stat.finalIMG);
-    const {setURL} = mngCrop();
+    const {finalIMG, setIMG, fileURL, setURL} = mngCrop();
     const {toggleMiniTab} = toggleMini();
     const {isTrue,toggleLoader} = Loader();
-    const {Tusername,email,emailStatus,setEstatus, fname} = verifyZu();
+    const {Tusername,email,emailStatus,editSignup,resetSignup, fname} = verifyZu();
     const [password,setPassword] = useState({
         password:"",
         strength:0,
@@ -30,30 +26,23 @@ export default function CpassEL() {
             toggleMiniTab("user")
         }
     },[])
-    const handleImg = e=>{
-        //console.log(e.target.value)
-        let myFIle = e.target.files[0]
-        if (!myFIle) return ;
+    const handleImg = event => {
+        const file = event.target.files[0];
+        event.target.value = "";
+        if (!file) return;
+        if (file.size > 3 * 1024 * 1024) return toast.warning("Choose a photo up to 3 MB.");
+        setURL(URL.createObjectURL(file));
+    };
 
-        if (myFIle.size > 3 * 1024 * 1024) {
-            toast.warning("File size will not be > 3MB")
-            return
+    useEffect(() => {
+        if (!finalIMG) {
+            setPreview("");
+            return;
         }
-        setURL(URL.createObjectURL(myFIle))
-
-        e.target.value = null
-    }
-    useEffect(()=>{
-        if (finalIMG) {
-            console.log(finalIMG);
-            setimg(prev=>({
-                ...prev,
-                file:finalIMG,
-                fileUrl:URL.createObjectURL(finalIMG)
-            }));
-        }
-    },[finalIMG])
-
+        const url = URL.createObjectURL(finalIMG);
+        setPreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [finalIMG]);
 
    const checkStrength = pwd => {
     let score = 0;
@@ -171,7 +160,7 @@ export default function CpassEL() {
         return true;
         }
     const handleSubmit = async (evnt,imgHere) => {
-        toggleLoader(true)
+        if (fileURL) return;
         if (!email?.trim() || !Tusername?.trim()) {
             return toast.info("Please provide proper information");
         }
@@ -188,29 +177,29 @@ export default function CpassEL() {
         formData.delete("files")
         formData.append("email", email);
         formData.append("username", Tusername);
-        formData.append("avatar",imgHere); 
+        if (imgHere) formData.append("avatar", imgHere);
         formData.append("name",fname);
 
         // formData.forEach((value, key) => {
         //     console.log(`${key}:`, value);
         //     });
+        toggleLoader(true);
         try {
             let rkv = await fetch("/myServer/user/CreateUser",{
                 method:"POST",
                 body:formData
             })
-            let result = await rkv.json();
-            if (rkv.status === 403) {
-                toggleMiniTab("user")
-                setEstatus()
+            const result = await authResult(rkv);
+            if (rkv.status === 401 || rkv.status === 403) {
+                editSignup();
+                toggleMiniTab("user");
             }
             if (result.err) {
                 throw new Error(result.err)
             }
             toast.success(result.pass)
-            setEstatus()
-            setimg({file:null,
-                fileUrl:""})
+            resetSignup()
+            setIMG(null);
             toggleMiniTab("user")
             setTab("front")
         } catch (error) {
@@ -227,10 +216,10 @@ export default function CpassEL() {
                     <form action="" onSubmit={debounceSubmit("auth:register", event => handleSubmit(event, finalIMG), 500)}>
                         <LogoCom/>
                         <div className="inputDiv flex-col! h-20!  items-center!">
-                            <input type="file" onChange={(evnt)=>handleImg(evnt)} style={{display:"none"}} id="files" name="files" accept="image/*" multiple={false} />
+                            <input type="file" onChange={handleImg} style={{display:"none"}} id="files" name="files" accept="image/*" multiple={false} />
                             <label className="left-[35%]! top-13! cursor-pointer!" htmlFor="files"><ImageSearch className=" text-blue-500"/> Avatar</label>
                             <div onClick={()=> document.getElementById("files").click()}  className="imgDiv flex items-center justify-center h-13 w-13 rounded-full">
-                                <img src={myImage.fileUrl || "https://i.postimg.cc/jS1mc6X5/katana_Girl_Black_white.jpg"} className="h-12 w-12 rounded-full object-cover" alt="DP" />
+                                <img src={preview || "https://i.postimg.cc/jS1mc6X5/katana_Girl_Black_white.jpg"} className="h-12 w-12 rounded-full object-cover" alt="DP" />
                             </div>
                         </div>
                         <div className="inputDiv">
@@ -257,7 +246,7 @@ export default function CpassEL() {
                         </div>
                         <div className="inputDiv justify-between!">
                             <button className="text-btn w-25!" type="button" onClick={()=>toggleMiniTab("user")}>Back</button>
-                            <button type="submit" className="btn text-sm text-nowrap">{isTrue ? "Sgining" : "Sgin-up"}</button>
+                            <button type="submit" disabled={isTrue || !!fileURL} className="btn text-sm text-nowrap">{isTrue ? "Signing up…" : "Sign up"}</button>
                         </div>
                     </form>
                 </div>

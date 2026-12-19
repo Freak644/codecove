@@ -1,3 +1,4 @@
+import { avatarSrc } from "../../../utils/avatar.js";
 import { debounceClick } from "../../../utils/debounceFun.js";
 import { sessionFetch } from "../../../lib/session.js";
 import { interactionRequestId } from "../../../utils/interactionRequestId";
@@ -239,7 +240,7 @@ export default function CommentEl({ pID, scrollerRef }) {
                              {isEmoji ? <KeyBoardSvg/> : <SmileEmoji/>}
                         </div>
                         <div className="avtDiv rounded-full h-10 w-10 relative">
-                            <img src={avatar+"?size=40"} className="rounded-full" alt="" />
+                            <img src={avatarSrc(avatar)} className="rounded-full" alt="" />
                             <div className="h-2.5 w-2.5 bg-green-600 absolute right-0.5 bottom-px rounded-full"/>
                         </div>
                         <form action="" className="h-full w-8/10 flex items-center justify-center">

@@ -5,7 +5,8 @@ import { completeRequest } from "../../../Controllers/src/middleware/progressTra
 import { database } from "../../../Controllers/myConnectionFile.js";
 import geoip from 'geoip-lite';
 import { UAParser } from "ua-parser-js";
-import redis from "../../../Controllers/src/config/redis.js";
+import { engine } from "../../../Controllers/src/limits/runtime.js";
+import { reject, unavailable } from "../../../Controllers/src/limits/responses.js";
 import { emailQueue } from "../../../Controllers/src/queue/myQue.js";
 export const VerifyUserMail = async (rkv, rspo) => {
     const crntIP = rkv.userIp;
@@ -28,11 +29,9 @@ export const VerifyUserMail = async (rkv, rspo) => {
         if (!tokenData.user_id || !tokenData.providerAccount_id) {
             return rspo.status(400).send({ err: "Invalid merge request" });
         }
-        const cooldownKey = `oauth:merge-mail:${tokenData.user_id}`;
-        const reserved = await redis.set(cooldownKey, request_id, { NX: true, EX: 60 });
-        if (!reserved) return rspo.status(429).send({ err: "A verification email was recently requested" });
-        // console.log(uAresult)
-        //save the token is Database;
+        const decision = await engine.destination("merge", tokenData.user_id).catch(() => null);
+        if (!decision) return unavailable(rspo);
+        if (decision.kind !== "allowed") return reject(rspo, decision);
 
         await database.query(`INSERT INTO merge_request (request_id, user_id, ip) VALUE (?, ?, ?);`,
             [request_id, tokenData.user_id, crntIP]
@@ -81,7 +80,7 @@ export const VerifyUserMail = async (rkv, rspo) => {
 
         
     } catch (error) {
-        console.log(error.message)
+        console.warn("Merge failed", error.code || error.name)
         return rspo.status(400).json({err:"Unable to send verification email"})
     } finally {
         completeRequest(crntIP, crntAPI);

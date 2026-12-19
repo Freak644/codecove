@@ -3,7 +3,8 @@ import {envGoogle} from '../../lib/arctic.js';
 import { handleOAuthLogin } from './authService.js';
 import {Encrypt} from '../../utils/Encryption.js'
 import { completeRequest } from '../../Controllers/src/middleware/progressTracker.js';
-import redis from '../../Controllers/src/config/redis.js';
+import { engine } from "../../Controllers/src/limits/runtime.js";
+import { reject, unavailable } from "../../Controllers/src/limits/responses.js";
 import { NewOAuthAc, OAuthLogin } from './handleOAuth.js';
 
 export const googleCallBackHandler = async (rkv, rspo) => {
@@ -45,41 +46,21 @@ export const googleCallBackHandler = async (rkv, rspo) => {
       await OAuthLogin(rkv, rspo, OAuthInfo);
       return rspo.redirect(process.env.FRONTEND_URL);
     }
-    //check for cooldown
-    const key = `isCoolDown:${authData.email}`
-    let isCoolDown = await redis.exists(key);
-    // console.log(isCoolDown)
+    if (OAuthInfo.code === 302) {
+        const decision = await engine.destination("oauthLink", OAuthInfo.user_id).catch(() => null);
+        if (!decision) return unavailable(rspo);
+        if (decision.kind !== "allowed") return reject(rspo, decision);
 
-    let ttl = await redis.ttl(key); // getting time left
+        const { user_id, username, avatar, provider_name } = OAuthInfo;
+        const token = jwt.sign({ ...authData, user_id, username, provider_name, accountAv: avatar },
+            process.env.jwt_sec, { expiresIn: "6m" });
+        rspo.cookie("myMergeData", await Encrypt(token), {
+            httpOnly: true, secure: true, sameSite: "lax", maxAge: 6 * 60 * 1000,
+        });
+        return rspo.redirect(process.env.FRONTEND_URL + "userfound");
+    }
 
-    if (OAuthInfo.code === 302 && !isCoolDown) { // same userData in token don't pass it to frontEnd
-          let {user_id, username, avatar, provider_name } = OAuthInfo;
-          let authToken = jwt.sign({...authData, user_id, username, provider_name,accountAv:avatar},process.env.jwt_sec, {expiresIn:"6m"});
-          let encryptedToken = await Encrypt(authToken);
-          
-          rspo.cookie("myMergeData",encryptedToken,{
-            httpOnly:true,
-            secure:true,
-            maxAge:6 * 60 * 1000 // 6m
-          });
-          
-                
-          //setting is coolDown 
-          await redis.set(key,"1",{
-            EX:361
-          })
-          
-          
-          return rspo.redirect(
-            `${process.env.FRONTEND_URL}userfound`
-          )
-    } else if (OAuthInfo.code === 302) {
-          let timeLeft = Math.ceil(ttl / 60);
-          return rspo.redirect(
-          `${process.env.FRONTEND_URL}?err="This action is on cooldown. Please try again in ${timeLeft} minutes."`);
-    } 
-
-      if (OAuthInfo.code === 404) {
+    if (OAuthInfo.code === 404) {
         
         let username = authData.email.split("@")[0];
 

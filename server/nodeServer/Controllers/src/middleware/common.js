@@ -1,10 +1,8 @@
 import { checkRequest } from "./progressTracker.js";
-import { attachIP } from "../../../lib/ipReader.js";
 
-// Shared observability/IP context only. Rate limits are attached explicitly
-// per route so public IP limits and authenticated user limits stay separate.
+
+// IP resolution and the network budget run once before cookie parsing.
 export const commonStack = [
-    attachIP,
     checkRequest,
     function validateQuery(req, res, next) {
         res.set("Cache-Control", "private, no-store");

@@ -1,5 +1,6 @@
+import { avatarSrc, profileAvatarSize } from "../../utils/avatar.js";
 import { debounceClick, debounceSubmit } from "../../utils/debounceFun.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { BadgeCheck, Camera, Link as Chain, Mail, MapPin, Pencil, Plus, UserPlus, Users, X } from "lucide-react";
 import { toast } from "react-toastify";
@@ -46,7 +47,18 @@ function Avatar({ user, own, patch }) {
     const { setURL, setIMG, finalIMG } = mngCrop();
     const [uploading, setUploading] = useState(false);
     const pending = useRef(false);
-    const [version, refresh] = useState(0);
+    const container = useRef(null);
+    const [size, setSize] = useState(null);
+
+    useLayoutEffect(() => {
+        const element = container.current;
+        const measure = () => setSize(profileAvatarSize(element.clientWidth));
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
     function choose(event) {
         const file = event.target.files[0];
         event.target.value = "";
@@ -65,11 +77,10 @@ function Avatar({ user, own, patch }) {
         setUploading(true);
         request("writeUser/changeDP", { method:"PUT", body }).then(result => {
             patch({ avatar:result.avatar });
-            refresh(Date.now());
         }).catch(err => toast.error(err.message)).finally(() => setUploading(false));
     }, [finalIMG, own, patch, setIMG]);
-    return <div className="lab-avatar">
-        <img alt={user.username} src={version ? user.avatar + "?v=" + version : user.avatar}/>
+    return <div className="lab-avatar" ref={container}>
+        <img alt={user.username} src={size ? avatarSrc(user.avatar, size) : undefined}/>
         {own && <><input hidden type="file" ref={input} accept="image/jpeg,image/png,image/webp,image/avif" onChange={choose}/>
             <button disabled={uploading} aria-label="Change profile photo" onClick={() => input.current.click()}><Camera size={18}/></button></>}
     </div>;

@@ -1,31 +1,38 @@
+import { StartupError } from "./startupError.js";
 import { isIP } from "node:net";
 
-const normalizeIP = (value) => {
-    if (typeof value !== "string") return null;
-
-    let ip = value.trim();
-    if (ip.startsWith("::ffff:")) {
-        ip = ip.slice(7);
+export function normalizeIP(value) {
+    if (isIP(value) === 4) return value;
+    if (isIP(value) !== 6 || value.includes("%")) return null;
+    const canonical = new URL("http://[" + value + "]/").hostname.slice(1, -1);
+    if (canonical.startsWith("::ffff:")) {
+        return canonical.slice(7).split(":").flatMap(part => {
+            const word = parseInt(part, 16);
+            return [word >> 8, word & 255];
+        }).join(".");
     }
-    if (ip === "::1") {
-        ip = "127.0.0.1";
-    }
+    return canonical;
+}
 
-    return isIP(ip) ? ip : null;
-};
+const proxies = (process.env.TRUSTED_PROXY_IPS || "").split(",").map(x => x.trim()).filter(Boolean);
+if (proxies.some(ip => !normalizeIP(ip)) || (process.env.NODE_ENV === "production" && !proxies.length)) {
+    throw new StartupError("Configure TRUSTED_PROXY_IPS with exact reverse proxy addresses");
+}
+const trusted = new Set(proxies.map(normalizeIP));
+export function trustProxy(address, index) {
+    return index === 0 && trusted.has(normalizeIP(address));
+}
 
-/**
- * Uses Express's req.ip, which is derived from the trusted proxy chain.
- * Nginx must overwrite X-Forwarded-For with the Cloudflare client IP
- * (or its direct remote address for local development) before forwarding
- * to Vite. Express trust proxy is configured to one hop in myApp.js.
- */
-export const attachIP = (req, res, next) => {
-  const clientIP =
-  normalizeIP(req.ip) ||
-  normalizeIP(req.socket?.remoteAddress) ||
-  "0.0.0.0";
-  
-  req.userIp = clientIP;
-  next();
-};
+export function resolveIP(req) {
+    const peer = req.socket.remoteAddress;
+    const forwarded = req.headers["x-forwarded-for"];
+    if (trustProxy(peer, 0) && typeof forwarded === "string") return normalizeIP(forwarded);
+    if (process.env.NODE_ENV === "production") return null;
+    return normalizeIP(peer);
+}
+
+export function attachIP(req, res, next) {
+    req.userIp = resolveIP(req);
+    if (!req.userIp) return res.status(400).json({ err: "Invalid client address." });
+    next();
+}

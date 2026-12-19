@@ -1,3 +1,4 @@
+import { registrationKeys } from "../../Controllers/src/limits/verification.js";
 import { database } from '../../Controllers/myConnectionFile.js';
 import { withTransaction } from "../../Controllers/withTransaction.js";
 import bcrypt from 'bcrypt';
@@ -34,7 +35,7 @@ export const CreateUser = async (rkv, rspo) => {
         typeof username !== "string" || username.length > 50 || typeof password !== "string") {
       return rspo.status(400).json({ err: "Invalid registration fields." });
     }
-    const proofKey = `emailVerified:${rkv.sessionID}:${email}`;
+    const [, proofKey] = registrationKeys(rkv.sessionID, email);
     const isValid = rkv.session.registrationEmail === email && await redis.exists(proofKey);
     if (!isValid) {
       return rspo.status(401).send({err:"Your Email Verification is not Valid Or Expired"})
@@ -151,7 +152,7 @@ export const CreateUser = async (rkv, rspo) => {
       await redis.sAdd("all:usernames",username);
       await redis.sAdd("all:emails",email)
     } catch (error) {
-      console.error("Failed to cache registered user", error.message);
+      console.error("Failed to cache registered user", error.code || error.name);
     }
 
     // Optional: send welcome email
@@ -166,7 +167,7 @@ export const CreateUser = async (rkv, rspo) => {
   } catch (error) {
     // anything fails after saving, delete the file
     
-    console.log(error.message)
+    console.error("Registration failed", error.code || error.name)
     if (rkv.file) {
       
       try { fs.unlinkSync(filePath); } catch (err) { console.error(err) };

@@ -1,6 +1,9 @@
+import { anonymousLimiter } from "../../Controllers/rateLimits.js";
+import { unavailable, reject } from "../../Controllers/src/limits/responses.js";
+import { observe } from "../../Controllers/src/limits/metrics.js";
 import { completeRequest } from "../../Controllers/src/middleware/progressTracker.js";
 import { CrntUser } from "../getUsers/userInfo/getCurrentUserdata.js";
-import { activeSession, renewSession } from "./activeSession.js";
+import { activeSession, logoutIdentity, renewSession } from "./activeSession.js";
 import { api, accessSeconds, nowSeconds } from "./accessTokens.js";
 
 function lifetime(claims) {
@@ -9,43 +12,50 @@ function lifetime(claims) {
     return { expiresIn, renewable: claims.exp - claims.iat === accessSeconds };
 }
 
-async function browserSession(req, res) {
+async function browserSession(req, allowLogout) {
     if (req.cookies?.myAuthToken) {
         const claims = await activeSession(req.cookies.myAuthToken, api, req.userIp);
         if (claims) return claims;
     }
-    return null;
+    return allowLogout ? logoutIdentity(req) : null;
 }
 function complete(req) {
     completeRequest(req.userIp, req.originalUrl.split("?")[0]);
 }
-export async function Auth(req, res, next) {
+export const Auth = (req, res, next) => authenticate(req, res, next, false);
+export const logoutAuth = (req, res, next) => authenticate(req, res, next, true);
+
+async function authenticate(req, res, next, allowLogout) {
+    const started = performance.now();
     try {
-        const claims = await browserSession(req, res);
+        const claims = await browserSession(req, allowLogout);
+        observe("authentication", started);
         if (res.destroyed || res.writableEnded) return;
         if (claims) {
             req.authData = claims;
             return next();
         }
         complete(req);
-        return res.set("X-Session-Status", "required").status(401).json({ err: "Please login" });
+        return anonymousLimiter(req, res, () => {
+            if (req.route.path === "/checkAuth") return res.status(401).json({ loggedIn: true, details: "Please login" });
+            return res.set("X-Session-Status", "required").status(401).json({ err: "Please login" });
+        });
     } catch {
         if (res.destroyed || res.writableEnded) return;
         complete(req);
-        return res.status(503).json({ err: "Session service unavailable" });
+        return unavailable(res);
     }
 }
 export async function checkAuth(req, res) {
     res.set("Cache-Control", "private, no-store");
     try {
-        const claims = await browserSession(req, res);
-        if (!claims) return res.status(401).json({ loggedIn: true, details: "Please login" });
+        const claims = req.authData;
         const userInfo = await CrntUser(claims.user_id);
-        if (userInfo.err) return res.status(503).json({ loggedIn: true, details: "User unavailable" });
+        if (userInfo.err) return unavailable(res);
         // Keep the existing web client's response convention.
         return res.status(201).json({ loggedIn: false, userInfo, ...lifetime(claims) });
     } catch {
-        return res.status(503).json({ loggedIn: true, details: "Session service unavailable" });
+        return unavailable(res);
     } finally { complete(req); }
 }
 
@@ -67,11 +77,12 @@ export async function refreshSession(req, res) {
         if (Object.keys(req.query).length) return res.status(400).json({ err: "Unexpected refresh parameters." });
         const claims = await renewSession(req, res);
         if (res.destroyed || res.writableEnded) return;
+        if (claims?.denied) return reject(res, claims.denied);
         // A stale response must never clear cookies another tab has just rotated.
         if (!claims) return res.status(401).json({ err: "Session expired. Please sign in." });
         return res.json({ user_id: claims.user_id, ...lifetime(claims) });
     } catch {
         if (res.destroyed || res.writableEnded) return;
-        return res.status(503).json({ err: "Session service unavailable" });
+        return unavailable(res);
     } finally { complete(req); }
 }

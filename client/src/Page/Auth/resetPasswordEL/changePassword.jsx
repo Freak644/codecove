@@ -1,3 +1,4 @@
+import { authResult } from "../../../lib/authResponse.js";
 import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useState } from "react";
 import { Loader } from "../../../lib/loader";
@@ -112,7 +113,7 @@ export default function ChangePassword({toggle}) {
                 method:"PATCH",
                 body:JSON.stringify({pass,conPass,token})
             })
-            let result = await rqst.json();
+            const result = await authResult(rqst);
             if (result.err) {
                 throw new Error(result.err)
             }

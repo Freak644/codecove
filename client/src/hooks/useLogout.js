@@ -1,10 +1,15 @@
+import { toast } from "react-toastify";
+import { authResult } from "../lib/authResponse.js";
 import { sessionFetch } from "../lib/session.js";
 import { debounceClick } from "../utils/debounceFun.js";
 
 export const handleLogoutGlobal = debounceClick("auth:logout", async () => {
-    const rqst = await sessionFetch("/myServer/user/Logout", { method: "POST" });
-    const result = await rqst.json();
-    if (result.pass) {
-        location.reload();
+    try {
+        const response = await sessionFetch("/myServer/user/Logout", { method: "POST" });
+        const result = await authResult(response);
+        if (result.pass) location.reload();
+        else toast.error(result.err || "Could not log out.");
+    } catch {
+        toast.error("Logout unavailable. Please try again later.");
     }
 });

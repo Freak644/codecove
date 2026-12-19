@@ -1,3 +1,4 @@
+import { avatarSrc } from "../../../utils/avatar.js";
 import { runAction } from "../../../utils/debounceFun.js";
 import { sessionFetch } from "../../../lib/session.js";
 import { useEffect, useRef, useState } from "react";
@@ -104,7 +105,7 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                             <Link className="flex items-start" to={`/Lab/${username}`} state={{ surface: "detail", sourcePostId: post_id, sourceCommentId: commentID }}>
                                 <img
                                     loading="lazy"
-                                    src={avatar+"?size=34"}
+                                    src={avatarSrc(avatar)}
                                     className="h-8.5 w-8.5 rounded-full shrink-0"
                                     alt=""
                                 />

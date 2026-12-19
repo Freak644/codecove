@@ -1,3 +1,4 @@
+import { avatarSrc } from "../../../utils/avatar.js";
 import { debounceClick } from "../../../utils/debounceFun.js";
 import { PostActionButton } from "../../DashboardLayout/miniCom/PostActions";
 import { useRef, useState } from "react";
@@ -56,7 +57,7 @@ export default function PostPreview({ post, onTag, onUpdate }) {
     return <article className={'ex-card ex-' + type}>
         <div className="ex-byline">
             <Link to={'/Lab/' + encodeURIComponent(username)} state={{ surface: "explore", sourcePostId: id }} className="ex-author">
-                <span className="ex-avatar">{ownerName?.[0]}{post.avatar && <img src={post.avatar + "?size=36"} alt="" loading="lazy" onError={event => {event.currentTarget.hidden = true;}} />}</span>
+                <span className="ex-avatar">{ownerName?.[0]}{post.avatar && <img src={avatarSrc(post.avatar)} alt="" loading="lazy" onError={event => {event.currentTarget.hidden = true;}} />}</span>
                 <span><strong>{ownerName}{Boolean(post.verified) && <BadgeCheck size={14} aria-label="Verified" />}</strong>
                     <small>@{username} · <time dateTime={created_at}>{age(created_at)}</time></small>
                 </span>

@@ -2,6 +2,7 @@ import { jsonBody, noBody, text, flag, identifier, optional, requireMultipart } 
 import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
 import {
+    logoutLimiter,
     passwordChangeIpLimiter,
     passwordRecoveryIpLimiter,
     publicReadIpLimiter,
@@ -16,7 +17,7 @@ import { loggedMeOut } from "../../../API/Login/userSession.js";
 import { ActivityInfo } from "../../../API/Login/getSessionInfo.js";
 import { changePassSecure } from "../../../API/Secure/SecureAccount.js";
 import { verification, resetPassword } from "../../../API/Secure/userVerification/verificationAPI.js";
-import { Auth } from "../../../API/Login/tokenChecker.js";
+import { Auth, logoutAuth } from "../../../API/Login/tokenChecker.js";
 import { getUserinfo } from "../../../API/getUsers/prifileAPIs.js";
 import { profileOpen } from "../../../API/editProfileAPIs/profileOpen.js";
 import { followAPI } from "../../../API/editProfileAPIs/followUnfollow.js";
@@ -41,7 +42,7 @@ userRoutes.patch("/ForgotPassword/reset", ...commonStack, passwordRecoveryIpLimi
 userRoutes.get("/userFound", ...commonStack, publicReadIpLimiter, MergeRequestData);
 
 // Authenticated endpoints: Auth must run before the user-based limiter.
-userRoutes.post("/Logout", ...commonStack, Auth, userWriteLimiter, noBody, loggedMeOut);
+userRoutes.post("/Logout", ...commonStack, logoutAuth, logoutLimiter, noBody, loggedMeOut);
 userRoutes.patch("/upDatePass", ...commonStack, passwordChangeIpLimiter, jsonBody({ basePass: text, token: text }), changePassSecure);
 userRoutes.get("/searchUsers", ...commonStack, Auth, userReadLimiter, findUsers);
 

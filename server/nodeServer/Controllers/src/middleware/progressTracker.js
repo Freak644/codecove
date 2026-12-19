@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 /**
  * Request lifecycle tracking only.
- * Rate limiting belongs in the Redis-backed express-rate-limit middleware.
+ * The limiter emits aggregate counters separately.
  * This middleware deliberately does not block by IP, add duplicate-request
  * locks, or impose a second overlapping rate limit.
  */
@@ -17,6 +17,7 @@ export const checkRequest = (req, res, next) => {
     const logCompletion = (outcome) => {
         if (logged) return;
         logged = true;
+        if ((process.env.NODE_ENV === "production" || [401, 429, 503].includes(res.statusCode)) && Math.random() >= 0.01) return;
 
         const durationMs =
             Number(process.hrtime.bigint() - startedAt) / 1_000_000;

@@ -23,6 +23,7 @@ import socket from "../utils/socket";
 import useViewportFix from "../hooks/viewPort";
 import useSocketManager from "../hooks/useSocket";
 import useAuthCheck from "../hooks/useAuthCheck";
+import { handleLogoutGlobal } from "../hooks/useLogout";
 import useRouteCheck from "../hooks/useRouteCheck";
 
 import '../assets/style/paseTwo.css';
@@ -40,7 +41,7 @@ export default function MyApp() {
   const { toggleTheme } = useThemeStore();
   const currentTheme = localStorage.getItem("theme") || "dark-white";
 
-  const { isLogin, isAuth, unavailable } = useAuthCheck(toggleTheme, currentTheme);
+  const { isLogin, isAuth, unavailable, notice, retryAuth } = useAuthCheck(toggleTheme, currentTheme);
 
   const { isTrue, toggleLoader } = Loader();
 
@@ -50,12 +51,7 @@ export default function MyApp() {
   const uID = UnivuUserInfo((stat) => stat.userInfo?.user_id);
   useSocketManager(socket, uID);
 
-  const { fileURL } = mngCrop();
-  const [isCropping, setCropping] = useState(false);
-
-  useEffect(() => {
-    setCropping(fileURL?.length > 1);
-  }, [fileURL]);
+  const { fileURL, cropLoading, setURL } = mngCrop();
 
   const [windowHeader, setHeader] = useState(true);
 
@@ -66,7 +62,7 @@ export default function MyApp() {
 
   return (
     <>
-      {isTrue && <LoaderEL />}
+      {(isTrue || cropLoading) && <LoaderEL />}
 
       {windowHeader && !isLogin && !isChecking && <Suspense fallback={<WindowHeaderSkeleton/>}>
           <WindowHerder/>
@@ -78,20 +74,28 @@ export default function MyApp() {
             <MenuEL />
         </Suspense>}
 
-      {isCropping && (
-            <Suspense fallback={<div className="miniLoader"/>}>
-                <CropperEL prevImg={fileURL} />
-            </Suspense>
-        )}
+      {fileURL && (
+        <Suspense fallback={
+          <div className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/80 backdrop-blur-md">
+            <span role="status" className="miniLoader"><span className="sr-only">Loading cropper…</span></span>
+            <button type="button" className="text-skin-text" onClick={() => setURL(null)}>Cancel</button>
+          </div>
+        }>
+          <CropperEL key={fileURL} prevImg={fileURL} />
+        </Suspense>
+      )}
 
       {!isLogin && !isChecking && <Suspense fallback={null}>
         <AbsoluteMenu />
       </Suspense>}
 
-      {unavailable && !isChecking && (
-        <p className="grid min-h-dvh place-items-center text-skin-text" role="status">
-          Checking your session again shortly…
-        </p>
+      {notice && !isChecking && (
+        <div className={unavailable ? "grid min-h-dvh place-items-center text-skin-text" : "fixed inset-x-0 bottom-2 z-50 text-center text-skin-text"} role="status">
+          <span className="rounded-lg bg-black/80 p-3">{notice}
+            <button type="button" className="ml-3 underline" onClick={retryAuth}>Retry</button>
+            {unavailable && <button type="button" className="ml-3 underline" onClick={handleLogoutGlobal}>Log out</button>}
+          </span>
+        </div>
       )}
 
       {isLogin && !isAuth && !isChecking && (

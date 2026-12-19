@@ -1,6 +1,8 @@
+import { browserDevice } from "./browserDevice.js";
+import { engine } from "../../Controllers/src/limits/runtime.js";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../Controllers/withTransaction.js";
-import { api, cookieOptions, deviceId, newRefresh, nowSeconds, sessionSeconds, signAccess, validRefresh, verifyAccess } from "./accessTokens.js";
+import { api, cookieOptions, newRefresh, nowSeconds, readRefresh, sessionSeconds, signAccess, validRefresh, verifyAccess } from "./accessTokens.js";
 import { cacheSession, cachedSession, recentlyCached } from "./sessionStore.js";
 
 const select = `SELECT s.user_id,s.session_id,s.revoked,s.ip,s.browser,s.os,s.device_type,
@@ -13,8 +15,8 @@ function setAccess(res, access) {
 }
 
 export async function issueSession(req, res, userId, sessionId) {
-    const device = deviceId(req.body?.device_id || req.session?.loginDeviceId);
-    const refresh = newRefresh(sessionId);
+    const device = await browserDevice(req, res);
+    const refresh = await newRefresh(sessionId);
     const expires = nowSeconds() + sessionSeconds;
     const access = await withTransaction(database, async db => {
         const [[session]] = await db.execute("SELECT user_id,revoked FROM user_sessions WHERE session_id=? FOR UPDATE", [sessionId]);
@@ -34,14 +36,31 @@ export async function activeSession(cookie, audience = api, ip) {
     const access = await verifyAccess(cookie, audience);
     if (!access) return null;
     if (access.legacy) return null;
-    return await recentlyCached(access.claims) ? access.claims : null;
+    const cached = await cachedSession(access.claims.session_id);
+    if (!cached || cached.user_id !== access.claims.user_id || cached.device_id !== access.claims.device_id) return null;
+    return { ...access.claims, verifiedDevice: cached.verifiedDevice };
+}
+
+// Logout may need to revoke a still-valid session after its access cookie
+// expired during a restriction. Never issue or rotate tokens on this path.
+export async function logoutIdentity(req) {
+    const credential = await readRefresh(req.cookies?.myRefreshToken);
+    if (!credential) return null;
+    const { sessionId, secret } = credential;
+    const cached = await cachedSession(sessionId);
+    if (!cached) return null;
+    const [[row]] = await database.execute(select, [sessionId]);
+    if (!row || Number(row.revoked) || row.session_id !== sessionId || row.user_id !== cached.user_id ||
+        row.device_id !== cached.device_id || Number(row.expires_at) <= nowSeconds() ||
+        !validRefresh(secret, row.refresh_token_hash)) return null;
+    return { user_id: row.user_id, session_id: sessionId };
 }
 
 export async function renewSession(req, res) {
-    const match = /^([\w-]{21})\.([\w-]{43})$/.exec(req.cookies?.myRefreshToken || "");
-    if (!match) return null;
-    const [, sessionId, secret] = match;
-    // Avoid holding a connection or a row lock while waiting for Redis.
+    const credential = await readRefresh(req.cookies?.myRefreshToken);
+    if (!credential) return null;
+    const { sessionId, secret } = credential;
+    // Discard unknown sessions before acquiring a row lock.
     const cached = await cachedSession(sessionId);
     if (!cached || req.aborted || res.destroyed || res.writableEnded) return null;
     const access = await withTransaction(database, async db => {
@@ -54,11 +73,15 @@ export async function renewSession(req, res) {
         if (!row || row.session_id !== sessionId || row.user_id !== cached.user_id ||
             row.device_id !== cached.device_id || Number(row.expires_at) <= nowSeconds() ||
             !validRefresh(secret, row.refresh_token_hash) || req.aborted || res.destroyed || res.writableEnded) return null;
-        const refresh = newRefresh(row.session_id);
+        // Verify the one-time secret before consulting any account-specific policy.
+        const decision = await engine.account(row, "refresh");
+        if (decision.kind !== "allowed") return { denied: decision };
+        const refresh = await newRefresh(row.session_id);
         await db.execute("UPDATE session_credentials SET refresh_token_hash=? WHERE session_id=?", [refresh.hash, row.session_id]);
         const access = await signAccess(row);
         return { ...access, row, refresh };
     });
+    if (access?.denied) return access;
     if (!access || !await recentlyCached(access.claims) || res.destroyed || res.writableEnded) return null;
     res.cookie("myRefreshToken", access.refresh.cookie, { ...cookieOptions, maxAge: Math.max(0, (Number(access.row.expires_at) - nowSeconds()) * 1000) });
     setAccess(res, access);

@@ -1,0 +1,10 @@
+{
+    "chatRead": {
+        "session": { "capacity": 120, "refillPerMinute": 120, "cost": 1 },
+        "user": { "capacity": 300, "refillPerMinute": 300, "cost": 1 }
+    },
+    "chatSocket": {
+        "session": { "capacity": 20, "refillPerMinute": 20, "cost": 1 },
+        "user": { "capacity": 60, "refillPerMinute": 60, "cost": 1 }
+    }
+}

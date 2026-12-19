@@ -41,7 +41,6 @@ writePost.post(
     "/CreatePost",
     ...commonStack,
     Auth,
-    userWriteLimiter,
     userUploadLimiter,
     withPostUpload(CreatePost)
 );

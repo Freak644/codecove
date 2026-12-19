@@ -4,6 +4,7 @@ from collections.abc import AsyncGenerator
 import logging 
 from fastapi import FastAPI
 from src.database.mongodb import mongodb
+from src.security.chat_auth import auth_lifespan
 
 logger = logging.getLogger(__name__);
 
@@ -17,7 +18,8 @@ async def lifespan(myApp: FastAPI) -> AsyncGenerator[None, None]:
         
         logger.info("Application resources initialized")
         
-        yield
+        async with auth_lifespan(myApp):
+            yield
     finally:
         logger.info("Shutting down the EchoNexy Python Server")
         

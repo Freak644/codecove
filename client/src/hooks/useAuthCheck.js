@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { UnivuUserInfo, univPostStore } from "../lib/basicUserinfo";
-import { session } from "../lib/session";
+import { session, retryDelay } from "../lib/session";
 import socket from "../utils/socket";
 
 export default function useAuthCheck(toggleTheme, currentTheme) {
     const [status, setStatus] = useState("checking");
+    const [notice, setNotice] = useState("");
+    const [attempt, setAttempt] = useState(0);
     useEffect(() => { toggleTheme(currentTheme); }, [toggleTheme, currentTheme]);
 
     useEffect(() => {
         let timer;
         let stopped = false;
-        let retry = 5;
+        let failures = 0;
+        let paused = false;
         let checking = false;
 
         function schedule(delay) {
@@ -19,7 +22,7 @@ export default function useAuthCheck(toggleTheme, currentTheme) {
         }
 
         async function check() {
-            if (checking || stopped) return;
+            if (checking || stopped || paused) return;
             checking = true;
             try {
                 await session.sync();
@@ -27,8 +30,13 @@ export default function useAuthCheck(toggleTheme, currentTheme) {
                 if (stopped) return;
                 // Keep the open page and any unsaved work during a temporary outage.
                 if (!UnivuUserInfo.getState().userInfo?.user_id) setStatus("unavailable");
-                schedule(Math.max(retry, error.retryAfter || 0) * 1000);
-                retry = Math.min(retry * 2, 60);
+                const delay = retryDelay(error, ++failures);
+                paused = !Number.isFinite(delay);
+                const reason = error.status === 403 ? "Session check denied."
+                    : error.code === "ACCOUNT_TEMPORARILY_BLOCKED" ? "Account temporarily restricted."
+                    : error.status === 429 ? "Too many session checks." : "Session service unavailable.";
+                setNotice(reason + (paused ? "" : " Checking again in " + Math.ceil(delay / 1000) + "s."));
+                schedule(delay);
             } finally {
                 checking = false;
             }
@@ -40,7 +48,9 @@ export default function useAuthCheck(toggleTheme, currentTheme) {
                 window.location.reload();
                 return;
             }
-            retry = 5;
+            failures = 0;
+            paused = false;
+            setNotice("");
             setInfo(user || {});
             if (!user) univPostStore.getState().clearPosts();
             setStatus(user ? "signedIn" : "signedOut");
@@ -52,7 +62,7 @@ export default function useAuthCheck(toggleTheme, currentTheme) {
             if (!document.hidden && session.remaining() <= 0) void check();
         }
         function disconnected(reason) {
-            if (reason === "io server disconnect") void check();
+            if (reason === "io server disconnect") resume();
         }
         socket.on("disconnect", disconnected);
         document.addEventListener("visibilitychange", resume);
@@ -66,7 +76,7 @@ export default function useAuthCheck(toggleTheme, currentTheme) {
             document.removeEventListener("visibilitychange", resume);
             window.removeEventListener("online", resume);
         };
-    }, []);
+    }, [attempt]);
 
-    return { isLogin: status !== "signedIn", isAuth: status !== "signedOut", unavailable: status === "unavailable" };
+    return { isLogin: status !== "signedIn", isAuth: status !== "signedOut", unavailable: status === "unavailable", notice, retryAuth: () => setAttempt(n => n + 1) };
 }

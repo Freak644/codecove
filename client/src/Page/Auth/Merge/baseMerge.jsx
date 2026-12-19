@@ -1,3 +1,4 @@
+import { authResult } from "../../../lib/authResponse.js";
 import { useEffect, useState } from "react";
 import CompAnim from "../../../assets/animations/compAnimation";
 import HomePage from "./homePage";
@@ -22,7 +23,7 @@ export default function MeargeBasse() {
     const getUserData = async ()=> {
         try {
             let rkv = await fetch("/myServer/user/userFound");
-            let result = await rkv.json();
+            const result = await authResult(rkv);
           
             if (result.err) {
                 throw new Error(result.err);

@@ -16,9 +16,24 @@ export function deviceId(value) {
 }
 
 export const refreshDigest = secret => createHash("sha256").update(secret).digest("hex");
-export function newRefresh(sessionId) {
+const refreshPurpose = "echonexy:myRefreshToken:v1";
+export async function newRefresh(sessionId) {
+    if (typeof sessionId !== "string" || !/^[\w-]{21}$/.test(sessionId)) throw new Error("Invalid session ID");
     const secret = randomBytes(32).toString("base64url");
-    return { cookie: sessionId + "." + secret, hash: refreshDigest(secret) };
+    const cookie = await Encrypt(sessionId + "." + secret, refreshPurpose);
+    return { cookie, hash: refreshDigest(secret) };
+}
+
+// Authenticate the entire cookie before using its session ID for any lookup.
+export async function readRefresh(cookie) {
+    if (typeof cookie !== "string" || cookie.length > 256) return null;
+    try {
+        const value = await Decrypt(cookie, refreshPurpose);
+        const match = /^([\w-]{21})\.([\w-]{43})$/.exec(value);
+        return match ? { sessionId: match[1], secret: match[2] } : null;
+    } catch {
+        return null;
+    }
 }
 export function validRefresh(secret, expected) {
     return typeof expected === "string" && /^[a-f0-9]{64}$/.test(expected) &&
@@ -30,7 +45,7 @@ export async function signAccess(row) {
     const claims = { user_id: row.user_id, session_id: row.session_id, device_id: row.device_id,
         iss: issuer, aud: [api, chat], iat: now, exp };
     const signed = jwt.sign(claims, process.env.jwt_sec, { algorithm: "HS256" });
-    return { claims, signed, cookie: await Encrypt(signed) };
+    return { claims, cookie: await Encrypt(signed) };
 }
 export async function verifyAccess(cookie, audience) {
     if (typeof cookie !== "string" || cookie.length > 8192 || !/^[\da-f]{24}:(?:[\da-f]{2})+:[\da-f]{32}$/i.test(cookie)) return null;
@@ -43,7 +58,7 @@ export async function verifyAccess(cookie, audience) {
         const legacy = claims.iss === undefined && claims.aud === undefined && claims.device_id === undefined;
         if (!legacy && (claims.iss !== issuer || !Array.isArray(claims.aud) || !claims.aud.includes(audience) ||
             typeof claims.device_id !== "string" || claims.iat > nowSeconds() + 5 || claims.exp <= claims.iat || claims.exp - claims.iat > accessSeconds)) return null;
-        return { signed, claims, legacy };
+        return { claims, legacy };
     } catch {
         return null;
     }

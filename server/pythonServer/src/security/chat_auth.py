@@ -8,7 +8,9 @@ from dataclasses import dataclass
 import jwt
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
-from redis.asyncio import Redis
+from pathlib import Path
+from urllib.parse import unquote
+from .enforcement import chat_request, configure, digest, network, restricted, verify_account, UNAVAILABLE
 from redis.exceptions import RedisError
 
 router = APIRouter(prefix='/chat')
@@ -30,8 +32,8 @@ async def auth_lifespan(app):
     app.state.auth_secret = os.environ['jwt_sec']
     if not app.state.auth_secret:
         raise ValueError('Missing JWT secret')
-    client = Redis.from_url(os.environ['AUTH_REDIS_URL'], decode_responses=True,
-                            max_connections=50, socket_timeout=2, socket_connect_timeout=2)
+    client = configure(app)
+    app.state.message_limit = client.register_script(Path(__file__).with_name("chat_message.lua").read_text())
     app.state.auth_redis = client
     try:
         await client.ping()
@@ -40,6 +42,8 @@ async def auth_lifespan(app):
         await client.aclose()
 
 async def authenticate(app, cookie):
+    if isinstance(cookie, str) and len(cookie) <= 8192:
+        cookie = unquote(cookie)
     if not isinstance(cookie, str) or len(cookie)>8192 or not re.fullmatch(r'[0-9a-fA-F]{24}:(?:[0-9a-fA-F]{2})+:[0-9a-fA-F]{32}', cookie):
         raise HTTPException(401, 'Invalid token')
     try:
@@ -61,45 +65,46 @@ async def authenticate(app, cookie):
 async def verify_session(app, identity):
     if identity.exp <= time.time():
         raise HTTPException(401, 'Token expired')
+    if await verify_account(app, identity) <= time.time():
+        raise HTTPException(401, "Session revoked")
+
+
+async def identify(connection):
+    await network(connection)
     try:
-        uid, sid, device, expiry = await app.state.auth_redis.hmget(
-            f'auth:session:{identity.session_id}', 'user_id','session_id','device_id','expires_at')
-    except RedisError:
-        raise HTTPException(503, 'Session service unavailable') from None
-    if (uid,sid,device)!=(identity.user_id,identity.session_id,identity.device_id) or not expiry or int(expiry)<=time.time():
-        raise HTTPException(401, 'Session revoked')
+        identity = await authenticate(connection.app, connection.cookies.get("myAuthToken"))
+        policy = "chatSocket" if isinstance(connection, WebSocket) else "chatRead"
+        await chat_request(connection.app, identity, policy)
+        return identity
+    except HTTPException as error:
+        if error.status_code == 401:
+            await network(connection, "anonymous")
+        raise
+
 
 async def check_auth(request: Request):
-    return await authenticate(request.app, request.cookies.get('myAuthToken'))
+    return await identify(request)
 
-# Atomic token bucket: burst 3, refill 1/s, 20 rejected attempts in 60s -> 1h block.
-RATE = '''
-local blocked=redis.call('TTL',KEYS[3])
-if blocked>=0 then return {0,math.max(1,blocked)} end
-local t=redis.call('TIME'); local now=tonumber(t[1])*1000+math.floor(tonumber(t[2])/1000)
-local v=redis.call('HMGET',KEYS[1],'tokens','at')
-local tokens=math.min(3,tonumber(v[1] or '3')+math.max(0,now-tonumber(v[2] or now))/1000)
-if tokens>=1 then
- redis.call('HSET',KEYS[1],'tokens',tokens-1,'at',now); redis.call('EXPIRE',KEYS[1],60); return {1,0}
-end
-local n=redis.call('INCR',KEYS[2]); if n==1 then redis.call('EXPIRE',KEYS[2],60) end
-if n>=20 then redis.call('SET',KEYS[3],'1','EX',3600); return {0,3600} end
-return {0,1}
-'''
 
 async def limit_message(app, identity):
-    base=f'chat:rate:{{{identity.user_id}}}'
+    account = digest(app.state.limit_secret, "user", identity.user_id)
+    base = f"enx:chat:{{{account}}}:"
     try:
-        allowed, retry = await app.state.auth_redis.eval(RATE,3,base+':bucket',base+':violations',base+':blocked')
+        allowed, retry = await app.state.message_limit(
+            keys=[base + "bucket", base + "violations", base + "blocked",
+                  f"enx:abuse:{{{account}}}:block"])
     except RedisError:
-        raise HTTPException(503,'Rate limiter unavailable') from None
+        raise HTTPException(503, UNAVAILABLE) from None
+    if allowed == -1:
+        raise restricted(retry, blocked=True)
     if not allowed:
-        raise HTTPException(429,'Message rate exceeded',headers={'Retry-After':str(retry)})
+        raise restricted(retry)
+
 
 @router.get('/auth-test')
 async def auth_test(request: Request):
-    identity=await check_auth(request)
-    return {'user_id':identity.user_id,'session_id':identity.session_id}
+    await check_auth(request)
+    return {"success": True}
 
 @router.websocket('/ws-test')
 async def websocket_test(ws: WebSocket):
@@ -109,18 +114,18 @@ async def websocket_test(ws: WebSocket):
         await ws.close(code=1008)
         return
     try:
-        identity=await authenticate(ws.app,ws.cookies.get('myAuthToken'))
-    except HTTPException:
-        await ws.close(code=1008)
+        identity = await identify(ws)
+    except HTTPException as error:
+        await ws.close(code=1013 if error.status_code == 503 else 1008)
         return
     await ws.accept()
     try:
         while True:
             # Polling fallback catches revocation even if Pub/Sub is missed.
-            await verify_session(ws.app,identity)
             try:
-                data=await asyncio.wait_for(ws.receive_text(),timeout=30)
+                data = await asyncio.wait_for(ws.receive_text(), timeout=30)
             except TimeoutError:
+                await verify_session(ws.app, identity)
                 continue
             await verify_session(ws.app,identity)
             if len(data)>4096:
@@ -128,7 +133,8 @@ async def websocket_test(ws: WebSocket):
             try:
                 await limit_message(ws.app,identity)
             except HTTPException as exc:
-                if exc.status_code!=429: raise
+                if exc.status_code != 429 or exc.detail.get("code") == "ACCOUNT_TEMPORARILY_BLOCKED":
+                    raise
                 await ws.send_json({'error':'rate_limit','retry_after':exc.headers['Retry-After']}); continue
             await ws.send_json({'accepted':True,'test_only':True})
     except WebSocketDisconnect:

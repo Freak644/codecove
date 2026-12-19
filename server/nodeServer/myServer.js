@@ -4,14 +4,11 @@ import http from "node:http";
 import chalk from "chalk";
 import { Server } from "socket.io";
 
-import { connectRedis } from "./Controllers/src/config/redis.js";
+import { once } from "node:events";
+import { startupFailure, StartupError } from "./lib/startupError.js";
 
 // Keep this accessible to your other modules.
 let io;
-
-
-
-
 
 export function getIO() {
     if (!io) {
@@ -22,12 +19,20 @@ export function getIO() {
 }
 
 async function startServer() {
+    let stage = "configuration";
     try {
-        // 1. Connect Redis first
+        const port = Number(process.env.SERVER_PORT);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+            throw new StartupError("Set SERVER_PORT to an integer between 1 and 65535.");
+        }
+        // Validate credentials and trusted addresses before opening listeners or workers.
+        await import("./Controllers/src/limits/identity.js");
+        await import("./lib/ipReader.js");
+        stage = "Redis connection";
+        const { connectRedis } = await import("./Controllers/src/config/redis.js");
         await connectRedis();
 
-
-        // 2. Load application dependencies AFTER Redis is ready
+        stage = "application and MySQL initialization";
         const [
             { default: myApp },
             { default: initSockets }
@@ -36,10 +41,16 @@ async function startServer() {
             import("./socketIO/index.js")
         ]);
 
-        // 3. Start workers after Redis connects
+        const { blocks } = await import("./Controllers/src/limits/runtime.js");
+        const { startMetrics } = await import("./Controllers/src/limits/metrics.js");
+        stage = "account block recovery";
+        await blocks.start();
+        startMetrics();
+
+        stage = "background worker initialization";
         await import("./Controllers/src/workers/workerStarter.js");
 
-        // 4. Create HTTP server
+        stage = "HTTP and Socket.IO configuration";
         const myServer = http.createServer(myApp);
 
         // 5. Initialize Socket.IO
@@ -57,23 +68,12 @@ async function startServer() {
 
         initSockets(io);
 
-        // 6. Start listening
-        const PORT = Number(process.env.SERVER_PORT);
-
-        myServer.listen(PORT, "127.0.0.1", () => {
-            console.log(
-                chalk.bgGreenBright.yellow.bold(
-                    `Server running on ${PORT}`
-                )
-            );
-        });
-
+        stage = "HTTP listener startup";
+        myServer.listen(port, "127.0.0.1");
+        await once(myServer, "listening");
+        console.log(chalk.bgGreenBright.yellow.bold(`Server running on ${port}`));
     } catch (error) {
-        console.error(
-            chalk.red("Server startup failed:"),
-            error
-        );
-
+        console.error(chalk.red(startupFailure(stage, error)));
         process.exit(1);
     }
 }

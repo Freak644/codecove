@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import Cropper from "react-easy-crop";
 import { mngCrop } from "../lib/toggleTheme";
 /* less known but lovely poem
@@ -8,144 +9,101 @@ import { mngCrop } from "../lib/toggleTheme";
     And taught the world to never sigh.
 */
 export default function CropperEL({ prevImg }) {
-  const { setURL, setIMG } = mngCrop();
+  const { setURL, setIMG, cropLoading, cropReady } = mngCrop();
+  const image = useRef(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [pixelCrop, setPixcrop] = useState(null);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [pixelCrop, setPixelCrop] = useState(null);
   const [zoom, setZoom] = useState(1);
-  const [isProcessing,setPorc] = useState(false)
+  const [isProcessing, setProcessing] = useState(false);
 
-  // Crop complete callback
-  const onCropComplete = useCallback((_, pixelCrop) => {
-    setPixcrop(pixelCrop);
-  }, []);
-
-  // Reset crop
-  const handleRESET = () => {
-    setCrop({ x: 0, y: 0 });
-    setZoom(1);
-    setURL("")
-  };
-
-  // Create cropped image
-const createCropedIMG = async () => {
-  if (!pixelCrop) return;
-  setPorc(true);
-
-  try {
-    const imgElement = await createIMG(prevImg);
-
-    const scaleX = imgElement.naturalWidth / imgElement.width;
-    const scaleY = imgElement.naturalHeight / imgElement.height;
-
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-
-    const { x, y, width, height } = pixelCrop;
-
-    // Set canvas size to crop size
-    canvas.width = width;
-    canvas.height = height;
-
-    // Draw the properly scaled cropped portion
-    ctx.drawImage(
-      imgElement,
-      x * scaleX,
-      y * scaleY,
-      width * scaleX,
-      height * scaleY,
-      0,
-      0,
-      width,
-      height
-    );
-
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) return;
-
-        const croppedFile = new File([blob], "avatar.webp", { type: "image/webp" });
-        console.log(croppedFile);
-        setIMG(croppedFile);
-        setURL(null); 
-        setPorc(false);
-      },
-      "image/webp",
-      0.7
-    );
-  } catch (err) {
-    console.error("Crop failed:", err);
-    setPorc(false);
+  function imageError() {
+    if (mngCrop.getState().fileURL !== prevImg) return;
+    setURL(null);
+    toast.error("Could not open this image. Please choose another photo.");
   }
-};
 
+  // A resize can supply crop coordinates before the media load event.
+  useEffect(() => {
+    if (cropLoading && imageLoaded && pixelCrop) cropReady(prevImg);
+  }, [cropLoading, imageLoaded, pixelCrop, cropReady, prevImg]);
 
-
-  const createIMG = (img) => {
-    return new Promise((res, rej) => {
-      const image = new Image();
-      image.addEventListener("load", () => res(image));
-      image.addEventListener("error", (err) => rej(err));
-      image.src = img;
-    });
-  };
+  async function saveCrop() {
+    if (cropLoading || !pixelCrop || !image.current || isProcessing) return;
+    setProcessing(true);
+    try {
+      // The crop coordinates are already in natural pixels. Reuse the loaded image.
+      const { x, y, width, height } = pixelCrop;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext("2d").drawImage(image.current, x, y, width, height, 0, 0, width, height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.7));
+      if (mngCrop.getState().fileURL !== prevImg) return;
+      if (!blob) throw new Error("Empty crop");
+      setIMG(new File([blob], "avatar.webp", { type: blob.type }));
+      setURL(null);
+    } catch {
+      toast.error("Could not crop this photo. Try again or choose another image.");
+    } finally {
+      setProcessing(false);
+    }
+  }
 
   return (
-    <div className="mainCroperDiv absolute h-screen w-screen z-30 flex items-center justify-center bg-black/80 backdrop-blur-md">
-      <div className="innerDiv relative h-96 w-96 bg-white/10 backdrop-blur-lg rounded-lg overflow-hidden shadow px-3">
-        {/* Close button */}
-        {/* <button
-          onClick={() => setURL("")}
-          className="absolute top-2 right-2 text-2xl font-bold text-violet-200 hover:text-red-500 cursor-pointer z-10"
-        >
-          X
-        </button> */}
-
-        {/* Cropper */}
+    <div className="mainCroperDiv fixed inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-md">
+      <div className="innerDiv relative size-96 max-w-[96vw] max-h-[96dvh] bg-white/10 backdrop-blur-lg rounded-lg overflow-hidden shadow px-3">
         <Cropper
           image={prevImg}
+          setImageRef={ref => { image.current = ref.current; }}
+          mediaProps={{ onError: imageError }}
           crop={crop}
           zoom={zoom}
           aspect={1}
           cropShape="round"
           showGrid={false}
           onCropChange={setCrop}
-          onZoomChange={(z) => setZoom(parseFloat(z))}
-          onCropComplete={onCropComplete}
+          onZoomChange={setZoom}
+          onMediaLoaded={() => setImageLoaded(true)}
+          onCropComplete={(_, pixels) => {
+            if (pixels.width && pixels.height) setPixelCrop(pixels);
+          }}
         />
 
-        {/* Controls */}
+        {cropLoading && (
+          <div className="absolute inset-0 flex items-center justify-center" role="status">
+            <span className="miniLoader" />
+            <span className="sr-only">Preparing photo…</span>
+          </div>
+        )}
+
         <div className="innerCrop absolute bottom-1 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 bg-white/30 backdrop-blur-sm rounded-lg px-3 py-2 shadow">
-          {/* Zoom slider */}
           <input
             type="range"
+            aria-label="Zoom photo"
             min={1}
             max={3}
             step={0.1}
             value={zoom}
-            onChange={(e) => setZoom(parseFloat(e.target.value))}
+            disabled={cropLoading || isProcessing}
+            onChange={event => setZoom(Number(event.target.value))}
             className="w-40 accent-blue-500"
           />
-
-          {/* Buttons */}
           <div className="flex gap-2">
             <button
-              onClick={handleRESET}
+              type="button"
+              onClick={() => setURL(null)}
               className="px-2 py-1 bg-red-600 text-white rounded-lg hover:bg-red-400 cursor-pointer"
             >
               Cancel
             </button>
-            {/* <button
-              onClick={() => setURL("")}
-              className="px-2 py-1 bg-yellow-500 text-white rounded-lg hover:bg-yellow-400 cursor-pointer"
-            >
-              ChangeIMG
-            </button> */}
             <button
-              onClick={()=>{setPorc(true);createCropedIMG()}}
-              disabled={!pixelCrop}
+              type="button"
+              onClick={saveCrop}
+              disabled={cropLoading || !pixelCrop || isProcessing}
               className="px-2 py-1 bg-green-600 text-white rounded-lg hover:bg-green-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isProcessing?"Cropping":"Done"}
+              {isProcessing ? "Cropping…" : "Done"}
             </button>
           </div>
         </div>

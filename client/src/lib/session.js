@@ -3,6 +3,7 @@ export function createSessionClient({ send, locks, now = Date.now, random = Math
     let pending;
     let current;
     let due = 0;
+    let pause;
     const listeners = new Set();
 
     async function call(path, method) {
@@ -11,8 +12,18 @@ export function createSessionClient({ send, locks, now = Date.now, random = Math
         });
         if (response.status === 401) return null;
         if (!response.ok) {
-            const error = new Error("Session service temporarily unavailable");
-            error.retryAfter = Number(response.headers.get("retry-after")) || 0;
+            const body = await response.json().catch(() => ({}));
+            const error = new Error(response.status === 403 ? "Session check denied."
+                : response.status === 429 ? "Session checks are temporarily limited."
+                : "Session service temporarily unavailable.");
+            error.status = response.status;
+            error.code = body.code;
+            error.retryAfter = Math.max(0, Number(response.headers.get("retry-after") || body.retryAfter) || 0);
+            if (response.status === 429 || response.status === 503) {
+                const until = now() + Math.max(1, error.retryAfter) * 1000;
+                pause = { error, until };
+                due = until;
+            }
             throw error;
         }
         return response.json();
@@ -44,6 +55,11 @@ export function createSessionClient({ send, locks, now = Date.now, random = Math
     }
 
     function sync() {
+        if (pause && now() < pause.until) {
+            pause.error.retryAfter = Math.ceil((pause.until - now()) / 1000);
+            return Promise.reject(pause.error);
+        }
+        pause = undefined;
         if (!pending) {
             const task = locks ? locks.request("echonexy-session", check) : check();
             pending = task.finally(() => { pending = undefined; });
@@ -96,4 +112,13 @@ export function installSessionRetry(axios, client = session) {
         if (!await client.recover(config.sessionViewer) || config.signal?.aborted) throw error;
         return axios.request({ ...config, sessionRetried: true });
     });
+}
+
+
+// Stop background retries after three temporary failures. A permission denial
+// needs user action. The API's retry window always wins over the local backoff.
+export function retryDelay(error, failures, random = Math.random) {
+    if (error.status === 403 || failures > 3) return Infinity;
+    const seconds = Math.max(5 * 2 ** (failures - 1), error.retryAfter || 0);
+    return seconds * 1000 + Math.floor(random() * 1000);
 }

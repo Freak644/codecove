@@ -61,14 +61,22 @@ server/                   # Node.js auth + gateway (Express, Socket.IO)
 
 python-chat/              # FastAPI chat service (MongoDB)
 
-mysql/                    # SQL schema / migrations
-└── init.sql
+server/nodeServer/mySQL/      # MySQL setup
+├── init.sql                  # Current schema
+├── migrate.js                # Runs init.sql for fresh installations
+├── update.sql                # Repeatable upgrades and legacy project backfill
+└── updateMigrate.js          # Runs update.sql on the configured database
 
 .env                      # Environment variables (local)
 package.json              # Root scripts & deps
 README.md
 
 ```
+
+From the repository root, run `npm run migrate` for a fresh database or `npm run migrate:update` to upgrade an existing database. Both use `mySQL_DB` from the server environment. Fresh setup stops if the database already exists. To run the SQL directly, use `mysql < server/nodeServer/mySQL/init.sql` for a new default database or `mysql echonexy_db < server/nodeServer/mySQL/update.sql` for an existing one. Supply your MySQL login options as needed.
+
+For every schema change, keep the final table definitions in `init.sql` and add the corresponding repeatable upgrade to `update.sql`.
+
 ## ⚙️ Environment Variables
 
 ```bash

@@ -23,7 +23,7 @@ export default function Password({pramsData}) {
             toast.success("Account Merged Succefully 🎉")
            
          } catch (error) {
-            toast.info(error.response?.data?.err || error.message)
+            toast.info(error.response?.data?.err || error.response?.data?.message || error.message)
         }
     }
 

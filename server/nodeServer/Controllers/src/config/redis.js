@@ -1,6 +1,7 @@
 import { createClient } from "redis";
 import {REDIS_CONFIG} from './redisConfig.js';
 import chalk from 'chalk';
+import { count } from '../limits/metrics.js';
 const redis = createClient({
     socket: {
         host: REDIS_CONFIG.host,
@@ -14,8 +15,13 @@ const redis = createClient({
     password: REDIS_CONFIG.password,
 });
 
-redis.on("error", (err) => {
-  console.error("Redis connection error", err.code ?? err.name);
+let lastWarning = 0;
+redis.on("error", () => {
+    count("redis_connection_errors");
+    if (redis.isOpen && Date.now() - lastWarning > 30000) {
+        lastWarning = Date.now();
+        console.warn(JSON.stringify({ event: "redis_connection_error" }));
+    }
 });
 
 export async function connectRedis() {

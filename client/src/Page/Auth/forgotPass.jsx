@@ -1,3 +1,4 @@
+import { authResult } from "../../lib/authResponse.js";
 import { debounceSubmit } from "../../utils/debounceFun.js";
 import { toast } from "react-toastify";
 import FaceToggle from "../../lib/tabToggle"
@@ -47,7 +48,7 @@ export default function ForgotEl() {
                 method:"POST",
                 body:JSON.stringify({Email,e_mail})
             })
-            let result = await rqst.json();
+            const result = await authResult(rqst);
             if (result.err) {
                 console.log(result.err)
                 throw new Error(result.err);

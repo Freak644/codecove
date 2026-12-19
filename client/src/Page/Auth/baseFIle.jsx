@@ -1,4 +1,4 @@
-import { use,lazy, Suspense, useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import FaceToggle from "../../lib/tabToggle";
 import verifyZu from "../../lib/verifyZu";
 const SginUp = lazy(() => import("./SginUP/sginUp"));
@@ -12,22 +12,18 @@ import LoginSkeleton from "./loginSkel";
 export default function LoginEL() {
     let [searchParams] = useSearchParams();
     const [err] = useState(decodeURIComponent(searchParams.get("err")))
-    const {currentTab,setTab} = FaceToggle();
-    let [face,setFace] = useState(currentTab);
-    const {verifyTab} = verifyZu();
-    const [isVerifying,setVStatus] = useState(verifyTab);
+    const {currentTab: face, setTab} = FaceToggle();
+    const isVerifying = verifyZu(state => Boolean(state.pending));
     useEffect(()=>{
         if (err.length > 5) {
             toast.warning(err)
         }
     },[err])
 
-    useEffect(()=>{
-        setVStatus(verifyTab);
-    },[verifyTab])
-    useEffect(()=>{
-        setFace(currentTab)
-    },[currentTab])
+    useEffect(() => {
+        if (isVerifying) setTab("right");
+    }, [isVerifying, setTab]);
+
     let getRotation = ()=>{
           switch (face) {
             case "front": return "show-front rotate-y-0";
@@ -45,7 +41,7 @@ export default function LoginEL() {
                     <VerifyEl/>
                 </Suspense>
             </div>}
-            <div className="login my-scroll h-full w-full flex flex-col items-center text-skin-text">
+            <div inert={isVerifying} className="login my-scroll h-full w-full flex flex-col items-center text-skin-text">
                 <div className="loginbase p-1 md:p-4 h-full w-full flex items-center flex-row">
                     <div className="leftside h-full lg:flex-1 flex items-center flex-col w-full
                     ">
@@ -78,7 +74,7 @@ export default function LoginEL() {
 
                                         <div className="face right">
                                             <Suspense fallback={<LoginSkeleton/>}>
-                                                <SginUp toggle={setFace} />
+                                                <SginUp />
                                             </Suspense>
                                         </div>
 

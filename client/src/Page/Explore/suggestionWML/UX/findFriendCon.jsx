@@ -1,3 +1,4 @@
+import { avatarSrc } from "../../../../utils/avatar.js";
 import { debounceClick } from "../../../../utils/debounceFun.js";
 import { onFollowChange, setFollowing } from "../../../../lib/follow";
 import axios from "axios";
@@ -44,7 +45,7 @@ export default function FindFriends () {
         <div className="flex h-full w-full items-start! flex-col! gap-0!">
              <div className="h-20 w-full p-3 flex items-center justify-start flex-row gap-2.5 text-skin-text overflow-hidden">
                         <div className="h-10 w-10 border rounded-full flex items-center justify-center overflow-hidden">
-                            <img src={Object.keys(userInfo).length > 0 ? userInfo.avatar+"?size=48" : null} alt="" />  
+                            <img src={Object.keys(userInfo).length > 0 ? avatarSrc(userInfo.avatar) : null} alt="" />  
                         </div>            
                         <p>{userInfo.username || "username"}</p>
                         <div
@@ -57,7 +58,7 @@ export default function FindFriends () {
                     {userSuggestion.map((uInfo) => (
                         <div className="h-12 p-2 pb-2 w-full border-b z-1 border-gray-500/15 flex items-center justify-between" key={uInfo.user_id}>
                             <Link to={`/Lab/${uInfo.username}`} state={{ surface: "suggestions" }} className='flex items-center flex-row gap-2.5'>
-                                <img src={uInfo.avatar+"?size=48"} alt=""  className="h-10 w-10 rounded-full border border-yellow-300"/>
+                                <img src={avatarSrc(uInfo.avatar)} alt=""  className="h-10 w-10 rounded-full border border-yellow-300"/>
                                 <p  className='text-skin-ptest hover:text-skin-text hover:underline underline-offset-1'>{uInfo.username}</p>
                             </Link>
                             <p className={`-translate-x-2`}>{uInfo.isFollowing ? "Following" : 

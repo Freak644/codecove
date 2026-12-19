@@ -1,3 +1,4 @@
+import { authResult } from "../../../lib/authResponse.js";
 import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import FaceToggle, { toggleMini } from "../../../lib/tabToggle";
@@ -9,9 +10,9 @@ import { UserFI } from "../../../utils/SVG/SVG";
 import { AltMail, CheckSQ } from "../../../utils/SVG/menuSVG";
 export default function UserNameEl({stoggle}) {
     const {setTab} = FaceToggle();
-    const {setMail,setTUsername,setVTab,emailStatus,email,Tusername, fname, setFname} = verifyZu();
+    const {codeSent, pending, emailStatus, email, Tusername, fname, resetSignup} = verifyZu();
     const {isTrue,toggleLoader} = Loader();
-    const [username,setUsername] = useState("");
+    const [username,setUsername] = useState(Tusername);
     // const [debounceVal,setDeVal] = useState("");
     const [takenList,setList] = useState([]);
     const [cache,setCache] = useState([]);
@@ -23,18 +24,14 @@ export default function UserNameEl({stoggle}) {
         setLoader(isTrue)
     },[isTrue])
 
-    useEffect(()=>{
-        if (emailStatus) {
-           let eml = document.getElementById("email")
-           eml.value = email;
-           setUsername(Tusername)
-        }
-        handleBlur()
-    },[emailStatus])
+    useEffect(() => {
+        handleBlur();
+    }, []);
     function checkAv() {
+    if (!divRef.current) return;
     // remove previous classes before adding a new one
     toggleLoader(true);
-    divRef.current.classList.remove('avlbl', 'notavlbl');
+    divRef.current?.classList.remove('avlbl', 'notavlbl');
     
     if (!/^[a-z0-9_]+$/.test(username)) {
         divRef.current.classList.add("notavlbl")
@@ -56,13 +53,14 @@ export default function UserNameEl({stoggle}) {
     clearTimeout(timeoutId);
 
     timeoutId = setTimeout(() => {
-        divRef.current.classList.remove('avlbl', 'notavlbl');
+        divRef.current?.classList.remove('avlbl', 'notavlbl');
     }, 3000);
 
 
     }
 
     useEffect(()=>{
+        if (pending || emailStatus) return;
         const handler = setTimeout( () => {
             if (username.length>=6) {
                 // setDeVal(username);
@@ -70,14 +68,15 @@ export default function UserNameEl({stoggle}) {
             }
         }, 800);
         return ()=> clearTimeout(handler);
-    },[username]);
+    },[username, pending, emailStatus]);
     const checkUsername = async () => {
         if(cache.length>0){
             checkAv();
         }else{
             try {
                 let request = await fetch(`/myServer/user/getUsername?username=${username}`)
-                let result = await request.json();
+                const result = await authResult(request);
+                if (result.err) return toast.error(result.err);
                 if (result.avalable === true) {
                     checkAv();
                 } else {
@@ -113,12 +112,12 @@ export default function UserNameEl({stoggle}) {
     }
 
     const handleSubmit = async (evnt) => {
-        toggleLoader(true)
-        if (emailStatus) {
-            return toggleMiniTab("pass")
+        const details = Object.fromEntries(new FormData(evnt.target));
+        if (emailStatus && details.email === email && details.username === Tusername && details.name === fname) {
+            return toggleMiniTab("pass");
         }
-        let formData = new FormData(evnt.target);
-        let {username, email, name} = Object.fromEntries(formData);
+        toggleLoader(true);
+        const {username, email: address} = details;
         try {
             if (username.length<6) {
              throw new Error("username.len>6")
@@ -126,7 +125,7 @@ export default function UserNameEl({stoggle}) {
             if (cache?.includes(username)) {
                 throw new Error(username+" is Already Taken");
             }
-            if (!email.endsWith("@gmail.com")) {
+            if (!address.endsWith("@gmail.com")) {
                 throw new Error("We only process with gmail.com")
             }
             let request = await fetch("/myServer/email/sendVerifyEmail",{
@@ -134,15 +133,12 @@ export default function UserNameEl({stoggle}) {
                 headers:{
                     "Content-Type":"application/json"
                 },
-                body:JSON.stringify({username,email})
+                body:JSON.stringify({username, email: address})
             })
-            let result = await request.json();
+            const result = await authResult(request);
             if (result.pass) {
-                setMail(email);
-                setTUsername(username);
-                setFname(name)
-                toast.success("OTP! Sent")
-                setVTab(true)
+                codeSent(details, result);
+                toast.success("Verification code sent");
             }else{
                 toast.error(result.err)
             }
@@ -169,14 +165,14 @@ export default function UserNameEl({stoggle}) {
                             </span>
                             </h1> */}
                             <div className="inputDiv">
-                                <input type="text" onBlur={(evnt)=>handleBlur(evnt.target)} id="name" name="name" required autoComplete="nn" />
+                                <input type="text" onBlur={(evnt)=>handleBlur(evnt.target)} id="name" name="name" defaultValue={fname} maxLength={50} required autoComplete="name" />
                                 <label htmlFor="name"><UserFI/> <span>FullName</span></label>
                             </div>
                             <div ref={divRef} className="inputDiv">
                                 <input type="text"
                                 onBlur={(evnt)=>handleBlur(evnt.target)}
                                     onChange={(evnt)=>setUsername(evnt.target.value)}
-                                id="UserName" autoComplete="off" name="username" value={username} required/>
+                                id="UserName" autoComplete="off" name="username" maxLength={50} value={username} required/>
                                 <label htmlFor="UserName"><UserFI/> <span>Username</span> </label>
                                 <CheckSQ id="checkbox" className="absolute right-0 top-2 transition-all duration-700 text-green-500"></CheckSQ>
                              <div className="suggestionDiv absolute flex items-center justify-center -bottom-3.5 gap-1.5">
@@ -187,12 +183,12 @@ export default function UserNameEl({stoggle}) {
                             </div>
                             
                         <div className="inputDiv">
-                            <input type="text" onBlur={(evnt)=>handleBlur(evnt.target)} id="email" name="email" required autoComplete="nn" />
+                            <input type="text" onBlur={(evnt)=>handleBlur(evnt.target)} id="email" name="email" defaultValue={email} maxLength={100} required autoComplete="email" />
                             <label htmlFor="email"><AltMail/> <span>Email</span></label>
                         </div>
                         <div className="inputDiv">
-                            <button type="button" className="text-btn" onClick={()=>setTab("front")} >Already have Account?</button>
-                            <button type="submit" className="btn">{isLoader ? <div className="miniLoader"></div> :"Next"}</button>
+                            <button type="button" className="text-btn" onClick={()=>{resetSignup(); setTab("front")}} >Already have Account?</button>
+                            <button type="submit" disabled={isLoader || !!pending} className="btn">{isLoader ? <div className="miniLoader"></div> :"Next"}</button>
                         </div>
                     </form>
                 </div>

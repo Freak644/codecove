@@ -1,3 +1,4 @@
+import { unavailable } from "../../Controllers/src/limits/responses.js";
 import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { issueSession } from './activeSession.js';
 import bcrypt from 'bcrypt';
@@ -84,14 +85,14 @@ export const LoginAPI = async (rkv,rspo) => {
                             })
         }
         await issueSession(rkv, rspo, user_id, session_id);
-        rspo.status(200).send({ pass: "Login",authToken:isUser[0].username,session_id})
+        return rspo.status(200).json({ pass: "Login" });
         
     } catch (error) {
         console.error("Login failed", error.code || error.name);
-        rspo.clearCookie("myAuthToken", { httpOnly: true, secure: true, sameSite: "strict", path: "/" });
-        rspo.clearCookie("myRefreshToken", { httpOnly: true, secure: true, sameSite: "strict", path: "/" });
-        await database.query("DELETE v,s FROM validationToken v JOIN user_sessions s ON v.session_id = s.session_id WHERE v.token_id = ?",[token_id]);
-        rspo.status(500).send({ err: "Sever Side Error"});
+        // A failed login must leave existing browser sessions intact.
+        await database.query("DELETE v,s FROM validationToken v JOIN user_sessions s ON v.session_id = s.session_id WHERE v.token_id = ?", [token_id])
+            .catch(() => console.error("Login cleanup unavailable"));
+        return unavailable(rspo);
     } finally {
         completeRequest(crntIP,crntAPI)
     }

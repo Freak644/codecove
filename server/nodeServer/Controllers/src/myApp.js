@@ -2,7 +2,9 @@ import { apiError } from "./middleware/requestBody.js";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import requestIp from "request-ip";
+import { attachIP, trustProxy } from "../../lib/ipReader.js";
+import { networkLimiter } from "../rateLimits.js";
+import { unavailable } from "./limits/responses.js";
 
 import sessionConfig from "./config/session.js";
 import { timeOut } from "./middleware/timeOut.js";
@@ -17,11 +19,7 @@ import { imgRoutes } from "./Routes/image.route.js";
 const myApp = express();
 myApp.disable("x-powered-by");
 
-// This value is safe only for the current topology:
-// Cloudflare Tunnel -> Nginx -> Vite proxy -> Express.
-// Nginx overwrites X-Forwarded-For with exactly one trusted client IP,
-// and Vite is the single HTTP proxy directly in front of Express.
-myApp.set("trust proxy", 1);
+myApp.set("trust proxy", trustProxy);
 
 // Set FRONTEND_URLS to a comma-separated list of exact browser origins.
 // FRONTEND_URL remains supported as a backward-compatible fallback.
@@ -50,6 +48,7 @@ myApp.use(
             return callback(null, allowedOrigins.has(origin));
         },
         credentials: true,
+        exposedHeaders: ["Retry-After", "X-Session-Status"],
     })
 );
 
@@ -59,25 +58,35 @@ myApp.use((req, res, next) => {
     res.set("X-Content-Type-Options", "nosniff");
     const site = req.get("Sec-Fetch-Site");
     const origin = req.get("Origin");
-    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && site !== "same-origin" &&
+    // A sibling site must not use an image or navigation to exhaust a signed-in
+    // visitor's checkAuth quota. OAuth callbacks still allow navigation.
+    const sessionCheck = /^\/auth\/checkAuth\/?$/i.test(req.path);
+    if ((sessionCheck || !["GET", "HEAD", "OPTIONS"].includes(req.method)) && site !== "same-origin" &&
         (origin || site === "cross-site" || site === "same-site") && !allowedOrigins.has(origin)) {
         return res.status(403).json({ err: "Untrusted request origin." });
     }
     next();
 });
 
-myApp.use(cookieParser());
-myApp.use(requestIp.mw());
 myApp.use(timeOut);
+myApp.use(attachIP, networkLimiter);
+myApp.use(cookieParser());
+
+function browserState(req, res, next) {
+    sessionConfig(req, res, error => error ? unavailable(res) : next());
+}
 
 
 // Routes
 myApp.use(imgRoutes);
 // Browser state is used by registration, recovery and OAuth. API authentication
 // independently verifies the access cookie against Redis in Auth.
-myApp.use("/email", sessionConfig, emailRoute);
-myApp.use("/user", sessionConfig, userRoutes);
-myApp.use("/auth", sessionConfig, authRoute);
+myApp.use("/email", browserState, emailRoute);
+myApp.use("/user", browserState, userRoutes);
+myApp.use("/auth", (req, res, next) => {
+    if (/^\/(checkAuth|refresh)\/?$/i.test(req.path)) return next();
+    browserState(req, res, next);
+}, authRoute);
 myApp.use("/readUser", readRoutes);
 myApp.use("/writeUser", writeRoutes);
 myApp.use("/readPost", readPost);

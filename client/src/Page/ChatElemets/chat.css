@@ -12,9 +12,9 @@
     --quiet: color-mix(in srgb, var(--color-skin-text) 48%, var(--color-skin-ptext));
     --ch-edge: color-mix(in srgb, var(--color-skin-text) 48%, transparent);
     --ch-tint: color-mix(in srgb, var(--color-skin-text) 10%, transparent);
-    --ch-surface: color-mix(in srgb, var(--color-skin-bg) 93%, var(--color-skin-text));
-    --ch-selected: color-mix(in srgb, var(--color-skin-bg) 84%, var(--color-skin-text));
-    --ch-glass: color-mix(in srgb, var(--color-skin-bg) 76%, transparent);
+    --ch-surface: color-mix(in srgb, var(--color-skin-bg) 80%, var(--color-skin-text));
+    --ch-selected: color-mix(in srgb, var(--color-skin-bg) 80%, var(--color-skin-text));
+    --ch-glass: color-mix(in srgb, var(--color-skin-bg) 70%, transparent);
 }
 
 .ch-shell {
@@ -304,7 +304,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    background: var(--color-skin-bg);
+    background: rgba(37, 5, 81, 0.133);
     backdrop-filter: none;
 }
 

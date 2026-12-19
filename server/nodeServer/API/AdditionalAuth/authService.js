@@ -32,7 +32,7 @@ export const handleOAuthLogin = async (userInfo) => {
         return {err:"Something went Wrong"}
         
     } catch (error) {
-        console.log(error.message)
+        console.error("OAuth lookup failed", error.code || error.name);
         return {err:"Server Side errro"}
     }
 }

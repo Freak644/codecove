@@ -1,3 +1,4 @@
+import { UnivuUserInfo } from "../../lib/basicUserinfo";
 import { sessionFetch } from "../../lib/session.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
@@ -26,7 +27,16 @@ export function useProfile(username, viewer) {
     const { sourcePostId, sourceCommentId, surface } = state || {};
     const visited = useRef(false);
     const reload = useCallback(() => refresh(n => n+1), []);
-    const patch = useCallback(changes => setUser(prev => ({ ...prev, ...changes })), []);
+    const id = user?.user_id;
+    const patch = useCallback(changes => {
+        setUser(prev => ({ ...prev, ...changes }));
+        if (changes.avatar && id === viewer) {
+            const { userInfo, setInfo } = UnivuUserInfo.getState();
+            if (userInfo.user_id === id && userInfo.avatar !== changes.avatar) {
+                setInfo({ ...userInfo, avatar: changes.avatar });
+            }
+        }
+    }, [id, viewer]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -55,7 +65,6 @@ export function useProfile(username, viewer) {
         return () => controller.abort();
     }, [username, viewer, attempt, sourcePostId, sourceCommentId, surface]);
 
-    const id = user?.user_id;
     useEffect(() => {
         if (!id) return;
         const join = () => socket.emit("joinProfile", id);

@@ -1,6 +1,9 @@
 import {database} from '../../Controllers/myConnectionFile.js';
 import { completeRequest } from '../../Controllers/src/middleware/progressTracker.js';
-import redis from '../../Controllers/src/config/redis.js';
+import { destinations, verification } from "../../Controllers/src/limits/config.js";
+import { engine } from "../../Controllers/src/limits/runtime.js";
+import { reject, unavailable } from "../../Controllers/src/limits/responses.js";
+import { registrationKeys, issueCode, verifyCode } from "../../Controllers/src/limits/verification.js";
 import crypto from 'crypto';
 import { emailQueue } from '../../Controllers/src/queue/myQue.js';
 export const SendEmailVerify = async (rkv,rspo) => {
@@ -13,29 +16,8 @@ export const SendEmailVerify = async (rkv,rspo) => {
             return rspo.status(400).json({ err: "Enter a valid username and Gmail address." });
         }
 
-        const key = `otp:${rkv.sessionID}:${email}`;
-
-        let isBlock = await redis.exists(`emailBlocked:${email}`);
-        if (isBlock) {
-            let ttl = await redis.ttl(`emailBlocked:${email}`);
-            let timeInM = Math.ceil(ttl / 60);
-            return rspo.status(429).send({err:`Because of Too many Attemps OTP verificaiton is block for next ${timeInM}M`})
-        }
-
-        // 🚫 cooldown (atomic)
-        const cooldownSet = await redis.set(
-            `isCoolDown:${email}`,
-            "1",
-            { NX: true, EX: 120 }
-        );
-
-        if (!cooldownSet) {
-            rspo.set("Retry-After", "120");
-            return rspo.status(429).send({
-                err: "Under Cool Down",
-                retryAfter: 120
-            });
-        }
+        const decision = await engine.destination("registration", email);
+        if (decision.kind !== "allowed") return reject(rspo, decision);
         let [row] = await database.query("SELECT username, email FROM users WHERE username=? OR email=?",[username,email])
 
         if(row.some(crntRow=>crntRow.username === username)) return rspo.status(406).send({err:`${username} is Already taken`});
@@ -56,75 +38,38 @@ export const SendEmailVerify = async (rkv,rspo) => {
             removeOnComplete: 100,
             removeOnFail: 50
         })
-        let hashOtp = crypto.createHash("sha256").update(otp.toString()).digest('hex')
-        
-            await redis.set(key,hashOtp,{
-                EX:300
-            });
-
-        
-            rkv.session.registrationEmail = email;
-            rspo.status(200).send({pass:"Email Send"});
-        
-    
-    } catch (error) {
-        console.log(error.message)
-        rspo.status(500).send({err:"server side error"});
+        const hash = crypto.createHash("sha256").update(String(otp)).digest("hex");
+        await issueCode(registrationKeys(rkv.sessionID, email), hash);
+        rkv.session.registrationEmail = email;
+        const { cost, refillPerMinute } = destinations.registration;
+        rspo.status(200).send({
+            pass: "Email sent",
+            expiresIn: verification.seconds,
+            resendAfter: Math.ceil(60 * cost / refillPerMinute),
+        });
+    } catch {
+        return unavailable(rspo);
     } finally {
-        completeRequest(crntIP,crntAPI)
+        completeRequest(crntIP, crntAPI);
     }
-    
-}
+};
 
-export const verifyEmail = async (rkv,rspo) => {
-    const crntIP = rkv.userIp;
-    const crntAPI = rkv.originalUrl.split("?")[0];
-
-    let {username,email,inOTP} = rkv.body || {};
-    
-   try {
-    if (
-            !username?.trim() || !email?.trim() || !/^\d{6}$/.test(inOTP ?? "")
-        ) {
-            return rspo.status(401).send({err:"Unauthorized Request"})
-        }
-        if (rkv.session.registrationEmail !== email) return rspo.status(401).send({err:"Request a verification code first"});
-        const key = `otp:${rkv.sessionID}:${email}`;
-        let storeOtp = await redis.get(key);
-        
-        if (!storeOtp) {
-            return rspo.status(400).send({err:"OTP! expired"})
-        }
-        const attemps = await redis.incr(`otp_attemps:${email}`);
-        if (attemps === 1) {
-            await redis.expire(`otp_attemps:${email}`,300);
-        }
-
-        if (attemps >= 5) {
-            await redis.set(`emailBlocked:${email}`,"1",{
-                EX:600
-            })
-            return rspo.status(429).send({err:"Too many attemps"})
-        }
-
-        const hashInput = crypto.createHash("sha256").update(inOTP).digest("hex");
-        if (hashInput !== storeOtp) {
-            return rspo.status(401).send({err:"Invalid OTP"});
-        }
-        const verified = await redis.eval(
-            "if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end " +
-            "redis.call('DEL', KEYS[1], KEYS[3]); redis.call('SET', KEYS[2], '1', 'EX', 300); return 1",
-            { keys: [key, `emailVerified:${rkv.sessionID}:${email}`, `otp_attemps:${email}`], arguments: [hashInput] }
-        );
-        if (!verified) return rspo.status(401).send({err:"OTP expired"});
-
-        rspo.status(201).send({pass:"Otp Verifed"})
-      
-        
-   } catch (error) {
-    console.log(error.message)
-    rspo.status(500).send({err:"server side error"})
-   } finally {
-        completeRequest(crntIP,crntAPI)
-   }
+export async function verifyEmail(req, res) {
+    const { username, email, inOTP } = req.body || {};
+    if (!username?.trim() || !email?.trim() || !/^\d{6}$/.test(inOTP ?? "")) {
+        return res.status(401).json({ err: "Unauthorized request" });
+    }
+    if (req.session.registrationEmail !== email) {
+        return res.status(401).json({ err: "Request a verification code first" });
+    }
+    try {
+        const hash = crypto.createHash("sha256").update(inOTP).digest("hex");
+        const [status, ms] = await verifyCode(registrationKeys(req.sessionID, email), hash);
+        if (status === "limited") return reject(res, { kind: status, ms });
+        if (status === "expired") return res.status(400).json({ err: "OTP expired" });
+        if (status !== "verified") return res.status(401).json({ err: "Invalid OTP" });
+        return res.status(201).json({ pass: "OTP verified" });
+    } catch {
+        return unavailable(res);
+    }
 }

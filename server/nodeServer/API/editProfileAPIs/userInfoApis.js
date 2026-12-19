@@ -2,8 +2,8 @@ import { fileTypeFromBuffer } from "file-type";
 import sharp from "sharp";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { getIO } from "../../myServer.js";
-import fs from 'fs';
-import path from 'path';
+import { withTransaction } from "../../Controllers/withTransaction.js";
+import { replaceAvatar } from "../../Controllers/src/services/finalImageCache.js";
 import { completeRequest } from "../../Controllers/src/middleware/progressTracker.js";
 import { getAvatarPath } from "../../utils/getImagePath.js";
 
@@ -33,8 +33,6 @@ export const changeDP = async (rkv, rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
     const { user_id } = rkv.authData;
-
-    let filePath;
 
     try {
         const io = getIO();
@@ -80,38 +78,23 @@ export const changeDP = async (rkv, rspo) => {
             return rspo.status(413).send({ err: "Image too large" });
         }
 
-        const [rows] = await database.query(
-            "SELECT user_id FROM users WHERE user_id=?",
-            [user_id]
-        );
+        const photo = await sharp(file.buffer)
+            .resize(256, 256, { fit: "cover" })
+            .webp({ quality: 80 })
+            .toBuffer();
 
-        if (!rows.length) {
-            return rspo.status(404).send({ err: "User not found" });
-        }
+        // Serialize replacements for the same account across server processes.
+        const avatarURL = await withTransaction(database, async db => {
+            const [rows] = await db.execute("SELECT user_id FROM users WHERE user_id=? FOR UPDATE", [user_id]);
+            if (!rows.length) return null;
 
-        const { dir, filePath: avatarFilePath } = getAvatarPath(user_id);
-
-        filePath = avatarFilePath;
-
-        await fs.promises.mkdir(dir, {
-            recursive: true
+            const { filePath } = getAvatarPath(user_id);
+            const version = await replaceAvatar(filePath, photo);
+            const url = `/myServer/avatar/${user_id}?v=${version}`;
+            await db.execute("UPDATE users SET avatar=? WHERE user_id=?", [url, user_id]);
+            return url;
         });
-
-        await sharp(file.buffer)
-            .resize(256, 256, {
-                fit: "cover"
-            })
-            .webp({
-                quality: 80
-            })
-            .toFile(filePath);
-
-        const avatarURL = `/myServer/avatar/${user_id}`;
-
-        await database.query(
-            "UPDATE users SET avatar=? WHERE user_id=?",
-            [avatarURL, user_id]
-        );
+        if (!avatarURL) return rspo.status(404).send({ err: "User not found" });
 
         io.to(`profile_${user_id}`).emit("DPchange", {
             user_id: user_id,

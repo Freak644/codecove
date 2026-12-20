@@ -633,9 +633,6 @@
         transition: none;
     }
 
-    .lab-content {
-        padding-bottom: 5rem;
-    }
 }
 
 /* Stack cards based on the space left beside the navigation. */

@@ -28,6 +28,7 @@ const authenticated = {
     ...chat,
     checkauth: { session: bucket(30), user: bucket(100), device: bucket(60) },
     read: { session: bucket(240), user: bucket(300) },
+    media: { session: bucket(400, 1200), user: bucket(800, 2400) },
     write: { session: bucket(50), user: bucket(60) },
     upload: { session: bucket(10, 1), user: bucket(10, 1) },
     logout: { session: bucket(5), user: bucket(20) },

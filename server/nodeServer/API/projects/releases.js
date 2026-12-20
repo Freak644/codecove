@@ -5,6 +5,7 @@ import { database } from "../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../Controllers/withTransaction.js";
 import { assetPath, directory, manifest, problem, removeVersion, store } from "./files.js";
 import { lookup } from "./repository.js";
+import { mediaCurrent, mediaTag } from "../../Controllers/src/middleware/media.js";
 
 const key = release => "release-" + release.id;
 
@@ -55,12 +56,15 @@ export async function updateRelease(req, res) {
 }
 
 export async function downloadRelease(req, res) {
-    const { handle, release } = await withTransaction(database, async connection => {
+    const { handle, release, tag } = await withTransaction(database, async connection => {
         const project = await lookup(req.params.id, req.authData.user_id, connection, " FOR SHARE");
         const release = await getRelease(connection, project.post_id);
         if (!release?.name) throw problem(404, "Release file unavailable.");
-        return { handle: await open(assetPath(project.storage_id, key(release)), "r"), release };
+        const tag = mediaTag("release", project.storage_id, release.id);
+        if (req.get("If-None-Match") === tag) return { tag };
+        return { handle: await open(assetPath(project.storage_id, key(release)), "r"), release, tag };
     });
+    if (mediaCurrent(req, res, tag)) return;
     const stream = handle.createReadStream();
     res.attachment(release.name).type("application/octet-stream").set("X-Content-Type-Options", "nosniff")
         .set("Content-Length", String(release.size));

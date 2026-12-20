@@ -1,4 +1,5 @@
-# Development does not interpret any forwarding headers from the client.
+# Keep Vite out of the API proxy chain. Both API servers see Nginx on loopback.
+include /etc/nginx/enx/api.inc;
 location / {
-    proxy_pass http://host.docker.internal:3221;
+    proxy_pass http://127.0.0.1:3221;
 }

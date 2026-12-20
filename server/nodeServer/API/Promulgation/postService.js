@@ -1,6 +1,7 @@
 import { contribute } from "../getUsers/userInfo/contributions.js";
 import { trackProgress } from "../Achievement/progress.js";
 import { ValidationError } from "./postValidator.js";
+import { postImages } from "./mediaUrls.js";
 
 export class PostCommitError extends Error {}
 
@@ -67,7 +68,7 @@ export async function findPublishedPost(database, post_id, user_id) {
   const { images_url, ...post } = row;
   return {
     ...post,
-    cloudLiks: typeof images_url === "string" ? JSON.parse(images_url) : images_url,
+    cloudLiks: postImages(post_id, images_url),
     canSave: Number(post.canSave),
     postType: ["project", "article"].includes(post.post_moment) ? post.post_moment : "moment",
   };

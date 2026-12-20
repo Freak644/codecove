@@ -1,3 +1,4 @@
+import { isSignupEmail } from "../../../server/shared/signupEmail.js";
 import { create } from "zustand";
 
 const storageKey = "echonexy:pending-signup:v1";
@@ -21,7 +22,7 @@ function restoreDraft() {
         const age = Date.now() - startedAt;
         if (typeof name === "string" && name.trim() && name.length <= 50 &&
             typeof username === "string" && username.length >= 6 && username.length <= 50 &&
-            typeof email === "string" && email.length <= 100 && email.endsWith("@gmail.com") &&
+            isSignupEmail(email) &&
             [startedAt, resendAt, expiresAt].every(Number.isSafeInteger) &&
             age >= 0 && age < draftLifetime && resendAt >= startedAt && expiresAt >= startedAt &&
             Math.max(resendAt, expiresAt) <= startedAt + draftLifetime) {

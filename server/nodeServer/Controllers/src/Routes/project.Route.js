@@ -1,6 +1,7 @@
 import { noBody } from "../middleware/requestBody.js";
 import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
+import { mediaRequest } from "../middleware/media.js";
 import { projectRequest, requireProjectOwner, projectError } from "../middleware/projectRequest.js";
 import { uploadProject, uploadRelease, uploadReplacement, uploadSources } from "../middleware/projectUpload.js";
 import { userReadLimiter, userUploadLimiter, userWriteLimiter } from "../../rateLimits.js";
@@ -16,9 +17,10 @@ import { forkProject } from "../../../API/projects/forkProject.js";
 const readProject = Router();
 
 readProject.get("/:id", ...commonStack, Auth, userReadLimiter, projectRequest, getProject);
-readProject.get("/:id/thumbnail", ...commonStack, Auth, userReadLimiter, projectRequest, getThumbnail);
-readProject.get("/:id/file", ...commonStack, Auth, userReadLimiter, projectRequest, getFile);
-readProject.get("/:id/release", ...commonStack, Auth, userReadLimiter, projectRequest, downloadRelease);
+const media = [...commonStack, mediaRequest, Auth, userReadLimiter, projectRequest];
+readProject.get("/:id/thumbnail", ...media, getThumbnail);
+readProject.get("/:id/file", ...media, getFile);
+readProject.get("/:id/release", ...media, downloadRelease);
 readProject.use(projectError);
 
 const writeProject = Router();

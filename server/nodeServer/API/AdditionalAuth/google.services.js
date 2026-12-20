@@ -65,6 +65,9 @@ export const googleCallBackHandler = async (rkv, rspo) => {
         let username = authData.email.split("@")[0];
 
           const request = await NewOAuthAc({...authData, username});
+          if (request.code === 400) {
+            return rspo.redirect(process.env.FRONTEND_URL + "?err=" + encodeURIComponent(request.err));
+          }
           if (request.err) {
             return rspo.status(500).json({ err: "Unable to create account." });
           }

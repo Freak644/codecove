@@ -14,6 +14,7 @@ const ProfilePage = lazy(() => import('../../Page/userProfile/ProfilePage'));
 const PostANDComment = lazy(() => import('../../Page/DashboardLayout/maximizeThings/noBGComment'));
 const ChatPage = lazy(() => import("../../Page/ChatElemets/ChatPage"));
 const BaseExplore = lazy(() => import('../../Page/Explore/baseExplore'));
+const Notifications = lazy(() => import("../../Page/Notification/Components/notificationFeed"));
 const NotFound = lazy(() => import('../../GlobalComponent/404NotFound'));
 const MaximizeContainer = lazy(()=> import("../../Page/DashboardLayout/maximizeThings/baseContainer"))
 const Achievements = lazy(() => import("../../Page/Achievements/Achievements"));
@@ -31,9 +32,10 @@ export default function AnimateRoute({location}) {
                             <HomePage trackWatches={!background} />
                         </Suspense>} />
 
-                        {/* <Route path='/Commit' element={<Suspense fallback={null}>
-                            <BaseCreate/>
-                        </Suspense>} /> */}
+                        <Route path="/Notifications" element={<Suspense fallback={null}>
+                            <Notifications />
+                        </Suspense>} />
+                        <Route path="/Create/new_post" element={<CreatePostContainer />} />
 
                         <Route path='/Lab/:username' element={<Suspense fallback={null}>
                             <ProfilePage/>

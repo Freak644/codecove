@@ -40,7 +40,7 @@ export default function VerifyCon({toggle}) {
         try {
             if (token.length !== 32) throw new Error("Invalid Token please re-create it");
             if (/[A-Z]/.test(Username)) throw new Error("Invalid Username");
-            if (!Email.endsWith("@gmail.com")) throw new Error("Enter! a valid Email");
+            Email = Email.trim();
             let rqst = await fetch("/myServer/user/ForgotPassword/verify",{
                 headers:{
                     "Content-Type":"application/json"
@@ -75,7 +75,7 @@ export default function VerifyCon({toggle}) {
                         </div>
                         
                     <div className="inputDiv">
-                        <input type="text" onBlur={(evnt)=>handleBlur(evnt.target)} id="Email" name="Email" required />
+                        <input type="email" onBlur={(evnt)=>handleBlur(evnt.target)} id="Email" name="Email" required />
                         <label htmlFor="Email"><AltMail/> <span>Email</span></label>
                     </div>
                     <div className="inputDiv">

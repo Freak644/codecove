@@ -33,6 +33,7 @@ export const checkRequest = (req, res, next) => {
             level: "info",
             event: "http_request_completed",
             requestId,
+            userIp: process.env.NODE_ENV === "production" ? undefined : req.userIp,
             method: req.method,
             route,
             statusCode: res.statusCode,

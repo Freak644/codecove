@@ -25,14 +25,14 @@ export const LoginAPI = async (rkv,rspo) => {
             return rspo.status(400).json({ err: "Invalid time zone." });
         }
         let [isUser] = await database.query(
-            "SELECT username,password,user_id,email,acStatus,avatar FROM users WHERE username=? OR email=?",
+            "SELECT username,password,user_id,email,acStatus FROM users WHERE username=? OR email=?",
             [Email,Email]
         )
         if (isUser.length === 0) {
             return rspo.status(401).send({ err: "Invalid credentials" });
         }
         const pepper = process.env.pepper_sec
-        let {password,username,email,user_id,acStatus,avatar} = isUser[0];
+        let {password,username,email,user_id,acStatus} = isUser[0];
         if (acStatus !== 1) return rspo.status(401).send({err:"Invalid credentials"});
         if (!password) {
             return rspo.status(401).send({err:"Invalid credentials"});
@@ -73,7 +73,7 @@ export const LoginAPI = async (rkv,rspo) => {
                         mail:email,
                         subject:"New Login Detected 🧐",
                         tempLate:"Login",
-                        infoObj:{platform,city,ip,country,region,device_type,username,login_time:formattedTime,activity_url,img_url:`http://localhost:3222${avatar}`}
+                        infoObj:{platform,city,ip,country,region,device_type,username,login_time:formattedTime,activity_url}
                     },{
                             attempts: 3,
                             backoff: {

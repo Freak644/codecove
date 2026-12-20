@@ -1,6 +1,7 @@
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { calendar } from "./contributions.js";
+import { postImages } from "../../Promulgation/mediaUrls.js";
 
 const types = {
     article: "p.post_moment='article'",
@@ -19,7 +20,7 @@ async function posts(connection, user, type, before, limit) {
          ORDER BY p.post_sr DESC LIMIT ${limit + 1}`, params);
     const items = rows.slice(0, limit).map(row => {
         const caption = row.caption?.trim() || "";
-        const images = typeof row.images_url === "string" ? JSON.parse(row.images_url) : row.images_url;
+        const images = postImages(row.post_id, row.images_url);
         return {
             id: row.post_id, title: row.title || caption.split("\n")[0].replace(/^#+\s*/, "").slice(0, 160),
             cover: images?.[0] || null, minutes: Math.max(1, Math.ceil(caption.split(/\s+/).length / 220)),

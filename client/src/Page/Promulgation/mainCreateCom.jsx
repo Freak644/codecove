@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { CreateIcon } from "../../utils/SVG/TODOsvg";
 import CaptionAttachment from "./captionAttachment";
 import PostSetting from "./postSetting";
@@ -12,6 +12,7 @@ const previewQuery = "(min-width: 48rem)";
 export default function CreatePostContainer() {
     const containerRef = useRef(null);
     const navigate = useNavigate();
+    const background = useLocation().state?.background;
     const [showPreview, setShowPreview] = useState(() => window.matchMedia(previewQuery).matches);
 
     useEffect(() => {
@@ -23,6 +24,7 @@ export default function CreatePostContainer() {
     }, []);
 
     useEffect(() => {
+        if (!background) return;
         const handleClick = (event) => {
             if (containerRef.current && !containerRef.current.contains(event.target) &&
                 !event.target.closest(".dybtn, .tags, .HoverMe")) {
@@ -31,7 +33,7 @@ export default function CreatePostContainer() {
         };
         document.addEventListener("click", handleClick);
         return () => document.removeEventListener("click", handleClick);
-    }, [navigate]);
+    }, [background, navigate]);
 
     return (
         <div ref={containerRef} role="dialog" aria-modal="true" aria-labelledby="create-post-heading"
@@ -42,7 +44,8 @@ export default function CreatePostContainer() {
                     <h1 id="create-post-heading" className="text-xl">Create Post</h1>
                     <p className="text-sm text-skin-ptext">Share your knowledge with community 🚀</p>
                 </div>
-                <button type="button" aria-label="Close create post" className="ml-auto size-11 shrink-0 cursor-pointer text-2xl" onClick={() => navigate(-1)}>×</button>
+                <button type="button" aria-label="Close create post" className="ml-auto size-11 shrink-0 cursor-pointer text-2xl"
+                    onClick={() => background ? navigate(-1) : navigate("/", { replace: true })}>×</button>
             </header>
 
             <div className="create-post-panels my-scroll">

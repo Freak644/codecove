@@ -62,7 +62,9 @@ export async function DeletePost(req, res) {
             requestId: req.requestId, storageId: result.storageId, code: error.code || error.name,
         }));
     }
-    await removeImages(postImageIds(result.post), req.requestId);
+    for (const type of ["authenticated", "upload"]) {
+        await removeImages(postImageIds(result.post, type), req.requestId, type);
+    }
     res.json({ pass: "Post deleted.", post_id: result.post.post_id });
 }
 

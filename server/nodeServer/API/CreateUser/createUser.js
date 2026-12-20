@@ -1,3 +1,4 @@
+import { isSignupEmail, signupEmailError } from "../../../shared/signupEmail.js";
 import { registrationKeys } from "../../Controllers/src/limits/verification.js";
 import { database } from '../../Controllers/myConnectionFile.js';
 import { withTransaction } from "../../Controllers/withTransaction.js";
@@ -31,9 +32,12 @@ export const CreateUser = async (rkv, rspo) => {
 
     const fields = ["email", "name", "username", "password", "avatar"];
     if (Object.keys(rkv.body || {}).some(key => !fields.includes(key)) ||
-        typeof email !== "string" || email.length > 100 || typeof name !== "string" || !name.trim() || name.length > 50 ||
+        typeof name !== "string" || !name.trim() || name.length > 50 ||
         typeof username !== "string" || username.length > 50 || typeof password !== "string") {
       return rspo.status(400).json({ err: "Invalid registration fields." });
+    }
+    if (!isSignupEmail(email)) {
+      return rspo.status(400).json({ err: signupEmailError });
     }
     const [, proofKey] = registrationKeys(rkv.sessionID, email);
     const isValid = rkv.session.registrationEmail === email && await redis.exists(proofKey);
@@ -82,15 +86,9 @@ export const CreateUser = async (rkv, rspo) => {
     }
 
 
-    if (!email || !username || !password || !email?.trim() || !username?.trim() || !password?.trim() || username.length<6) {
+    if (!username?.trim() || !password?.trim() || username.length<6) {
       
       return rspo.status(400).send({ err: "Please provide proper information" });
-    }
-
-    if (!email.endsWith("@gmail.com") ||
-      !/^[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) {
-       
-        return rspo.status(400).send({ err: "Invalid email" });
     }
 
     if (!/^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])(?!.*\s).{6,}$/.test(password)) {

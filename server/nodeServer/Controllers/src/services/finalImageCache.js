@@ -12,7 +12,7 @@ export function avatarSize(requested) {
 
 // Always derive the revision from the original file, never from a query parameter.
 // Atomic replacement changes the file identity even for two uploads in one second.
-async function revision(original) {
+export async function revision(original) {
     const { ino, mtimeNs, size } = await stat(original, { bigint: true });
     return createHash("sha256").update(`${ino}:${mtimeNs}:${size}`).digest("hex").slice(0, 24);
 }

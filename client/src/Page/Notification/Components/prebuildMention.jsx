@@ -5,7 +5,7 @@ export default function MentionNoti ({crntData}) {
     return(
             <div className="customNotiContainer text-skin-text">
                 <div className="NotiIcons">
-                    {crntData.isRead && <div className="endictDot" />}
+                    {!crntData.isRead && <div className="endictDot" />}
                     <div className={`svgHolderNI text-white ${crntData.isRead ? "bg-indigo-600" : "bg-red-500"}`}>
                         <AltMail className="text-lg" />
                     </div>

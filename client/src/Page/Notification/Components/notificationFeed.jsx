@@ -1,83 +1,52 @@
-import { useEffect, useState } from "react";
-import { toggleSlider } from "../../../lib/tabToggle"
-import { notification } from "../../../utils/notificationSender";
+import { useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { AltMail, FileSvg, FollowSvgL, FsquareSvg } from "../../../utils/SVG/menuSVG";
+import { useNotifications } from "../notifications";
 import NotificationMgmt from "./notificaiton";
-import { AltMail, CogIcon, CommentSvg, FileSvg, FollowSvgL, FsquareSvg } from "../../../utils/SVG/menuSVG";
 
-export default function NotificaitonMini() {
-    const {toggleMiniTab} = toggleSlider();
-    const [notiTab,setTab] = useState("All");
+const tabs = [
+    { label: "All", type: "", icon: FsquareSvg },
+    { label: "Post", type: "posts", icon: FileSvg, kinds: ["Like", "Comment"] },
+    { label: "Mentions", type: "mentions", icon: AltMail, kinds: ["Mention"] },
+    { label: "Follow", type: "follows", icon: FollowSvgL, kinds: ["Follow"] },
+];
 
-    useEffect(()=>{
-        
-    },[])
+export default function NotificationFeed() {
+    const { items, markAllRead } = useNotifications();
+    const standalone = useLocation().pathname.toLowerCase() === "/notifications";
+    const [params, setParams] = useSearchParams();
+    const [previewTab, setPreviewTab] = useState("");
+    const type = standalone ? params.get("type") : previewTab;
+    const active = tabs.find(tab => tab.type === type) || tabs[0];
+    const visible = active.kinds ? items.filter(item => active.kinds.includes(item.type)) : items;
 
-    const showTestNotification = ()=>{
-        notification("Test 2/.3","Testing",true,"http://localhost:3221/post/kBO61tMtRgdpofmEHqmd4")
+    function selectTab(next) {
+        if (standalone) setParams(next ? { type: next } : {}, { replace: true });
+        else setPreviewTab(next);
     }
-    return(
-        <div className="underTaker no-copy flex-wrap bg-blue-950/30 rounded-lg backdrop-blur-lg shadow-lg overflow-hidden">
-    
-                {/* Header */}
-                <div className="NotificationHeader h-3/17 w-full flex items-start flex-wrap gap-2.5 text-skin-text justify-center px-4 py-3 border-b border-gray-400/20">
-                    
-                    {/* Top Row */}
-                    <div className="flex justify-end items-center gap-3 w-full">
-                        
-                        {/* Notification Icon */}
-                        <p 
-                            onClick={showTestNotification} 
-                            className="text-lg flex gap-2 text-skin-text/90 items-center cursor-pointer hover:text-skin-ptext transition"
-                        > 
-                            Notification
-                        </p>
 
-                        {/* Mark as Read */}
-                        <p className="text-sm text-purple-600 font-bold cursor-pointer hover:text-blue-500 ml-auto transition">
-                            Mark all as read 
-                        </p>
-
-                        {/* Exit Button */}
-                        <CogIcon className="cursor-pointer hover:rotate-90 transition-all duration-300" />
-                    </div>
-
-                    {/* Tabs */}
-                    <div className="flex gap-5 notificaitonHeaderTab bg-blue-950/40 border-gray-500/40 w-full justify-start mt-2 text-sm font-medium border rounded-lg p-2">
-                        <p 
-                            onClick={()=>setTab("All")} 
-                            className={`${notiTab === "All" && "activeNoti"}`}
-                        >
-                            <FsquareSvg className="text-lg"/> All
-                        </p>
-
-                        <p 
-                            onClick={()=>setTab("Update")} 
-                            className={`${notiTab === "Update" && "activeNoti"}`}
-                        >
-                            <FileSvg className="text-md"/> Post
-                        </p>
-
-                        <p 
-                            onClick={()=>setTab("Sys")} 
-                            className={`${notiTab === "Sys" && "activeNoti"}`}
-                        >
-                            <AltMail className="text-md absolute left-0" /> <span className="">Mentions</span>
-                        </p>
-
-                        <p 
-                            onClick={()=>setTab("Read")} 
-                            className={`${notiTab === "Read" && "activeNoti"}`}
-                        >
-                           <FollowSvgL className="text-lg"/> Follow
-                        </p>
-                    </div>
+    return (
+        <section className="underTaker no-copy flex-col bg-blue-950/30 rounded-lg backdrop-blur-lg shadow-lg overflow-hidden text-skin-text">
+            <header className="w-full shrink-0 px-2 py-3 border-b border-gray-400/20">
+                <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-lg">{standalone ? "Notifications" : <Link to="/Notifications">Notifications</Link>}</h2>
+                    <button type="button" onClick={markAllRead} disabled={!items.some(item => !item.isRead)}
+                        className="cursor-pointer text-sm text-purple-400 font-bold disabled:opacity-50">
+                        Mark all as read
+                    </button>
                 </div>
-
-                {/* Content */}
-                <div className="h-12/14 w-full">
-                    <NotificationMgmt/>
+                <div className="mt-3 flex justify-between rounded-lg border border-gray-500/40 bg-blue-950/40 p-1">
+                    {tabs.map(({ type, label, icon: Icon }) => (
+                        <button type="button" key={label} onClick={() => selectTab(type)} aria-pressed={active.type === type}
+                            className="flex min-h-10 grow cursor-pointer items-center justify-center gap-1 rounded-lg text-xs aria-pressed:bg-violet-500/30">
+                            <Icon className="hidden text-base min-[380px]:block" />{label}
+                        </button>
+                    ))}
                 </div>
-
+            </header>
+            <div className="min-h-0 w-full flex-1">
+                <NotificationMgmt data={visible} />
             </div>
-    )
+        </section>
+    );
 }

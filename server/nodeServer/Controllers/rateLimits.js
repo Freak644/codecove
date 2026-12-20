@@ -31,6 +31,7 @@ function account(policy, perRoute = false) {
 export const networkLimiter = network("network");
 export const anonymousLimiter = network("anonymous");
 export const avatarLimiter = network("avatar");
+export const userMediaLimiter = account("media");
 export const loginIpLimiter = network("login");
 export const oauthStartIpLimiter = network("oauthStart");
 export const oauthCallbackIpLimiter = network("oauthCallback");

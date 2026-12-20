@@ -1,4 +1,5 @@
 import { publicExplorePost } from "../postAccess.js";
+import { postImageUrl } from "../../Promulgation/mediaUrls.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { addTags } from "./getPostFeed/queries.js";
 
@@ -81,6 +82,7 @@ export async function explore(req, res) {
             ? (trending ? last.ranking + "." + last.serial : last.serial) : null;
         if (posts.length) await addTags(posts);
         for (const post of posts) {
+            post.cover = postImageUrl(post.post_id, post.cover);
             post.isLiked = Boolean(post.isLiked);
             delete post.serial;
             delete post.ranking;

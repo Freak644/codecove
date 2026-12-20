@@ -1,3 +1,4 @@
+import { isSignupEmail, signupEmailError } from "../../../shared/signupEmail.js";
 import {nanoid} from 'nanoid';
 import {v4 as uuid4} from 'uuid'
 import { database } from '../../Controllers/myConnectionFile.js';
@@ -26,6 +27,7 @@ const NewOAuthAc = async (tokenData, connection = database) => {
             return { id: oauthId, user_id };
         }
 
+        if (!isSignupEmail(email)) return { code: 400, err: signupEmailError };
         const userId = uuid4();
         let avatarURL = null;
         if (avatar) {

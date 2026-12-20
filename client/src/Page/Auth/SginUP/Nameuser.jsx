@@ -1,3 +1,4 @@
+import { isSignupEmail, signupEmailError } from "../../../../../server/shared/signupEmail.js";
 import { authResult } from "../../../lib/authResponse.js";
 import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
@@ -113,6 +114,7 @@ export default function UserNameEl({stoggle}) {
 
     const handleSubmit = async (evnt) => {
         const details = Object.fromEntries(new FormData(evnt.target));
+        details.email = details.email.trim();
         if (emailStatus && details.email === email && details.username === Tusername && details.name === fname) {
             return toggleMiniTab("pass");
         }
@@ -125,8 +127,8 @@ export default function UserNameEl({stoggle}) {
             if (cache?.includes(username)) {
                 throw new Error(username+" is Already Taken");
             }
-            if (!address.endsWith("@gmail.com")) {
-                throw new Error("We only process with gmail.com")
+            if (!isSignupEmail(address)) {
+                throw new Error(signupEmailError);
             }
             let request = await fetch("/myServer/email/sendVerifyEmail",{
                 method:"POST",

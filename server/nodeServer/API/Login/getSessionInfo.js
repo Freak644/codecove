@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { accountPreview } from "../../Controllers/imgcontroller.js";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { completeRequest } from "../../Controllers/src/middleware/progressTracker.js";
 
@@ -39,6 +40,7 @@ export const ActivityInfo = async (rkv,rspo) => {
             second: "2-digit",
         });
         delete rows[0].session_id;
+        rows[0].avatar = await accountPreview(rows[0].avatar);
         rspo.status(201).send({pass:"Data found",data:rows[0]})
     } catch (error) {
         rspo.status(500).send({err:"Sever Side Error"})

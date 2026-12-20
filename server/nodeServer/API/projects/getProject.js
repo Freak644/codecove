@@ -1,5 +1,6 @@
 import { database } from "../../Controllers/myConnectionFile.js";
 import { load, problem } from "./files.js";
+import { mediaCurrent, mediaTag } from "../../Controllers/src/middleware/media.js";
 import { getRelease } from "./releases.js";
 import { lookup, projectAccess } from "./repository.js";
 import { issueWatchReceipt } from "./watchReceipt.js";
@@ -18,5 +19,6 @@ export async function getThumbnail(req, res) {
     const [[row]] = await database.execute(`SELECT pr.storage_id FROM projects pr JOIN posts p ON p.post_id=pr.post_id
         WHERE pr.post_id=? AND pr.has_thumbnail=1 AND ${projectAccess}`, [req.params.id, viewer]);
     if (!row) throw problem(404, "Thumbnail unavailable.");
-    res.type("webp").set("Cache-Control", "private, no-cache").send(await load(row.storage_id, "thumbnail.webp"));
+    if (mediaCurrent(req, res, mediaTag("thumbnail", row.storage_id))) return;
+    res.type("webp").send(await load(row.storage_id, "thumbnail.webp"));
 }

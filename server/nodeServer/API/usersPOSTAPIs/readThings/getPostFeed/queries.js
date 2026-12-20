@@ -1,4 +1,5 @@
 import { publicExplorePost } from "../../postAccess.js";
+import { postImages } from "../../../Promulgation/mediaUrls.js";
 import { database } from "../../../../Controllers/myConnectionFile.js";
 
 // Both endpoints return the same snapshot of the viewer's actions and pending votes.
@@ -24,6 +25,7 @@ const authorAndVotes = `
     LEFT JOIN post_reaction_pending r ON r.target_id=p.post_id AND r.user_id=?`;
 
 function formatPost(row) {
+    row.images_url = postImages(row.post_id, row.images_url);
     row.tags = (typeof row.tags === "string" ? JSON.parse(row.tags) : row.tags) ?? [];
     row.isLiked = Boolean(row.isLiked);
     // Preserve the original numeric API for safe serials without rounding larger cursors.

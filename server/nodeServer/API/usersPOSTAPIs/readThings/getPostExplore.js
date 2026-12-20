@@ -1,4 +1,5 @@
 import { publicExplorePost } from "../postAccess.js";
+import { postImages } from "../../Promulgation/mediaUrls.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { pagination } from "./getPostFeed/index.js";
 
@@ -16,5 +17,6 @@ export async function GetPostForExport(req, res) {
     if (res.destroyed || res.writableEnded) return;
     if (!rows.length) return res.status(404).json({ err: "No Posts" });
     const posts = rows.slice(0, limit);
+    for (const post of posts) post.images_url = postImages(post.post_id, post.images_url);
     res.json({ pass: "Found", post: posts, hasMore: rows.length > limit, cursorObj: { cursorPost_sr: posts.at(-1).post_sr } });
 }

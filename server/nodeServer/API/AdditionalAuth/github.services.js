@@ -93,6 +93,9 @@ export const githubCallBackHandler = async (rkv, rspo) => {
        
 
             const createAccount = await NewOAuthAc(authData);
+            if (createAccount.code === 400) {
+              return rspo.redirect(process.env.FRONTEND_URL + "?err=" + encodeURIComponent(createAccount.err));
+            }
             if (createAccount.err) {
                 return rspo.status(500).json({ err: "Unable to create account." });
             }

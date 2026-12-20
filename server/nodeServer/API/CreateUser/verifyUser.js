@@ -1,3 +1,4 @@
+import { isSignupEmail, signupEmailError } from "../../../shared/signupEmail.js";
 import {database} from '../../Controllers/myConnectionFile.js';
 import { completeRequest } from '../../Controllers/src/middleware/progressTracker.js';
 import { destinations, verification } from "../../Controllers/src/limits/config.js";
@@ -11,9 +12,11 @@ export const SendEmailVerify = async (rkv,rspo) => {
     const crntAPI = rkv.originalUrl.split("?")[0];
     let {username,email} = rkv.body || {};
     try {
-        if (!username?.trim() || username.length > 50 || !email || email.length > 100 ||
-            !/^[A-Za-z0-9][A-Za-z0-9._%+-]*@gmail\.com$/.test(email)) {
-            return rspo.status(400).json({ err: "Enter a valid username and Gmail address." });
+        if (!username?.trim() || username.length > 50) {
+            return rspo.status(400).json({ err: "Enter a valid username." });
+        }
+        if (!isSignupEmail(email)) {
+            return rspo.status(400).json({ err: signupEmailError });
         }
 
         const decision = await engine.destination("registration", email);
@@ -56,7 +59,7 @@ export const SendEmailVerify = async (rkv,rspo) => {
 
 export async function verifyEmail(req, res) {
     const { username, email, inOTP } = req.body || {};
-    if (!username?.trim() || !email?.trim() || !/^\d{6}$/.test(inOTP ?? "")) {
+    if (!username?.trim() || !isSignupEmail(email) || !/^\d{6}$/.test(inOTP ?? "")) {
         return res.status(401).json({ err: "Unauthorized request" });
     }
     if (req.session.registrationEmail !== email) {

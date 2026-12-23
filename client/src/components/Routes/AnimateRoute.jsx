@@ -12,6 +12,7 @@ const ProjectPage = lazy(() => import("../../Page/Projects/ProjectPage"));
 const HomePage = lazy(() => import('../../Page/DashboardLayout/HomePage'));
 const ProfilePage = lazy(() => import('../../Page/userProfile/ProfilePage'));
 const PostANDComment = lazy(() => import('../../Page/DashboardLayout/maximizeThings/noBGComment'));
+const Settings = lazy(() => import("../../Page/Settings/Settings"));
 const ChatPage = lazy(() => import("../../Page/ChatElemets/ChatPage"));
 const BaseExplore = lazy(() => import('../../Page/Explore/baseExplore'));
 const Notifications = lazy(() => import("../../Page/Notification/Components/notificationFeed"));
@@ -51,7 +52,8 @@ export default function AnimateRoute({location}) {
                         <Route path="/project/:id/*" element={<Suspense fallback={<POSTSkeloten/>}>
                             <ProjectPage trackWatches={!background} />
                         </Suspense>} />
-                        <Route path='/Chat' element={<Suspense fallback={null}><ChatPage/></Suspense>} />
+                        <Route path="/Settings" element={<Suspense fallback={null}><Settings/></Suspense>} />
+                        <Route path='/Chat'  element={<Suspense fallback={null}><ChatPage/></Suspense>} />
                         <Route path='/Explore' element={<Suspense fallback={<ExplorSkel/>}>
                             <BaseExplore/>
                         </Suspense>} />

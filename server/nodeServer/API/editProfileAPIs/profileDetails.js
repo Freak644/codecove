@@ -1,3 +1,4 @@
+import { authorized } from "../Settings/verification.js";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../Controllers/withTransaction.js";
 import { getIO } from "../../myServer.js";
@@ -19,14 +20,17 @@ export async function updateDetails(req, res) {
             return res.status(400).json({ err: "Enter a valid http or https website." });
         }
     }
+    const name = req.body.name?.trim();
+    if (name !== undefined && (!name || name.length > 50)) return res.status(400).json({err:"Enter a display name up to 50 characters."});
+    if (!await authorized(req,res)) return;
     await withTransaction(database, async connection => {
-        await connection.execute("UPDATE users SET bio=? WHERE user_id=?", [bio, user]);
+        await connection.execute("UPDATE users SET bio=?,name=COALESCE(?,name) WHERE user_id=?", [bio,name ?? null,user]);
         await connection.execute(
             `INSERT INTO profile_details (user_id,location,website) VALUES (?,?,?)
              ON DUPLICATE KEY UPDATE location=?, website=?`, [user, location, website, location, website]);
     });
     getIO().to("profile_" + user).emit("bioChanged", { user_id: user });
-    res.json({ bio, location, website });
+    res.json({ name, bio, location, website });
 }
 
 export async function pinProjects(req, res) {

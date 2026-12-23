@@ -1,3 +1,4 @@
+import { database } from "../Controllers/myConnectionFile.js";
 import cookieParser from "cookie-parser";
 import { activeSession } from "../API/Login/activeSession.js";
 import { recentlyCached } from "../API/Login/sessionStore.js";
@@ -40,7 +41,11 @@ export default function initSockets(io) {
         socket.join(`user_${user_id}`);
         socket.join(`session_${session_id}`);
         const expiry = setTimeout(() => socket.disconnect(true), Math.max(0, exp * 1000 - Date.now()));
-        socket.once("disconnect", () => clearTimeout(expiry));
+        socket.once("disconnect", () => {
+            clearTimeout(expiry);
+            database.execute("UPDATE user_sessions SET last_seen_at=CURRENT_TIMESTAMP WHERE session_id=?", [session_id])
+                .catch(() => console.warn("Unable to update last seen time"));
+        });
         // Recheck every inbound action even if a disconnect notification was missed.
         socket.use(async (_packet, next) => {
             try {

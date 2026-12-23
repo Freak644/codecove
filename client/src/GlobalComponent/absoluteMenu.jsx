@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Ellipsis, Check, ChevronDown, ChevronRight, CirclePlus, CodeXml, Compass,
     FileText, Flame, House, Images, LogOut, MessageSquare, Palette, Plus, SquareTerminal,
-    Trophy, X } from "lucide-react";
+    Settings, History, Trophy, X } from "lucide-react";
 import { toast } from "react-toastify";
 import { toggleABMenu, useThemeStore } from "../lib/toggleTheme";
 import { UnivuUserInfo } from "../lib/basicUserinfo";
@@ -136,12 +136,14 @@ export default function AbsoluteMenu() {
                 <h3 className="drawer-heading text-skin-text">Personal</h3>
                 {item("Messages", "/Chat", MessageSquare)}
                 {item("Achievements", "/Achievements", Trophy)}
+                {item("Settings", "/Settings", Settings, current.pathname === "/Settings" && !query.has("tab"))}
+                {item("Your activity", "/Settings?tab=activity", History, current.pathname === "/Settings" && query.get("tab") === "activity")}
                 <details className="drawer-more">
                     <summary className="drawer-row"><Ellipsis size={19} />More<ChevronDown size={16} className="ml-auto" /></summary>
                     <div className="rounded-xl border border-white/10 bg-indigo-600/10 p-3 text-sm text-skin-text">
                         <strong className="text-skin-text">Coming soon</strong>
                         <ul className="mt-2 grid grid-cols-2 gap-2">
-                            {["Sessions", "Account settings", "Tools", "Saved", "Communities", "Source code", "Report an issue"]
+                            {["Tools", "Communities", "Source code", "Report an issue"]
                                 .map(label => <li key={label}>{label}</li>)}
                         </ul>
                     </div>

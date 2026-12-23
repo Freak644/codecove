@@ -49,8 +49,8 @@ export default function ChatRow({ room, people, messages, draft, setDraft, onSen
                     onAnimationEnd={() => setHighlight(false)}
                     className={'ch-message' + (m.who === "me" ? " ch-out" : "") + (m.id === "plan" && highlight ? " ch-highlight" : "")}>
                     {m.who !== "me" && <Avatar item={people[m.who]}/>}
-                    <div className="ch-message-stack"><div className="ch-byline"><strong>{people[m.who].name}</strong><time>{m.time}</time>{m.who === "me" && <CheckCheck size={13}/>}</div>
-                        <div className="ch-bubble">{m.text}</div>
+                    <div className="ch-message-stack"><div className="ch-byline"><strong style={{color:people[m.who].color}}>{people[m.who].name}</strong><time>{m.time}</time>{m.who === "me" && <CheckCheck size={13}/>}</div>
+                        <div className="ch-bubble" style={people[m.who].bubble ? {background:people[m.who].bubble,color:"#fff"} : undefined}>{m.text}</div>
                         {m.file && <FileCard file={m.file}/>}
                         {m.reactions && <div className="ch-reactions">{m.reactions.map(([emoji, count]) => {
                             const key = room.id + "/" + m.id + "/" + emoji;
@@ -65,7 +65,7 @@ export default function ChatRow({ room, people, messages, draft, setDraft, onSen
             {emojiOpen && <div className="ch-emojis" aria-label="Emoji picker">{["💜", "🚀", "👍", "🔥", "👀", "✨"].map(emoji =>
                 <button key={emoji} type="button" onClick={() => { setDraft(draft + emoji); setEmojiOpen(false); input.current.focus(); }}>{emoji}</button>)}</div>}
             <button className="ch-icon" type="button" aria-label="Choose an emoji" aria-expanded={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}><Smile/></button>
-            <input ref={input} type="text" aria-label="Message" autoComplete="off" value={draft} placeholder={'Message ' + room.name + '…'} onChange={e => setDraft(e.target.value)}/>
+            <input ref={input} type="text" aria-label="Message" autoComplete="off" value={draft} placeholder={room.draftOnly ? "Draft only · Sending unavailable" : "Message " + room.name + "…"} onChange={e => setDraft(e.target.value)}/>
             <button className="ch-send" type="submit" disabled={room.draftOnly || !draft.trim()} aria-label="Send message"><Send size={18}/></button>
         </form>
     </section>;

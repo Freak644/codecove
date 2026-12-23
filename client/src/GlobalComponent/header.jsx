@@ -42,10 +42,10 @@ export default function Header() {
                 </div>
                 {/* <ThemeButton/> */}
                 <div className="scondHalf   w-1/3 flex items-center justify-around text-2xl">
-                    <div className=" cursor-pointer miniMenuDiv m-2 text-2xl border-2 border-skin-ptext/30 rounded-lg flex items-center justify-center">
+                    <Link to="/Settings?tab=privacy" aria-label="Chat privacy" className=" cursor-pointer miniMenuDiv m-2 text-2xl border-2 border-skin-ptext/30 rounded-lg flex items-center justify-center">
                         <GhotIcon className="m-1 border-r" />
                         <TringleIcon className=' text-[18px]' />
-                  </div>
+                  </Link>
                     <div className=" cursor-pointer miniMenuDiv m-2 text-2xl border-2 border-skin-ptext/30 rounded-lg flex items-center justify-center">
                         {/* <FaGithubSquare title="Source Code" className="m-1 pr-1 border-r"/> */}
                         <ReportIcon title="Report an issue" className=" m-0.5"/>
@@ -66,7 +66,7 @@ export default function Header() {
                         <ul>
                             <li><UserSvg/> Profile</li>
                             <li><ThemeButton/></li>
-                            <li><CogIcon/> Setting</li>
+                            <li><Link to="/Settings" onClick={()=>setToggle(false)}><CogIcon/> Settings</Link></li>
                             <li onClick={handleLogoutGlobal}><UserLogOUtSvg/> Logout</li>
                         </ul>
                     </div>

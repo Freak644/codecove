@@ -34,7 +34,7 @@ export function languagesByShare(languages) {
 export async function request(path, options = {}) {
     const response = await sessionFetch("/myServer/" + path, options);
     const data = await response.json();
-    if (!response.ok || data.err) throw new Error(data.err || "Could not load this profile.");
+    if (!response.ok || data.err) throw new Error(data.err || data.message || "Could not complete the request.");
     return data;
 }
 

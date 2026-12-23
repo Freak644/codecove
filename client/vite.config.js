@@ -1,5 +1,13 @@
 import { defineConfig } from "vite";
 
+// Direct Vite requests have no trusted upstream. Do not relay caller-supplied
+// proxy headers over the same loopback interface as Nginx.
+function stripForwardingHeaders(request) {
+    for (const header of ["x-forwarded-for", "x-real-ip", "cf-connecting-ip", "forwarded", "x-forwarded-proto", "x-forwarded-host"]) {
+        delete request.headers[header];
+    }
+}
+
 // import react from "@vitejs/plugin-react";
 export default defineConfig({
   
@@ -30,7 +38,7 @@ export default defineConfig({
 //   })
 //   ,
 server: {
-    host: "172.17.0.1",
+    host: "127.0.0.1",
     port: 3221,
     strictPort: true,
 
@@ -45,6 +53,7 @@ server: {
             target: "http://127.0.0.1:3222",
             changeOrigin: true,
             ws: true,
+            bypass: stripForwardingHeaders,
             rewrite: (path) => path.replace(/^\/myServer/, ""),
         },
     },

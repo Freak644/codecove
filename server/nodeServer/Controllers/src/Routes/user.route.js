@@ -2,7 +2,7 @@ import { jsonBody, noBody, text, flag, identifier, optional, requireMultipart } 
 import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
 import {
-    logoutLimiter,
+    verifyPasswordIpLimiter, EmailRateLimiter, logoutLimiter,
     passwordChangeIpLimiter,
     passwordRecoveryIpLimiter,
     publicReadIpLimiter,
@@ -31,6 +31,10 @@ import { FindFriends } from "../../../API/getUsers/userInfo/findFriends.js";
 import { profileOverview } from "../../../API/getUsers/userInfo/profileOverview.js";
 import { pinProjects, updateDetails } from "../../../API/editProfileAPIs/profileDetails.js";
 
+import { settings, changeEmail, endSession, preferences, block } from "../../../API/Settings/account.js";
+import { activity, chatRecipient } from "../../../API/Settings/activity.js";
+import { sendCode } from "../../../API/Settings/verification.js";
+
 const userRoutes = Router();
 
 // Public endpoints: IP-based limits.
@@ -53,14 +57,26 @@ readRoutes.get("/findFriends", ...commonStack, Auth, userReadLimiter, FindFriend
 
 
 const writeRoutes = Router();
+readRoutes.get("/settings", ...commonStack, Auth, userReadLimiter, settings);
+readRoutes.get("/activity", ...commonStack, Auth, userReadLimiter, activity);
+readRoutes.get("/chatRecipient", ...commonStack, Auth, userReadLimiter, chatRecipient);
+
+const proof = {password: optional(text), otp: optional(text)};
+const verifiedWrite = [...commonStack, Auth, userWriteLimiter, verifyPasswordIpLimiter];
+writeRoutes.post("/settingsCode", ...commonStack, Auth, userWriteLimiter, EmailRateLimiter, jsonBody({newEmail:optional(text)}), sendCode);
+writeRoutes.patch("/email", ...verifiedWrite, jsonBody({...proof,newEmail:text,newCode:text}), changeEmail);
+writeRoutes.post("/endSession", ...verifiedWrite, jsonBody({...proof,session:identifier}), endSession);
+writeRoutes.patch("/chatPreferences", ...verifiedWrite,
+    jsonBody({...proof,audience:text,ghost:flag,online:flag,seen:flag,nameColor:text,bubbleColor:text}), preferences);
+writeRoutes.post("/chatBlock", ...verifiedWrite, jsonBody({...proof,username:text,blocked:flag}), block);
 const source = { sourcePostId: optional(identifier), sourceCommentId: optional(identifier), surface: optional(text) };
 writeRoutes.post("/profileOpen", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, visitId: text, ...source }), profileOpen);
 writeRoutes.post("/follow", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, active: flag, ...source }), followAPI);
-writeRoutes.patch("/profileDetails", ...commonStack, Auth, userWriteLimiter,
-    jsonBody({ bio: text, location: text, website: text }), updateDetails);
+writeRoutes.patch("/profileDetails", ...verifiedWrite,
+    jsonBody({ ...proof, name: optional(text), bio: text, location: text, website: text }), updateDetails);
 writeRoutes.put("/profilePins", ...commonStack, Auth, userWriteLimiter,
     jsonBody({ posts: ids => Array.isArray(ids) && ids.length <= 2 && ids.every(identifier) && new Set(ids).size === ids.length }), pinProjects);
-writeRoutes.patch("/changeBio", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, bio: text }), changeBio);
+writeRoutes.patch("/changeBio", ...verifiedWrite, jsonBody({ ...proof, user_id: identifier, bio: text }), changeBio);
 writeRoutes.put(
     "/changeDP",
     ...commonStack,

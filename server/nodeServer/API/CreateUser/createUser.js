@@ -97,12 +97,8 @@ export const CreateUser = async (rkv, rspo) => {
     }
     username = String(username).toLowerCase();
     let isUsername = await redis.sIsMember(`all:usernames`,username)  
-    let isEmail = await redis.sIsMember(`all:emails`,email);
     if (isUsername) {
       return rspo.status(302).send({ err: `${username} already has an account` });
-    }
-    if (isEmail) {
-      return rspo.status(302).send({ err: `${email} already has an account` });
     }
 
     const [existing] = await database.query(
@@ -148,7 +144,6 @@ export const CreateUser = async (rkv, rspo) => {
     });
     try {
       await redis.sAdd("all:usernames",username);
-      await redis.sAdd("all:emails",email)
     } catch (error) {
       console.error("Failed to cache registered user", error.code || error.name);
     }

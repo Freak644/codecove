@@ -1,46 +1,17 @@
 import { avatarSrc, profileAvatarSize } from "../../utils/avatar.js";
-import { debounceClick, debounceSubmit } from "../../utils/debounceFun.js";
+import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { BadgeCheck, Camera, Link as Chain, Mail, MapPin, Pencil, Plus, UserPlus, Users, X } from "lucide-react";
+import { BadgeCheck, Camera, Link as Chain, Mail, MapPin, Pencil, Plus, UserPlus, Users } from "lucide-react";
 import { toast } from "react-toastify";
 import { UnivuUserInfo } from "../../lib/basicUserinfo";
 import { setFollowing } from "../../lib/follow";
 import { mngCrop } from "../../lib/toggleTheme";
 import { formatCount } from "../../utils/formatCount";
 import { useProfile } from "./useProfile";
-import { request, save } from "./profileData";
+import { request } from "./profileData";
 import ProfilePanels from "./ProfilePanels";
 import "./profile.css";
-
-function EditProfile({ user, patch, close }) {
-    const ref = useRef(null);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
-    useEffect(() => {
-        const dialog = ref.current;
-        dialog.showModal();
-        return () => dialog.close();
-    }, []);
-    async function submit(event) {
-        setBusy(true);
-        try {
-            const values = Object.fromEntries(new FormData(event.currentTarget));
-            patch(await save("profileDetails", "PATCH", values));
-            close();
-        } catch (err) { setBusy(false); setError(err.message); }
-    }
-    return <dialog ref={ref} className="lab-dialog text-skin-text" onCancel={close} aria-label="Edit profile">
-        <form className="my-scroll-visible" onSubmit={debounceSubmit("profile:edit:" + user.user_id, submit)}>
-            <header><h2>Edit profile</h2><button type="button" aria-label="Close" onClick={close}><X/></button></header>
-            <label>Bio<textarea className="my-scroll-visible" name="bio" rows={3} maxLength={100} defaultValue={user.bio}/></label>
-            <label>Location<input name="location" maxLength={80} defaultValue={user.location || ""}/></label>
-            <label>Website<input name="website" type="url" maxLength={512} placeholder="https://example.com" defaultValue={user.website || ""}/></label>
-            {error && <p role="alert">{error}</p>}
-            <footer><button type="button" onClick={close}>Cancel</button><button className="lab-action" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button></footer>
-        </form>
-    </dialog>;
-}
 
 function Avatar({ user, own, patch }) {
     const input = useRef(null);
@@ -88,7 +59,6 @@ function Avatar({ user, own, patch }) {
 
 function Profile({ username, viewer }) {
     const { user, overview, error, reload, patch, source } = useProfile(username, viewer);
-    const [editing, edit] = useState(false);
     const [busy, setBusy] = useState(false);
     const retry = <p role="alert">{error} <button className="lab-link" onClick={debounceClick("profile:retry:" + username, reload)}>Retry</button></p>;
     if (!user) return error ? retry : <p role="status">Loading profile…</p>;
@@ -116,7 +86,7 @@ function Profile({ username, viewer }) {
                 </div>
                 <div className="lab-controls">
                     {own ? (
-                        <button className="lab-action" onClick={() => edit(true)}><Pencil size={16}/> Edit profile</button>
+                        <Link className="lab-action" to="/Settings"><Pencil size={16}/> Edit profile</Link>
                     ) : <>
                         <button className="lab-action" disabled={busy} onClick={debounceClick("follow:" + user.user_id, follow)}>
                             {!user.isFollowing && <Plus size={19}/>}
@@ -133,7 +103,6 @@ function Profile({ username, viewer }) {
         </div>
         {error ? retry : overview ? <ProfilePanels own={own} username={user.username} overview={overview} reload={reload}/> :
                 <p role="status">Loading contributions…</p>}
-        {editing && own && <EditProfile user={user} patch={patch} close={() => edit(false)}/>}
     </div>;
 }
 

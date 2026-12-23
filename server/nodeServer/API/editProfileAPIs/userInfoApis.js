@@ -1,5 +1,6 @@
 import { fileTypeFromBuffer } from "file-type";
 import sharp from "sharp";
+import { authorized } from "../Settings/verification.js";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { getIO } from "../../myServer.js";
 import { withTransaction } from "../../Controllers/withTransaction.js";
@@ -15,6 +16,7 @@ export const changeBio = async (rkv,rspo) => {
     try {
         if (user_id !== id) return rspo.status(401).send({err:"Auth Failed"});
         if (typeof bio !== "string" || bio.length > 100) return rspo.status(406).send({err:"Bio must be at most 100 characters."});
+        if (!await authorized(rkv,rspo)) return;
         await database.query("UPDATE users SET bio = ? WHERE user_id = ?",[bio,id]);
         const io = getIO();
         // Recheck profile access on read instead of sending the bio to an old room membership.

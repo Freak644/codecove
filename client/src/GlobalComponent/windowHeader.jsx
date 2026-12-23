@@ -96,10 +96,10 @@ export default function WindowHerder() {
                     w-64" iconClass={`absolute left-2.5 top-2 text-2xl
                 `}/>
                    
-                    <div className=" cursor-pointer miniMenuDiv m-2 text-2xl border-2 border-skin-ptext/30 rounded-lg flex items-center justify-center">
+                    <Link to="/Settings?tab=privacy" aria-label="Chat privacy" className=" cursor-pointer miniMenuDiv m-2 text-2xl border-2 border-skin-ptext/30 rounded-lg flex items-center justify-center">
                         <GhotIcon className="m-1 border-r pr-1 border-skin-ptext/30"/>
                         <TringleIcon className='text-[18px] mb-1 p-0.5'/>
-                    </div>
+                    </Link>
                 </form>
 
                 <div className="secminiMenuDiv text-2xl flex items-center flex-row gap-[1vw] ">
@@ -120,6 +120,7 @@ export default function WindowHerder() {
                     </div>
 
                     <div className="userThings flex gap-[1vw]">
+                        <Link to="/Settings" aria-label="Settings" title="Settings"><CogIcon className="border svgOnWH border-skin-ptext/30 rounded-lg"/></Link>
                         <ReportIcon title="Report an issue" className={`border svgOnWH border-skin-ptext/30 rounded-lg`}></ReportIcon>
 
                         <NotificationBellIcon onClick={()=>toggleMiniTab("noti")} title="Notification" className={`border svgOnWH border-skin-ptext/30 rounded-lg`}></NotificationBellIcon>

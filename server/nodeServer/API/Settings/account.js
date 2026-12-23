@@ -1,0 +1,85 @@
+import { database } from "../../Controllers/myConnectionFile.js";
+import { withTransaction } from "../../Controllers/withTransaction.js";
+import { getIO } from "../../myServer.js";
+import { removeSessions } from "../Login/sessionStore.js";
+import { nowSeconds } from "../Login/accessTokens.js";
+import { authorized, checkCode } from "./verification.js";
+import { isSignupEmail, signupEmailError } from "../../../shared/signupEmail.js";
+
+export async function settings(req, res) {
+    const {user_id, session_id} = req.authData;
+    const [[user]] = await database.execute(
+        `SELECT u.name,u.username,u.avatar,u.email,u.password IS NOT NULL AS hasPassword,u.bio,d.location,d.website,
+         c.audience,c.ghost,c.show_online,c.show_seen,c.name_color,c.bubble_color
+         FROM users u LEFT JOIN profile_details d ON d.user_id=u.user_id
+         LEFT JOIN chat_preferences c ON c.user_id=u.user_id WHERE u.user_id=?`, [user_id]);
+    if (!user) return res.status(403).json({err:"Account unavailable."});
+    if (req.query.view === "chat") {
+        const {name,username,avatar,name_color,bubble_color} = user;
+        return res.json({user:{name,username,avatar,name_color,bubble_color}});
+    }
+    const [devices] = await database.execute(
+        `SELECT s.session_id,s.city,s.country,s.browser,s.os,s.device_type,s.created_at
+         FROM user_sessions s JOIN session_credentials c ON c.session_id=s.session_id
+         WHERE s.user_id=? AND s.revoked=0 AND c.expires_at>? ORDER BY s.created_at DESC`, [user_id,nowSeconds()]);
+    const [blocked] = await database.execute(
+        `SELECT u.username,u.avatar,u.name FROM chat_blocks b JOIN users u ON u.user_id=b.blocked_id
+         WHERE b.user_id=? ORDER BY b.created_at DESC`, [user_id]);
+    res.json({user, blocked, devices: devices.map(d => ({...d,current:d.session_id === session_id}))});
+}
+
+export async function changeEmail(req,res) {
+    const {newEmail,newCode} = req.body;
+    if (!isSignupEmail(newEmail)) return res.status(400).json({err:signupEmailError});
+    if (!await authorized(req,res)) return;
+    if (!await checkCode(req,"new",newEmail,newCode)) return res.status(403).json({err:"Request a fresh code for the new email and try again."});
+    const id = req.authData.user_id;
+    try {
+        await withTransaction(database, async db => {
+            await db.execute("UPDATE users SET email=? WHERE user_id=?", [newEmail,id]);
+            await db.execute("DELETE FROM validationToken WHERE user_id=?", [id]);
+        });
+    } catch (err) {
+        if (err.code === "ER_DUP_ENTRY") return res.status(409).json({err:"That email is already in use."});
+        throw err;
+    }
+    res.json({email:newEmail});
+}
+
+export async function endSession(req, res) {
+    const {user_id, session_id} = req.authData;
+    const target = req.body.session;
+    if (!await authorized(req,res)) return;
+    const [[device]] = await database.execute(
+        "SELECT session_id FROM user_sessions WHERE user_id=? AND session_id=? AND revoked=0", [user_id,target]);
+    if (!device || device.session_id === session_id) return res.status(400).json({err:"Choose another active session."});
+    await removeSessions(user_id,[device.session_id]);
+    await database.execute("UPDATE user_sessions SET revoked=1, revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND session_id=?", [user_id,target]);
+    getIO().in("session_"+device.session_id).disconnectSockets(true);
+    res.json({ended:true});
+}
+
+export async function preferences(req,res) {
+    const {audience,ghost,online,seen,nameColor,bubbleColor} = req.body;
+    if (!["everyone","following","nobody"].includes(audience) || ![nameColor,bubbleColor].every(c => /^#[a-f0-9]{6}$/i.test(c))) {
+        return res.status(400).json({err:"Check your chat settings."});
+    }
+    if (!await authorized(req,res)) return;
+    const values = [audience,ghost,online,seen,nameColor,bubbleColor];
+    await database.execute(
+        `INSERT INTO chat_preferences (user_id,audience,ghost,show_online,show_seen,name_color,bubble_color)
+         VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE audience=?,ghost=?,show_online=?,show_seen=?,name_color=?,bubble_color=?`,
+        [req.authData.user_id,...values,...values]);
+    res.json({saved:true});
+}
+
+export async function block(req,res) {
+    const id = req.authData.user_id;
+    if (!await authorized(req,res)) return;
+    const [[target]] = await database.execute("SELECT user_id FROM users WHERE username=?", [req.body.username]);
+    if (!target || target.user_id === id) return res.status(400).json({err:"Choose another valid username."});
+    await database.execute(req.body.blocked
+        ? "INSERT IGNORE INTO chat_blocks (user_id,blocked_id) VALUES (?,?)"
+        : "DELETE FROM chat_blocks WHERE user_id=? AND blocked_id=?", [id,target.user_id]);
+    res.json({saved:true});
+}

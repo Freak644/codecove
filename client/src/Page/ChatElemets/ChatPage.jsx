@@ -16,22 +16,44 @@ export default function ChatPage() {
 }
 
 function Conversations({ to }) {
+    const [style, setStyle] = useState(null);
+    useEffect(() => {
+        const controller = new AbortController();
+        sessionFetch("/myServer/readUser/settings?view=chat", {signal:controller.signal})
+            .then(res => res.ok ? res.json() : null).then(data => setStyle(data?.user)).catch(()=>{});
+        return () => controller.abort();
+    }, []);
     const [recipient, setRecipient] = useState(null);
     const [error, setError] = useState("");
     useEffect(() => {
         if (!to) return;
         const controller = new AbortController();
-        sessionFetch("/myServer/readUser/getUserInfo?username=" + encodeURIComponent(to), { signal: controller.signal })
-            .then(async response => {
+        let timer;
+        async function refresh() {
+            try {
+                const response = await sessionFetch("/myServer/readUser/chatRecipient?username=" + encodeURIComponent(to), { signal: controller.signal });
                 const { userInfo, err } = await response.json();
                 if (!response.ok) throw new Error(err || "Could not load this profile.");
+                if (controller.signal.aborted) return;
+                setError("");
                 setRecipient({ id:"recipient", name:userInfo.name || userInfo.username, avatar:userInfo.avatar,
-                    summary:"@" + userInfo.username, members:["me","recipient"], messages:[], draftOnly:true });
-            }).catch(err => { if (!controller.signal.aborted) setError(err.message); });
-        return () => controller.abort();
+                    online:userInfo.online,
+                    summary:userInfo.online ? "Online" : userInfo.seen ? "Last seen " + new Date(userInfo.seen).toLocaleString() : "@" + userInfo.username, members:["me","recipient"], messages:[], draftOnly:true });
+            } catch (err) {
+                if (!controller.signal.aborted) {
+                    setRecipient(null);
+                    setError(err.message);
+                }
+            } finally {
+                if (!controller.signal.aborted) timer = setTimeout(refresh, 45000);
+            }
+        }
+        refresh();
+        return () => { clearTimeout(timer); controller.abort(); };
     }, [to]);
     const rooms = recipient ? [recipient, ...demoRooms] : demoRooms;
-    const people = recipient ? { ...demoPeople, recipient } : demoPeople;
+    const people = {...demoPeople, recipient, me:style ? {name:style.name || style.username, avatar:style.avatar,
+        color:style.name_color, bubble:style.bubble_color} : demoPeople.me};
     const [selected, select] = useState(to ? "recipient" : demoRooms[0].id);
     const [query, setQuery] = useState("");
     const [tab, setTab] = useState("All");

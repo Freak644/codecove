@@ -513,3 +513,23 @@ CREATE TABLE IF NOT EXISTS rate_limit_blocks (
     key_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     INDEX idx_rate_block_expiry (expires_at, user_key)
 );
+
+CREATE TABLE IF NOT EXISTS chat_preferences (
+    user_id CHAR(36) PRIMARY KEY,
+    audience VARCHAR(12) NOT NULL DEFAULT 'everyone',
+    ghost BOOLEAN NOT NULL DEFAULT 0,
+    show_online BOOLEAN NOT NULL DEFAULT 1,
+    show_seen BOOLEAN NOT NULL DEFAULT 0,
+    name_color CHAR(7) NOT NULL DEFAULT '#c4b5fd',
+    bubble_color CHAR(7) NOT NULL DEFAULT '#513c94',
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS chat_blocks (
+    user_id CHAR(36) NOT NULL,
+    blocked_id CHAR(36) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, blocked_id),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (blocked_id) REFERENCES users(user_id) ON DELETE CASCADE
+);

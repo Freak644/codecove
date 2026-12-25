@@ -1,12 +1,13 @@
-from fastapi import APIRouter;
+from fastapi import APIRouter
 
-router = APIRouter(prefix="/practice",tags=["practice"]);
+router = APIRouter(
+    prefix="/Practice",
+    tags=["Practice"]
+)
 
 @router.get("/")
-async def practice_home():
+async def practice_def():
     return {
-        "success": True,
-        "message": "Practice APi is working "
+        "success":True,
+        "msg":"Practice api is working"
     }
-
-

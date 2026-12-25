@@ -25,4 +25,4 @@ async def lifespan(myApp: FastAPI) -> AsyncGenerator[None, None]:
         
         await mongodb.disconnect()
         
-        logger.info("Application resources released")
+        logger.info("Application resources released");

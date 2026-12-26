@@ -43,7 +43,8 @@ export const escalation = Object.freeze({
 
 export function configuration(env) {
     if (env.NODE_ENV === "production" && (!env.SESSION_SECRET || !env.redis_sec || !env.jwt_sec ||
-        !/^[a-f0-9]{64}$/i.test(env.encryption_key || "") || env.SESSION_SECRET === env.redis_sec)) {
+        !/^[a-f0-9]{64}$/i.test(env.encryption_key || "") ||
+        new Set([env.SESSION_SECRET, env.redis_sec, env.jwt_sec, env.encryption_key]).size !== 4)) {
         throw new StartupError("Configure independent Redis, session, JWT and encryption credentials");
     }
     const secret = env.RATE_LIMIT_SECRET;

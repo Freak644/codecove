@@ -19,15 +19,16 @@ export async function issueSession(req, res, userId, sessionId) {
     const refresh = await newRefresh(sessionId);
     const expires = nowSeconds() + sessionSeconds;
     const access = await withTransaction(database, async db => {
-        const [[session]] = await db.execute("SELECT user_id,revoked FROM user_sessions WHERE session_id=? FOR UPDATE", [sessionId]);
+        const [[session]] = await db.execute("SELECT s.user_id,s.revoked FROM user_sessions s JOIN users u ON u.user_id=s.user_id WHERE s.session_id=? AND u.acStatus=1 FOR UPDATE", [sessionId]);
         if (!session || session.user_id !== userId || Number(session.revoked)) throw new Error("Session unavailable");
         await db.execute("INSERT INTO session_credentials(session_id,device_id,refresh_token_hash,expires_at) VALUES (?,?,?,?)",
             [sessionId, device, refresh.hash, expires]);
         const [[row]] = await db.execute(select, [sessionId]);
         const access = await signAccess(row);
-        return { ...access, row };
+        // Publish while the account and session locks still serialize revocation.
+        await cacheSession(row, access, req.userIp, true);
+        return access;
     });
-    await cacheSession(access.row, access, req.userIp, true);
     res.cookie("myRefreshToken", refresh.cookie, { ...cookieOptions, maxAge: sessionSeconds * 1000 });
     setAccess(res, access);
 }

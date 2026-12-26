@@ -63,3 +63,13 @@ export default function initSockets(io) {
         changeBioSocket(socket);
     });
 }
+
+export async function subscribeRevocations(io, redis) {
+    const subscriber = redis.duplicate();
+    subscriber.on("error", () => console.warn("Session revocation subscription interrupted"));
+    await subscriber.connect();
+    await subscriber.subscribe("auth:revoked", sid => {
+        io.local.in("session_" + sid).disconnectSockets(true);
+    });
+    return subscriber;
+}

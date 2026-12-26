@@ -1,8 +1,9 @@
 import asyncio
+import logging
 import os
 import re
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 
 import jwt
@@ -22,6 +23,23 @@ class Identity:
     device_id: str
     exp: int
 
+async def watch_revocations(client, sessions):
+    # One subscription per worker. Session checks remain authoritative on reconnect.
+    while True:
+        try:
+            async with client.pubsub() as channel:
+                await channel.subscribe("auth:revoked")
+                while True:
+                    event = await channel.get_message(ignore_subscribe_messages=True, timeout=1)
+                    if event and event["type"] == "message":
+                        for signal in sessions.get(event["data"], ()):
+                            if not signal.done():
+                                signal.set_result(None)
+        except RedisError:
+            logging.getLogger(__name__).warning("Redis revocation subscription interrupted")
+            await asyncio.sleep(2)
+
+
 @asynccontextmanager
 async def auth_lifespan(app):
     # Use a dedicated connection pool per worker, not per request.
@@ -37,7 +55,15 @@ async def auth_lifespan(app):
     app.state.auth_redis = client
     try:
         await client.ping()
-        yield
+        app.state.sessions = {}
+        app.state.chat_origins = {v.strip() for v in os.getenv("CHAT_ALLOWED_ORIGINS", "").split(",") if v.strip()}
+        watcher = asyncio.create_task(watch_revocations(client, app.state.sessions))
+        try:
+            yield
+        finally:
+            watcher.cancel()
+            with suppress(asyncio.CancelledError):
+                await watcher
     finally:
         await client.aclose()
 
@@ -109,7 +135,7 @@ async def auth_test(request: Request):
 @router.websocket('/ws-test')
 async def websocket_test(ws: WebSocket):
     # Test transport only: never stores or delivers messages.
-    origins=set(os.environ.get('CHAT_ALLOWED_ORIGINS','').split(','))-{''}
+    origins = ws.app.state.chat_origins
     if ws.headers.get('origin') not in origins:
         await ws.close(code=1008)
         return
@@ -118,16 +144,35 @@ async def websocket_test(ws: WebSocket):
     except HTTPException as error:
         await ws.close(code=1013 if error.status_code == 503 else 1008)
         return
-    await ws.accept()
+    sessions = ws.app.state.sessions
+    revoked = asyncio.get_running_loop().create_future()
+    listeners = sessions.setdefault(identity.session_id, set())
+    listeners.add(revoked)
     try:
+        # Close the gap between the handshake lookup and listener registration.
+        await verify_session(ws.app, identity)
+        await ws.accept()
         while True:
             # Polling fallback catches revocation even if Pub/Sub is missed.
+            receive = asyncio.create_task(ws.receive_text())
             try:
-                data = await asyncio.wait_for(ws.receive_text(), timeout=30)
-            except TimeoutError:
-                await verify_session(ws.app, identity)
-                continue
-            await verify_session(ws.app,identity)
+                while True:
+                    done, _ = await asyncio.wait(
+                        (receive, revoked), timeout=max(0, min(30, identity.exp - time.time())),
+                        return_when=asyncio.FIRST_COMPLETED)
+                    if revoked in done:
+                        await ws.close(code=1008)
+                        return
+                    if receive in done:
+                        data = receive.result()
+                        break
+                    await verify_session(ws.app, identity)
+            finally:
+                if not receive.done():
+                    receive.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await receive
+            await verify_session(ws.app, identity)
             if len(data)>4096:
                 await ws.close(code=1009); return
             try:
@@ -141,3 +186,8 @@ async def websocket_test(ws: WebSocket):
         pass
     except HTTPException as exc:
         await ws.close(code=1013 if exc.status_code==503 else 1008)
+
+    finally:
+        listeners.discard(revoked)
+        if not listeners:
+            sessions.pop(identity.session_id, None)

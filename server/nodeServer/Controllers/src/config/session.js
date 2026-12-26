@@ -9,7 +9,7 @@ const store = new RedisStore({
 
 const sessionConfig = session({
   store,
-  secret: process.env.SESSION_SECRET || process.env.redis_sec,
+  secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   cookie: {

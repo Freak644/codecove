@@ -29,13 +29,13 @@ async function startServer() {
         await import("./Controllers/src/limits/identity.js");
         await import("./lib/ipReader.js");
         stage = "Redis connection";
-        const { connectRedis } = await import("./Controllers/src/config/redis.js");
+        const { default: redis, connectRedis } = await import("./Controllers/src/config/redis.js");
         await connectRedis();
 
         stage = "application and MySQL initialization";
         const [
             { default: myApp },
-            { default: initSockets }
+            { default: initSockets, subscribeRevocations }
         ] = await Promise.all([
             import("./Controllers/src/myApp.js"),
             import("./socketIO/index.js")
@@ -67,6 +67,8 @@ async function startServer() {
         });
 
         initSockets(io);
+        stage = "session revocation subscription";
+        await subscribeRevocations(io, redis);
 
         stage = "HTTP listener startup";
         myServer.listen(port, "127.0.0.1");

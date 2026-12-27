@@ -42,7 +42,7 @@ export async function loadApp() {
     // Keep listeners and background workers out of this HTTP-only test.
     const hooks = registerHooks({ load(url, context, next) {
         if (url.endsWith("/nodeServer/myServer.js")) return { shortCircuit: true, format: "module",
-            source: "export const getIO = () => ({ in: () => ({ disconnectSockets() {} }) });" };
+            source: "export const getIO = () => ({ sockets: {adapter: {rooms: new Map()}}, in: () => ({ disconnectSockets() {} }) });" };
         if (url.endsWith("/queue/myQue.js")) return { shortCircuit: true, format: "module",
             source: "export const emailQueue={}, likeQueue={}, commentLikeQue={};" };
         return next(url, context);
@@ -130,6 +130,14 @@ async function exercise({ admin, uid, pid, measure, concurrency, posts, rateLimi
         assert.deepEqual(race.sort(), [200,401,401,401,401,401,401,401]);
         assert.equal(await refresh(old), 401);
         await read("/auth/checkAuth", first, 201);
+        const directory = await fetch(base+"/readUser/chatDirectory?recipient=0000000002", {
+            headers:{cookie:"myAuthToken="+first.myAuthToken}
+        });
+        assert.equal(directory.status,200);
+        const grant = await directory.json();
+        const context = JSON.parse(await redis.getDel("chat:directory:"+first.sid+":"+grant.ticket));
+        assert.equal(context.me.user_id, first.user);
+        assert.equal(context.peer.user_id, sessions[1].user);
         const python = pythonBridge(first);
         try {
             await python.ready();

@@ -1,3 +1,4 @@
+import { avatarSrc } from "../utils/avatar";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Ellipsis, Check, ChevronDown, ChevronRight, CirclePlus, CodeXml, Compass,
@@ -39,11 +40,12 @@ function Appearance() {
 }
 
 function ProfileLink({ user, to, close }) {
+    const avatar = avatarSrc(user.avatar);
     const [failed, setFailed] = useState(false);
     return <Link className="drawer-profile flex items-center gap-3 rounded-2xl border border-white/10 bg-indigo-600/10 p-3
         hover:border-cyan-500/40" to={to} onClick={close}>
-        {user.avatar && !failed
-            ? <img src={user.avatar} alt="" onError={() => setFailed(true)} className="size-11 shrink-0 rounded-full object-cover" />
+        {avatar && !failed
+            ? <img src={avatar} alt="" onError={() => setFailed(true)} className="size-11 shrink-0 rounded-full object-cover" />
             : <span className="grid size-11 shrink-0 place-items-center rounded-full bg-violet-500/20 text-xl uppercase">
                 {user.username?.[0]}</span>}
         <div className="min-w-0 grow">

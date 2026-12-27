@@ -1,3 +1,4 @@
+import { chatDirectory } from "../../../API/Settings/chatDirectory.js";
 import { jsonBody, noBody, text, flag, identifier, optional, requireMultipart } from "../middleware/requestBody.js";
 import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
@@ -60,6 +61,7 @@ const writeRoutes = Router();
 readRoutes.get("/settings", ...commonStack, Auth, userReadLimiter, settings);
 readRoutes.get("/activity", ...commonStack, Auth, userReadLimiter, activity);
 readRoutes.get("/chatRecipient", ...commonStack, Auth, userReadLimiter, chatRecipient);
+readRoutes.get("/chatDirectory", ...commonStack, Auth, userReadLimiter, chatDirectory);
 
 const proof = {password: optional(text), otp: optional(text)};
 const verifiedWrite = [...commonStack, Auth, userWriteLimiter, verifyPasswordIpLimiter];

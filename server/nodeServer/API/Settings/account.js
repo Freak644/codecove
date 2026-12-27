@@ -1,3 +1,4 @@
+import redis from "../../Controllers/src/config/redis.js";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../Controllers/withTransaction.js";
 import { getIO } from "../../myServer.js";
@@ -78,8 +79,11 @@ export async function block(req,res) {
     if (!await authorized(req,res)) return;
     const [[target]] = await database.execute("SELECT user_id FROM users WHERE username=?", [req.body.username]);
     if (!target || target.user_id === id) return res.status(400).json({err:"Choose another valid username."});
+    const invalidate = () => redis.multi().incr("chat:revision:" + id).incr("chat:revision:" + target.user_id).exec();
+    await invalidate();
     await database.execute(req.body.blocked
         ? "INSERT IGNORE INTO chat_blocks (user_id,blocked_id) VALUES (?,?)"
         : "DELETE FROM chat_blocks WHERE user_id=? AND blocked_id=?", [id,target.user_id]);
+    await invalidate();
     res.json({saved:true});
 }

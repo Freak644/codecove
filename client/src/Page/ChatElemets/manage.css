@@ -1,0 +1,44 @@
+.ch-controls {
+    display: grid;
+    gap: 8px;
+    margin: 10px 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+.ch-controls input:not([type="checkbox"]),
+.ch-controls select,
+.ch-controls button {
+    background: var(--color-skin-bg);
+    color: inherit;
+    border: 1px solid var(--ch-edge);
+    padding: 7px;
+    width: 100%;
+    min-width: 0;
+    border-radius: 9px;
+}
+.ch-controls button:hover {
+    background: var(--ch-selected);
+}
+.ch-badge {
+    width: fit-content;
+    border-radius: 8px;
+    padding: 3px 8px;
+    color: white;
+}
+.ch-owner {
+    background: #7434af;
+}
+.ch-admin {
+    background: #166534;
+}
+.ch-member {
+    background: #475569;
+}
+.ch-inbox .ch-controls {
+    padding: 0 8px;
+}
+.ch-shell [role="alert"] {
+    padding: 8px;
+    font-size: 13px;
+}

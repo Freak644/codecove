@@ -23,15 +23,20 @@ class Identity:
     device_id: str
     exp: int
 
-async def watch_revocations(client, sessions):
+async def watch_revocations(client, sessions, rooms):
     # One subscription per worker. Session checks remain authoritative on reconnect.
     while True:
         try:
             async with client.pubsub() as channel:
-                await channel.subscribe("auth:revoked")
+                await channel.subscribe("auth:revoked", "chat:changed","chat:mail")
                 while True:
                     event = await channel.get_message(ignore_subscribe_messages=True, timeout=1)
                     if event and event["type"] == "message":
+                        if event["channel"] in ("chat:changed","chat:mail"):
+                            for listener in rooms.get(event["data"], ()):
+                                if event["channel"]=="chat:changed":listener.policy=True
+                                listener.set()
+                            continue
                         for signal in sessions.get(event["data"], ()):
                             if not signal.done():
                                 signal.set_result(None)
@@ -51,16 +56,26 @@ async def auth_lifespan(app):
     if not app.state.auth_secret:
         raise ValueError('Missing JWT secret')
     client = configure(app)
+    app.state.send_limits = [int(os.getenv(k, default)) for k,default in (("CHAT_SPACING_MS",3000),("CHAT_REJECTIONS",20),("CHAT_WINDOW_SECONDS",60),("CHAT_PENALTY_SECONDS",3600))]
+    if not all(1 <= n <= 86400000 for n in app.state.send_limits):
+        raise ValueError("Invalid chat limit")
     app.state.message_limit = client.register_script(Path(__file__).with_name("chat_message.lua").read_text())
     app.state.auth_redis = client
     try:
         await client.ping()
         app.state.sessions = {}
         app.state.chat_origins = {v.strip() for v in os.getenv("CHAT_ALLOWED_ORIGINS", "").split(",") if v.strip()}
-        watcher = asyncio.create_task(watch_revocations(client, app.state.sessions))
+        from modules.chat.live import recheck
+        app.state.room_events = {}
+        app.state.live_checks = {}
+        checks = asyncio.create_task(recheck(app.state))
+        watcher = asyncio.create_task(watch_revocations(client, app.state.sessions, app.state.room_events))
         try:
             yield
         finally:
+            checks.cancel()
+            with suppress(asyncio.CancelledError):
+                await checks
             watcher.cancel()
             with suppress(asyncio.CancelledError):
                 await watcher
@@ -117,6 +132,7 @@ async def limit_message(app, identity):
     base = f"enx:chat:{{{account}}}:"
     try:
         allowed, retry = await app.state.message_limit(
+            args=app.state.send_limits,
             keys=[base + "bucket", base + "violations", base + "blocked",
                   f"enx:abuse:{{{account}}}:block"])
     except RedisError:
@@ -129,6 +145,8 @@ async def limit_message(app, identity):
 
 @router.get('/auth-test')
 async def auth_test(request: Request):
+    if os.getenv("NODE_ENV") != "test":
+        raise HTTPException(404)
     await check_auth(request)
     return {"success": True}
 
@@ -136,7 +154,7 @@ async def auth_test(request: Request):
 async def websocket_test(ws: WebSocket):
     # Test transport only: never stores or delivers messages.
     origins = ws.app.state.chat_origins
-    if ws.headers.get('origin') not in origins:
+    if os.getenv("NODE_ENV") != "test" or ws.headers.get('origin') not in origins:
         await ws.close(code=1008)
         return
     try:

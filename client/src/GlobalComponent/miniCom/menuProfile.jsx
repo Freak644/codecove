@@ -1,3 +1,4 @@
+import { avatarSrc } from "../../utils/avatar";
 import { sessionFetch } from "../../lib/session.js";
 import socket from "../../utils/socket";
 import { onFollowChange } from "../../lib/follow";
@@ -7,7 +8,8 @@ import { Link } from "react-router-dom";
 const countFormat = new Intl.NumberFormat(undefined, { notation: "compact" });
 
 export default function MenuProfile({ userInfo }) {
-    const { username, name, bio, avatar } = userInfo;
+    const { username, name, bio } = userInfo;
+    const avatar = avatarSrc(userInfo.avatar);
     const [stats, setStats] = useState(null);
 
     useEffect(() => {
@@ -47,8 +49,11 @@ export default function MenuProfile({ userInfo }) {
         <Link to={`/Lab/${encodeURIComponent(username)}`} aria-label={`View profile for @${username}`}
             className="block rounded-lg border border-cyan-500/10 bg-indigo-600/10 p-2 text-skin-text hover:bg-indigo-600/20 max-[1025px]:p-1">
             <div className="flex items-center gap-2 max-[1025px]:justify-center">
-                <img src={avatar || "/myServer/Images/Avtar/default.png"} alt=""
-                    className="size-8 shrink-0 rounded-full object-cover" />
+                {avatar ?
+                    <img src={avatar} alt="" className="size-8 shrink-0 rounded-full object-cover" /> :
+                    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-600 text-white">
+                        {(name || username || "?").slice(0,1)}
+                    </span>}
                 <div className="min-w-0 max-[1025px]:hidden">
                     <p className="truncate text-xs font-semibold">{name || username}</p>
                     <p className="truncate text-[11px] text-skin-ptext">@{username}</p>

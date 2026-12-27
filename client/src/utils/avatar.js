@@ -9,6 +9,7 @@ export function profileAvatarSize(width) {
 }
 
 export function avatarSrc(avatar, size = 80) {
+    if (avatar === "/myServer/Images/Avtar/default.png") return undefined;
     if (!avatar?.startsWith("/myServer/avatar/")) return avatar || undefined;
     const [path, query] = avatar.split("?");
     // Use a fresh URL for the switch from public immutable to private delivery.

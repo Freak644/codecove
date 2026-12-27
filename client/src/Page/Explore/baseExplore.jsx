@@ -1,3 +1,4 @@
+import { Suggestions } from "../ChatElemets/Directory";
 import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -134,6 +135,7 @@ export default function BaseExplore() {
                 <TagFilters tag={tag} setTag={name => change("tag", name)} trends={trends} />
                 <button className="ex-show-results" onClick={() => {setFiltersOpen(false); scroller?.scrollTo(0, 0);}}>Show results</button>
             </section>
+            <Suggestions/>
             <section className="ex-panel ex-trends"><h2><Flame size={19} /> Trending This Week</h2>
                 {trendStatus === "loading" && <p role="status">Loading trends…</p>}
                 {trendStatus === "error" && <button onClick={debounceClick("explore:trends", () => setAttempt(n => n + 1))}>Retry loading trends</button>}

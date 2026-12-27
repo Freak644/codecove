@@ -1,3 +1,4 @@
+import Consent from "../ChatElemets/Consent";
 import { useEffect, useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, Ban, Check, ChevronRight, Fingerprint, Ghost, History, Laptop, LockKeyhole,
@@ -165,6 +166,7 @@ function Privacy({data:{user,blocked},confirm}) {
     return <div className="cc-grid">
         <section className="cc-card">
             <h2><ShieldCheck/>Chat privacy</h2>
+            <Consent/>
             <label>Who can message you
                 <select value={pref.audience} onChange={e=>set({...changes,audience:e.target.value})}>
                     <option value="everyone">Everyone</option><option value="following">People I follow</option><option value="nobody">Nobody</option>

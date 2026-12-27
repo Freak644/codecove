@@ -11,6 +11,10 @@ location /myServer/ {
     client_max_body_size 20m;
     proxy_pass http://enx_node/;
 }
+location /api/chat/v1/ {
+    client_max_body_size 8k;
+    proxy_pass http://enx_python;
+}
 location /api/ {
     client_max_body_size 1m;
     proxy_pass http://enx_python;

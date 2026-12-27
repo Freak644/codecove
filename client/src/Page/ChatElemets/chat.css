@@ -1011,3 +1011,27 @@
         height: 93dvh;
     }
 }
+
+.ch-search-scope {
+    flex-wrap: wrap;
+    padding: 8px 0;
+    gap: 10px;
+}
+.ch-search-scope label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    min-height: 32px;
+    cursor: pointer;
+}
+.ch-search-scope input {
+    accent-color: #9254e8;
+    width: 16px;
+    height: 16px;
+}
+.ch-inbox [role="status"] {
+    font-size: 13px;
+    margin: 8px;
+    overflow-wrap: anywhere;
+}

@@ -19,6 +19,7 @@ class MongoDB:
         client: AsyncMongoClient[dict[str,Any]] = AsyncMongoClient(
             host = settings.MONGO_HOST,
             port = settings.MONGO_PORT,
+            directConnection=settings.MONGO_DIRECT_CONNECTION,
             username = settings.MONGO_USERNAME,
             password = settings.MONGO_PASSWORD,
             authSource = settings.MONGO_AUTH_DATABASE,
@@ -27,6 +28,7 @@ class MongoDB:
             maxIdleTimeMS = settings.MONGO_MAX_IDLE_TIME_MS,
             waitQueueTimeoutMS = settings.MONGO_WAIT_QUEUE_TIMEOUT_MS,
             maxConnecting = settings.MONGO_MAX_CONNECTING,
+            replicaSet=settings.MONGO_REPLICA_SET,
             
             serverSelectionTimeoutMS = (
                 settings.MONGO_SERVER_SELECTION_TIMEOUT_MS

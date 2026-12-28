@@ -3,7 +3,7 @@ import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 import { Decrypt, Encrypt } from "../../../utils/Encryption.js";
 import jwt from 'jsonwebtoken';
-import bcrypt from 'bcrypt';
+import { matchesPassword } from "../../Secure/passwords.js";
 import { NewOAuthAc, OAuthLogin } from "../handleOAuth.js";
 
 export const VerifyMergeToken = async (rkv, rspo) => {
@@ -81,7 +81,7 @@ export const verifyPassword = async (rkv, rspo) => {
         if (userInfo.length === 0) return rspo.status(401).send({err:"Token is currepted"});
         let {userPass} = userInfo[0];
         
-        let isPassMatch = userPass && await bcrypt.compare(password + process.env.pepper_sec, userPass);
+        let isPassMatch = userPass && await matchesPassword(password, userPass);
         if (!isPassMatch) {
             return rspo.status(401).send({err:"Check your Password"});
         }

@@ -1,3 +1,5 @@
+import { syncMentions } from "../../Notification/events.js";
+import { mentions, mentionLimit, mentionError } from "../../../../shared/mentions.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { validateCaption, ValidationError } from "../../Promulgation/postValidator.js";
@@ -9,7 +11,7 @@ export async function editPost(req, res) {
     try {
         const changes = await withTransaction(database, async connection => {
             const [[post]] = await connection.execute(
-                "SELECT post_moment FROM posts WHERE post_id = ? AND user_id = ? FOR UPDATE",
+                "SELECT post_moment, caption FROM posts WHERE post_id = ? AND user_id = ? FOR UPDATE",
                 [post_id, owner]
             );
             if (!post) return null;
@@ -30,6 +32,8 @@ export async function editPost(req, res) {
                 if (title !== undefined || summary !== undefined) throw new ValidationError("Only the post text can be edited.");
                 edit.caption = validateCaption(caption, post.post_moment === "article" ? "article" : "moment");
             }
+            if (mentions(edit.caption).length > mentionLimit) throw new ValidationError(mentionError);
+            await syncMentions(connection, owner, post_id, edit.caption, post.caption || "");
             await connection.execute("UPDATE posts SET caption=? WHERE post_id=? AND user_id=?", [edit.caption, post_id, owner]);
             return edit;
         });

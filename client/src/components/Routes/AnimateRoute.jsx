@@ -53,7 +53,7 @@ export default function AnimateRoute({location}) {
                             <ProjectPage trackWatches={!background} />
                         </Suspense>} />
                         <Route path="/Settings" element={<Suspense fallback={null}><Settings/></Suspense>} />
-                        <Route path='/Chat'  element={<Suspense fallback={null}><ChatPage/></Suspense>} />
+                        <Route path='/Chat' element={<Suspense fallback={<p role="status" className="text-skin-text">Loading chat…</p>}><ChatPage/></Suspense>} />
                         <Route path='/Explore' element={<Suspense fallback={<ExplorSkel/>}>
                             <BaseExplore/>
                         </Suspense>} />

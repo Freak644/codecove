@@ -10,7 +10,7 @@ export default function MiniMenu({ avatar, username }) {
     const navigation = useRef(null);
     const [failedPhoto, setFailedPhoto] = useState(null);
     const photo = avatarSrc(avatar);
-    const unread = useNotifications(state => state.items.some(item => !item.isRead));
+    const unread = useNotifications(state => state.unread > 0);
 
     const items = [
         { label: "Home", to: "/", icon: <House /> },

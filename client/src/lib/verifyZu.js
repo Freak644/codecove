@@ -1,3 +1,4 @@
+import { codeWindow } from "./emailCode.js";
 import { isSignupEmail } from "../../../server/shared/signupEmail.js";
 import { create } from "zustand";
 
@@ -45,10 +46,8 @@ const verifyZu = create((set, get) => ({
 
     // Only remember the form after the server accepts a send. A draft cannot
     // verify an address. The server keeps the code and proof bound to its session.
-    codeSent({ name, username, email }, { expiresIn = 300, resendAfter = 120 }) {
-        const startedAt = Date.now();
-        const draft = { name, username, email, startedAt,
-            expiresAt: startedAt + expiresIn * 1000, resendAt: startedAt + resendAfter * 1000 };
+    codeSent({ name, username, email }, result) {
+        const draft = { name, username, email, ...codeWindow(result) };
         saveDraft(draft);
         set(pendingState(draft));
     },

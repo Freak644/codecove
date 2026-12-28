@@ -42,17 +42,20 @@ export const escalation = Object.freeze({
 });
 
 export function configuration(env) {
-    if (env.NODE_ENV === "production" && (!env.SESSION_SECRET || !env.redis_sec || !env.jwt_sec ||
-        !/^[a-f0-9]{64}$/i.test(env.encryption_key || "") ||
-        new Set([env.SESSION_SECRET, env.redis_sec, env.jwt_sec, env.encryption_key]).size !== 4)) {
-        throw new StartupError("Configure independent Redis, session, JWT and encryption credentials");
+    if (env.NODE_ENV === "production") {
+        const keys = [env.SESSION_SECRET, env.redis_sec, env.jwt_sec, env.encryption_key, env.pepper_sec];
+        if (keys.some(key => !key?.trim()) || Buffer.byteLength(env.jwt_sec.trim()) < 32 ||
+            !/^[a-f0-9]{64}$/i.test(env.encryption_key) ||
+            new Set(keys.map(key => key.toLowerCase())).size !== keys.length) {
+            throw new StartupError("Configure independent credentials and a JWT secret of at least 32 bytes.");
+        }
     }
     const secret = env.RATE_LIMIT_SECRET;
     if (!secret) {
         throw new StartupError("Missing RATE_LIMIT_SECRET in server/.env. Configure the shared 32-byte hex key.");
     }
     if (!/^[a-fA-F0-9]{64}$/.test(secret) || new Set(secret.toLowerCase()).size < 8 ||
-        [env.jwt_sec, env.encryption_key, env.SESSION_SECRET, env.redis_sec].some(
+        [env.jwt_sec, env.encryption_key, env.SESSION_SECRET, env.redis_sec, env.pepper_sec].some(
             value => value?.toLowerCase() === secret.toLowerCase())) {
         throw new StartupError("RATE_LIMIT_SECRET must be a dedicated random 32-byte hex key");
     }

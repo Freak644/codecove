@@ -1,3 +1,4 @@
+import { queueActivity } from "../Notification/events.js";
 import { profileSource, recordInteraction } from "../../Controllers/src/services/interactions.js";
 
 export async function changeFollow(connection, viewer, target, active, context = {}) {
@@ -23,6 +24,7 @@ export async function changeFollow(connection, viewer, target, active, context =
         await connection.execute(`INSERT INTO follow_sources
             (follower_id, following_id, source_post_id, source_moment, source_surface) VALUES (?, ?, ?, ?, ?)`,
             [viewer, targetId, source.postId, source.moment, source.surface]);
+        await queueActivity(connection, "Follow", viewer, targetId, targetId);
         await recordInteraction(connection, "follow", viewer, { target: targetId, postId: source.postId });
     } else {
         await connection.execute("DELETE FROM follows WHERE follower_id = ? AND following_id = ?", [viewer, targetId]);

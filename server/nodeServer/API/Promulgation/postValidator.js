@@ -1,3 +1,4 @@
+import { mentions, mentionLimit, mentionError } from "../../../shared/mentions.js";
 import { sanitize } from "../../utils/sanitize.js";
 
 const MOMENT_CATEGORIES = new Set(["memes", "miniblog", "wip", "til", "bugs", "Bugs", "bug"]);
@@ -47,6 +48,7 @@ export function validateCaption(caption, postType) {
   if (!cleaned || Buffer.byteLength(cleaned) > 65_535) {
     throw new ValidationError("Enter post text within the storage limit");
   }
+  if (mentions(cleaned).length > mentionLimit) throw new ValidationError(mentionError);
   return cleaned;
 }
 

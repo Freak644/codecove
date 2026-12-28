@@ -112,7 +112,7 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                             </Link>
                             <div className="flex flex-col gap-1">
                                 <Link className="flex items-center gap-1.5" to={`/Lab/${username}`} state={{ surface: "detail", sourcePostId: post_id, sourceCommentId: commentID }}>
-                                    <span className="font-semibold">{username}</span>
+                                    <span className="font-semibold">{username}</span>{Boolean(Number(commentData.verified)) && <BadgeCheck className="inline ml-1 text-sky-400" size={15} aria-label="Verified" />}
 
                                     {warnCategory.length !== 0 && <div className="comment-warn warnCat ml-1">
                                         <p className="animate-pulse hoverMe">

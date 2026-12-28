@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { chat } from "./chatApi";
-import { exclusive } from "./mls";
 import { b64 } from "./vault";
 import { display, prepare } from "./content";
 
 async function wire(room, local, kind, content, poll) {
     await display(kind, content);
-    const { header, frame, digest } = await exclusive(() => local.encrypt(room, kind, content, poll));
+    const { header, frame, digest } = await local.exclusive(() => local.encrypt(room, kind, content, poll));
     const { uid, room: rid, ...fields } = header;
     const body = { ...fields, digest };
     if (frame.length <= 2450) return { ...body, frame: b64(frame) };
@@ -47,7 +46,7 @@ export default function useMessages(room) {
     async function sync(older = false) {
         if (!active) return;
         try {
-            await exclusive(async () => {
+            await local.exclusive(async () => {
                 let again;
                 do {
                     const after = older ? 0 : cursor.current;

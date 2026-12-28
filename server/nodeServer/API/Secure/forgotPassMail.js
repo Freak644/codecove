@@ -73,15 +73,7 @@ export const forgotPass = async (rkv,rspo) => {
             subject:"Reset Password ?",
             tempLate:"forgot",
             infoObj:emailObj
-        },{
-            attempts: 3,
-            backoff: {
-            type: "exponential",
-            delay: 5000
-            },
-            removeOnComplete: 100,
-            removeOnFail: 50
-        })
+        });
         
         rspo.status(200).send({pass:"We send the reset like on your Email"})
     } catch (error) {

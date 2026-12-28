@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState } from "react"
 import FaceToggle from "../../lib/tabToggle";
 import verifyZu from "../../lib/verifyZu";
 const SginUp = lazy(() => import("./SginUP/sginUp"));
-const VerifyEl = lazy(() => import("./SginUP/verifyEmail"));
 const LoginCon = lazy(() => import("./loginEl"));
 const ForgotEl = lazy(() => import("./forgotPass"));
 import banner from '../../assets/Banner/NewImage.webp'
@@ -36,12 +35,7 @@ export default function LoginEL() {
     return(
         <div className="underTaker font-bold no-copy">
 
-            {isVerifying && <div className="baseverifyDiv flex items-center justify-center">
-                <Suspense fallback={null}>
-                    <VerifyEl/>
-                </Suspense>
-            </div>}
-            <div inert={isVerifying} className="login my-scroll h-full w-full flex flex-col items-center text-skin-text">
+            <div className="login my-scroll h-full w-full flex flex-col items-center text-skin-text">
                 <div className="loginbase p-1 md:p-4 h-full w-full flex items-center flex-row">
                     <div className="leftside h-full lg:flex-1 flex items-center flex-col w-full
                     ">
@@ -66,19 +60,19 @@ export default function LoginEL() {
                         <div className="container p-4 h-130 w-125  flex items-center justify-center">
                             <div className="senceDiv h-full w-full perspective-distant flex items-center justify-center">
                                 <div className={`cube relative transform-3d transition-all duration-1000 flex items-center justify-center ${getRotation()}`}>
-                                    <div className="face front">
+                                    <div inert={face !== "front"} className="face front">
                                             <Suspense fallback={<LoginSkeleton/>}>
                                                 <LoginCon />
                                             </Suspense>
                                         </div>
 
-                                        <div className="face right">
+                                        <div inert={face !== "right"} className="face right">
                                             <Suspense fallback={<LoginSkeleton/>}>
                                                 <SginUp />
                                             </Suspense>
                                         </div>
 
-                                        <div className="face left">
+                                        <div inert={face !== "left"} className="face left">
                                             <Suspense fallback={<LoginSkeleton/>}>
                                                 <ForgotEl />
                                             </Suspense>

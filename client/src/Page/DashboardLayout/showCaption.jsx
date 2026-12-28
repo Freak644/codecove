@@ -1,3 +1,4 @@
+import { linkMentions } from "../../../../server/shared/mentions";
 // Caption.jsx
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import DOMPurify from "dompurify";
@@ -27,7 +28,7 @@ export function Caption({
   const lines = collapsedLines === null ? null : Math.max(1, Math.floor(collapsedLines));
 
   const html = useMemo(() => {
-    const raw = marked.parse(markdown ?? "", { async: false, breaks: true });
+    const raw = marked.parse(linkMentions(markdown ?? ""), { async: false, breaks: true });
     return DOMPurify.sanitize(raw, { USE_PROFILES: { html: true } });
   }, [markdown]);
 

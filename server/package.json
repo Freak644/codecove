@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "nodemon nodeServer/myServer.js",
     "start": "node myServer.js",
+    "migrate:notifications": "node nodeServer/mySQL/updateMigrate.js --notifications",
     "migrate": "node nodeServer/mySQL/migrate.js"
   },
   "dependencies": {
+    "@zxcvbn-ts/language-common": "3.0.4",
     "arctic": "^3.7.0",
     "axios": "^1.21.0",
     "bcrypt": "^6.0.0",

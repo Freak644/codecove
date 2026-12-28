@@ -1,3 +1,4 @@
+import { notifications, markRead, cursor } from "../../../API/Notification/feed.js";
 import { chatDirectory } from "../../../API/Settings/chatDirectory.js";
 import { jsonBody, noBody, text, flag, identifier, optional, requireMultipart } from "../middleware/requestBody.js";
 import { Router } from "express";
@@ -58,6 +59,9 @@ readRoutes.get("/findFriends", ...commonStack, Auth, userReadLimiter, FindFriend
 
 
 const writeRoutes = Router();
+readRoutes.get("/notifications", ...commonStack, Auth, userReadLimiter, notifications);
+writeRoutes.post("/notifications/read", ...commonStack, Auth, userWriteLimiter,
+    jsonBody({ through: cursor, id: optional(cursor) }), markRead);
 readRoutes.get("/settings", ...commonStack, Auth, userReadLimiter, settings);
 readRoutes.get("/activity", ...commonStack, Auth, userReadLimiter, activity);
 readRoutes.get("/chatRecipient", ...commonStack, Auth, userReadLimiter, chatRecipient);

@@ -4,8 +4,7 @@ import { completeRequest } from '../../Controllers/src/middleware/progressTracke
 import { destinations, verification } from "../../Controllers/src/limits/config.js";
 import { engine } from "../../Controllers/src/limits/runtime.js";
 import { reject, unavailable } from "../../Controllers/src/limits/responses.js";
-import { registrationKeys, issueCode, verifyCode } from "../../Controllers/src/limits/verification.js";
-import crypto from 'crypto';
+import { registrationKeys, issueEmailCode, verifyCode } from "../../Controllers/src/limits/verification.js";
 import { emailQueue } from '../../Controllers/src/queue/myQue.js';
 export const SendEmailVerify = async (rkv,rspo) => {
     const crntIP = rkv.userIp;
@@ -25,24 +24,9 @@ export const SendEmailVerify = async (rkv,rspo) => {
 
         if(row.some(crntRow=>crntRow.username === username)) return rspo.status(406).send({err:`${username} is Already taken`});
         if (row.some(crntRow=>crntRow.email === email)) return rspo.status(406).send({err:`Account Exists on ${email}`});
-        const otp = crypto.randomInt(100000, 1000000);
-        
-        await emailQueue.add("mail-job",{
-            mail:email,
-            subject:"Welcome To EchoNexy🎉",
-            tempLate:"Wellcome",
-            infoObj:{username,otp}
-        },{
-            attempts: 3,
-            backoff: {
-            type: "exponential",
-            delay: 5000
-            },
-            removeOnComplete: 100,
-            removeOnFail: 50
-        })
-        const hash = crypto.createHash("sha256").update(String(otp)).digest("hex");
-        await issueCode(registrationKeys(rkv.sessionID, email), hash);
+        await issueEmailCode(registrationKeys(rkv.sessionID, email), {
+            mail:email, subject:"Welcome To EchoNexy🎉", tempLate:"Wellcome", infoObj:{username}
+        }, emailQueue);
         rkv.session.registrationEmail = email;
         const { cost, refillPerMinute } = destinations.registration;
         rspo.status(200).send({
@@ -66,8 +50,7 @@ export async function verifyEmail(req, res) {
         return res.status(401).json({ err: "Request a verification code first" });
     }
     try {
-        const hash = crypto.createHash("sha256").update(inOTP).digest("hex");
-        const [status, ms] = await verifyCode(registrationKeys(req.sessionID, email), hash);
+        const [status, ms] = await verifyCode(registrationKeys(req.sessionID, email), inOTP);
         if (status === "limited") return reject(res, { kind: status, ms });
         if (status === "expired") return res.status(400).json({ err: "OTP expired" });
         if (status !== "verified") return res.status(401).json({ err: "Invalid OTP" });

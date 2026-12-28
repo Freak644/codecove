@@ -1,3 +1,4 @@
+import { Caption } from "../DashboardLayout/showCaption";
 import { avatarSrc } from "../../utils/avatar.js";
 import { debounceClick } from "../../utils/debounceFun.js";
 import { PostActionButton } from "../DashboardLayout/miniCom/PostActions";
@@ -95,7 +96,7 @@ function ProjectDetail({ id, trackWatches }) {
                             <Link to="/projects/new">Create project</Link>
                             <PostActionButton post={detail} onEdit={refresh} closeMenu={() => { menu.current.open = false; }} />
                         </div></details></div>
-                    <h1>{project.title}</h1><p className="pd-summary">{project.summary}</p>
+                    <h1>{project.title}</h1><Caption markdown={project.summary} className="pd-summary" collapsedLines={null} />
                     {labels.length > 0 && <div className="pd-tags">{labels.map(({ name, tag }) => tag ?
                         <Link key={name} to={"/Explore?tag=" + encodeURIComponent(name)}>#{name}</Link> : <span key={name}>#{name}</span>)}</div>}
                     {project.forked_from && <Link className="pd-fork-origin" to={"/project/" + project.forked_from}>View original project</Link>}

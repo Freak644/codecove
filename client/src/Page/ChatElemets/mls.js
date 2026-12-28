@@ -3,6 +3,8 @@ import { vault, enc, dec, b64, un64, hash } from "./vault";
 import { chat } from "./chatApi";
 
 export const randomId = () => crypto.randomUUID().replaceAll("-", "");
+const workerLifetime = new AbortController();
+export const workerStopped = workerLifetime.signal;
 let runtime,
     startup,
     account,
@@ -19,7 +21,7 @@ const wireName = (m) => m.uid + ":" + m.device + "@echonexy.local";
 const label = async (id) => dec.decode(await id.copyBytes());
 async function init(uid) {
     runtime ??= import("@wireapp/core-crypto").then(async (W) => {
-        await W.initWasmModule({ onFatal: async () => location.reload() });
+        await W.initWasmModule({ onFatal: async () => workerLifetime.abort() });
         return W;
     });
     const W = await runtime;

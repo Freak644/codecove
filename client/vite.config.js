@@ -12,6 +12,7 @@ function stripForwardingHeaders(request) {
 export default defineConfig({
   
   plugins: [],
+  optimizeDeps: { exclude: ["@wireapp/core-crypto"] },
 //   VitePWA:({
 //     registerType: 'autoUpdate',
 //     manifest:{

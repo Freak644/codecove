@@ -1,37 +1,29 @@
 import nodemailer from "nodemailer";
-import {renderTemplate} from './tamplateHandler.js' // fixed typo
+import { renderTemplate } from "./tamplateHandler.js";
 
+function gmail(user, pass) {
+  const transport = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
+    auth: { user, pass },
+  });
+  return { user, transport };
+}
 
+const standard = gmail(process.env.mail_user, process.env.mail_pass);
+const reserved = process.env.otp_mail_user && process.env.otp_mail_pass
+  ? gmail(process.env.otp_mail_user, process.env.otp_mail_pass) : standard;
 
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port:465,
-  secure:true,
-  auth: {
-    user: process.env.mail_user,
-    pass: process.env.mail_pass,
-  },
-});
-
-async function sendTheMail(to, subject, templateName, templateData = {}) {
-  try {
-    const html = await renderTemplate(templateName, templateData);
-
-    
-    const info = await transporter.sendMail({
-      from: `"EchoNexy" <${process.env.MAIL_USER}>`,
-      to,
-      subject,
-      html,
-    });
-
-    console.log("✅ Email sent:", info.messageId);
-    return info;
-  } catch (err) {
-    console.log(err.message)
-    console.error("❌ Error sending email:", err);
-    throw err;
-  }
+async function sendTheMail(to, subject, templateName, templateData = {}, urgent = false) {
+  const { user, transport } = urgent ? reserved : standard;
+  const html = await renderTemplate(templateName, templateData);
+  const result = await transport.sendMail({
+    from: { name: "EchoNexy", address: user },
+    to, subject, html,
+  });
+  if (!result.accepted?.length || result.rejected?.length) throw new Error("Mail rejected");
 }
 
 export { sendTheMail };

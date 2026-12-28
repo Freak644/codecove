@@ -37,13 +37,5 @@ export const sendChangePassMail = async (rkv,email,newToken_id,username) => {
             subject:"Password Changed",
             tempLate:"password",
             infoObj:emailObj
-        },{
-            attempts: 3,
-            backoff: {
-            type: "exponential",
-            delay: 5000
-            },
-            removeOnComplete: 100,
-            removeOnFail: 50
-        })
+        });
 }

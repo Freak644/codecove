@@ -1,3 +1,4 @@
+import { mentions, mentionLimit, mentionError } from "../../../../server/shared/mentions";
 import { debounceClick } from "../../utils/debounceFun.js";
 import { useRef, useState } from "react";
 import { SendSvg } from "../../utils/SVG/menuSVG";
@@ -19,6 +20,7 @@ export default function Promulgation() {
     async function publish() {
         if (inFlight.current || sameDraft(publishedPost, post)) return;
         if (!post.caption?.trim()) return toast.info("Enter post text");
+        if (mentions(post.caption).length > mentionLimit) return toast.warning(mentionError);
         if (!labels[post.postType]) return toast.info("Choose Moment, Project or Article");
         if (post.postType === "moment" && !post.images_url.length) return toast.info("Attach an image");
         if (post.tags.some(tag => !tag.tag_id)) return toast.info("Save your new tags before publishing");

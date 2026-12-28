@@ -1,3 +1,4 @@
+import { queueActivity } from "../../Notification/events.js";
 import { contribute } from "../../getUsers/userInfo/contributions.js";
 import { createHash } from "node:crypto";
 import { nanoid } from "nanoid";
@@ -5,7 +6,6 @@ import { recordInteraction } from "../../../Controllers/src/services/interaction
 import { publishedPost } from "../postAccess.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
-import { getIO } from "../../../myServer.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
 import { moderateContent } from "../../../Controllers/src/services/moderateContent.js";
 
@@ -44,16 +44,17 @@ export async function CommentAPI(req, res) {
                     "INSERT INTO comments (commentID, post_id, user_id, comment, warnCategory) VALUES (?, ?, ?, ?, ?)",
                     [commentId, postId, viewer, moderation.safeString, JSON.stringify(warnings)]);
                 await contribute(connection, viewer, "comment", postId, commentId, commentId);
+                await queueActivity(connection, "Comment", viewer, post.user_id, postId);
                 await recordInteraction(connection, "comment", viewer, { postId, commentId });
                 await connection.execute("UPDATE posts SET totalComment = totalComment + 1 WHERE post_id = ?", [postId]);
             }
             const [[comment]] = await connection.execute(`SELECT u.username, u.avatar, c.*,
+                EXISTS (SELECT 1 FROM roles badge WHERE badge.user_id=u.user_id AND badge.role_name='verified') AS verified,
                 EXISTS (SELECT 1 FROM commentLikes li WHERE li.user_id = ? AND li.commentID = c.commentID) AS isLiked
                 FROM comments c JOIN users u ON u.user_id = c.user_id WHERE c.commentID = ?`, [viewer, commentId]);
             return { added, owner: post.user_id, comment };
         });
         if (result.err) return res.status(result.status).json({ err: result.err });
-        if (result.added) getIO().to(`user_${result.owner}`).emit("newComment", result.comment);
         return res.json({ pass: result.comment });
     } catch (error) {
         console.error("Create comment", error.code ?? error.name);

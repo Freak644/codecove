@@ -1,3 +1,4 @@
+import MentionHint from "./MentionHint";
 import { Suspense, useState, lazy } from "react"
 import { SmileEmoji } from "../../utils/SVG/TODOsvg";
 import { usePostStore } from "../../lib/basicUserinfo";
@@ -21,7 +22,7 @@ export default function CaptionComponent ({UName = ""}) {
 
             <div className="flex flex-wrap items-center gap-x-2 px-2 text-xs">
                 <button type="button" aria-label="Choose emoji" aria-expanded={isEmoji} onClick={()=>setEmoji(prev=>!prev)} className="grid size-10 place-items-center text-xl text-skin-text"><SmileEmoji /></button>
-                <p className="text-skin-ptext">Markdown supported ✨</p>
+                <MentionHint text={caption} />
 
                 <span className={`ml-auto ${caption.length > limit ? "text-red-500 font-bold" : "text-skin-text"}`}>{caption.length}/{limit}</span>
             </div>

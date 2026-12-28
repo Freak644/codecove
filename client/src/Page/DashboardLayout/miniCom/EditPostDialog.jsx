@@ -1,3 +1,5 @@
+import { mentions, mentionLimit, mentionError } from "../../../../../server/shared/mentions";
+import MentionHint from "../../Promulgation/MentionHint";
 import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";
@@ -32,8 +34,10 @@ export default function EditPostDialog({ post, close, onEdit }) {
         };
     }, [post_id, project]);
 
+    const caption = draft ? (project ? draft.title + "\n" + draft.summary : draft.caption) : "";
     async function save() {
         if (!draft || busy) return;
+        if (mentions(caption).length > mentionLimit) return setError(mentionError);
         setBusy(true);
         setError("");
         try {
@@ -72,6 +76,7 @@ export default function EditPostDialog({ post, close, onEdit }) {
                 {field("title", "Project title", 140, 2)}
                 {field("summary", "Short description", 160, 3)}
             </> : field("caption", article ? "Article text" : "Caption", article ? 15000 : 500, article ? 12 : 6))}
+            {draft && <MentionHint text={caption} />}
             {error && <p role="alert">{error}</p>}
             <footer>
                 <button type="button" disabled={busy} onClick={close}>Cancel</button>

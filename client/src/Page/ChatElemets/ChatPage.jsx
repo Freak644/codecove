@@ -1,7 +1,8 @@
-import { boot } from "./mls";
 import { useCallback } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { chat, directory, useRoom } from "./chatApi";
+import { session } from "../../lib/session";
+import { forgetRoom, lastRoom, rememberRoom } from "./lastRoom";
 import { Results } from "./Directory";
 import { GroupForm } from "./Manage";
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +18,8 @@ import "./chat.css";
 export default function ChatPage() {
     const [params] = useSearchParams();
     const to = params.get("to");
-    return <Conversations key={to} to={to} group={params.get("group")} />;
+    const group = params.get("group");
+    return <Conversations key={JSON.stringify([to, group])} to={to} group={group} />;
 }
 
 function Conversations({ to, group }) {
@@ -33,7 +35,9 @@ function Conversations({ to, group }) {
     const [creating, create] = useState(false);
     const [after, cursor] = useState("");
     const [next, more] = useState(null);
-    const [data, problem, page, channel] = useRoom(selected, revision, refresh);
+    const [account, setAccount] = useState(null);
+    const restored = useRef(false);
+    const [data, problem, page, channel] = useRoom(selected, revision, refresh, account);
     const [drafts, setDrafts] = useState({});
     const [details, setDetails] = useState(null);
     const [mobileThread, setMobileThread] = useState(false);
@@ -88,13 +92,32 @@ function Conversations({ to, group }) {
     const people = Object.fromEntries((data?.members || []).map((m) => [m.uid, m]));
     const filtered = rooms.filter((r) => r.tab === tab);
     useEffect(() => {
+        if (!account || restored.current) return;
+        restored.current = true;
+        if (selected || to || group || query || creating) return;
+        const saved = lastRoom(account);
+        if (!saved) return;
+        setTab(saved.tab);
+        select(saved.id);
+        setMobileThread(true);
+    }, [account, selected, to, group, query, creating]);
+    useEffect(() => {
+        if (data && data.me.uid === account && mobileThread) rememberRoom(data);
+    }, [account, data, mobileThread]);
+    function closeRoom() {
+        forgetRoom(account, selected);
+        select("");
+        setMobileThread(false);
+        setDetails(null);
+    }
+    useEffect(() => {
         const controller = new AbortController();
         chat("inbox?tab=" + tab + "&after=" + after, undefined, controller.signal)
             .then((result) => {
                 if (controller.signal.aborted) return;
                 setInboxError("");
                 list(result.items);
-                if (result.uid) boot(result.uid).catch(() => {});
+                setAccount(result.uid);
                 more(result.next);
             })
             .catch((e) => {
@@ -103,16 +126,30 @@ function Conversations({ to, group }) {
         return () => controller.abort();
     }, [revision, after, tab]);
     useEffect(() => {
+        let pending;
         const sync = () => {
-            if (!document.hidden) refresh();
+            if (document.hidden || (session.viewerId() && session.remaining() <= 0)) return;
+            clearTimeout(pending);
+            pending = setTimeout(refresh, 100);
         };
+        const unsubscribe = session.subscribe((user) => {
+            if (user?.user_id === account) sync();
+        });
         const timer = setInterval(sync, 45000);
         window.addEventListener("focus", sync);
+        window.addEventListener("pageshow", sync);
+        window.addEventListener("online", sync);
+        document.addEventListener("visibilitychange", sync);
         return () => {
+            unsubscribe();
             clearInterval(timer);
+            clearTimeout(pending);
             window.removeEventListener("focus", sync);
+            window.removeEventListener("pageshow", sync);
+            window.removeEventListener("online", sync);
+            document.removeEventListener("visibilitychange", sync);
         };
-    }, [refresh]);
+    }, [refresh, account]);
     function openRoom(id) {
         select(id);
         setQuery("");
@@ -167,11 +204,7 @@ function Conversations({ to, group }) {
                 cursor("");
                 setTab(value || "General");
             }
-            if (["leave", "reject"].includes(action)) {
-                select("");
-                setMobileThread(false);
-                setDetails(null);
-            }
+            if (["leave", "reject"].includes(action)) closeRoom();
         });
     }
     useEffect(() => {
@@ -287,7 +320,17 @@ function Conversations({ to, group }) {
                         />
                     )}
                     {error && <p role="alert">{error}</p>}
-                    {!query && inboxError && <p role="status">{inboxError}</p>}
+                    {!query && inboxError && (
+                        <p role="alert">
+                            {inboxError}{" "}
+                            <button type="button" onClick={refresh}>
+                                Retry inbox
+                            </button>
+                        </p>
+                    )}
+                    {!query && !inboxError && channel.deviceError && (
+                        <p role="status">{channel.deviceError}</p>
+                    )}
                     {query ? (
                         <div className="ch-room-list my-scroll-visible">
                             <Results key={query + filter} query={query} filter={filter} choose={choose} />
@@ -299,12 +342,13 @@ function Conversations({ to, group }) {
                                 style={{ flex: 1 }}
                                 data={filtered}
                                 components={{
-                                    EmptyPlaceholder: () => (
-                                        <p className="ch-empty">
-                                            <MessageCircle />
-                                            No conversations here.
-                                        </p>
-                                    ),
+                                    EmptyPlaceholder: () =>
+                                        inboxError ? null : (
+                                            <p className="ch-empty">
+                                                <MessageCircle />
+                                                No conversations here.
+                                            </p>
+                                        ),
                                 }}
                                 itemContent={(_, r) => (
                                     <button
@@ -333,10 +377,7 @@ function Conversations({ to, group }) {
                             people={people}
                             draft={drafts[selected] || ""}
                             reactions={{}}
-                            onBack={() => {
-                                setMobileThread(false);
-                                setDetails(null);
-                            }}
+                            onBack={closeRoom}
                             setDraft={(value) => setDrafts((prev) => ({ ...prev, [selected]: value }))}
                             onBackground={() => setEditing(true)}
                             onDetails={() => setDetails(!asideContainer.current?.getClientRects().length)}
@@ -355,18 +396,18 @@ function Conversations({ to, group }) {
                     </>
                 ) : (
                     <section className="ch-row ch-glass">
-                        <button
-                            onClick={() => {
-                                select("");
-                                setMobileThread(false);
-                            }}
-                        >
+                        <button onClick={closeRoom}>
                             Back to conversations
                         </button>
-                        <p className="ch-empty">
+                        <p className="ch-empty" role={problem ? "alert" : "status"}>
                             {selected
                                 ? problem || "Opening conversation…"
                                 : "Choose a conversation or search for a user or group."}
+                            {selected && problem && (
+                                <button type="button" onClick={refresh}>
+                                    Retry conversation
+                                </button>
+                            )}
                         </p>
                     </section>
                 )}

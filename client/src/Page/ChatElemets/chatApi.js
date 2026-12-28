@@ -1,7 +1,15 @@
 import { useEffect, useState, useRef } from "react";
+import { checkChatResponse } from "./chatResponse";
+import { forgetRoom } from "./lastRoom";
 
 async function request(path, options) {
-    const response = await fetch(path, { cache: "no-store", credentials: "same-origin", ...options });
+    let response;
+    try {
+        response = await fetch(path, { cache: "no-store", credentials: "same-origin", ...options });
+    } catch (error) {
+        if (error.name === "AbortError") throw error;
+        throw new Error("Can’t reach chat. Check your connection and try again.");
+    }
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) {
         const error = new Error(
@@ -26,8 +34,12 @@ async function request(path, options) {
     return data;
 }
 
-export function directory(params, signal) {
-    return request("/myServer/readUser/chatDirectory?" + new URLSearchParams(params), { signal });
+export async function directory(params, signal) {
+    const result = await request("/myServer/readUser/chatDirectory?" + new URLSearchParams(params), {
+        signal,
+    });
+    checkChatResponse("directory", result);
+    return result;
 }
 
 // Cache only the worker configuration flag. Each operation still authenticates independently.
@@ -42,7 +54,12 @@ async function requireStorage() {
             throw error;
         });
     }
-    if ((await availability).storage === false) {
+    const { storage } = await availability;
+    if (typeof storage !== "boolean") {
+        availability = undefined;
+        throw new Error("Chat returned incomplete data. Please try again.");
+    }
+    if (!storage) {
         const error = new Error("Chat storage is not configured. You can still search users.");
         error.status = 503;
         throw error;
@@ -56,76 +73,135 @@ export async function chat(path, body, signal, grant) {
     if (/^(inbox|groups|direct|rooms\/[a-f0-9]{32})(\?|$)/.test(path))
         headers["X-Chat-Directory"] = (grant || (await directory({}, signal))).ticket;
     if (body) headers["Content-Type"] = "application/json";
-    return request("/api/chat/v1/" + path, {
+    const result = await request("/api/chat/v1/" + path, {
         signal,
         headers,
         method: body ? "POST" : "GET",
         body: JSON.stringify(body),
     });
+    if (!body) checkChatResponse(path.split("?")[0], result);
+    return result;
 }
 
-export function useRoom(id, revision, refresh) {
+export function useRoom(id, revision, refresh, account) {
     const [detail, set] = useState(null);
     const [problem, fail] = useState("");
+    const [connection, reconnect] = useState(0);
+    const reauthorize = useRef(null);
     const [after, page] = useState("");
-    useEffect(() => page(""), [id]);
+    useEffect(() => {
+        page("");
+        set(null);
+        fail("");
+        reauthorize.current = null;
+    }, [id, account]);
     useEffect(() => {
         if (!id) return;
         const controller = new AbortController();
         chat("rooms/" + id + "?after=" + after, undefined, controller.signal)
             .then((data) => {
                 if (!controller.signal.aborted) {
-                    set(data);
+                    if (account && account !== data.me.uid)
+                        throw new Error("Your account changed. Reload chat to continue.");
+                    set({ ...data, revision });
                     fail("");
                 }
             })
             .catch((e) => {
                 if (!controller.signal.aborted) {
+                    if (e.status === 403 || e.status === 404) forgetRoom(account, id);
                     set(null);
                     fail(e.message);
                 }
             });
         return () => controller.abort();
-    }, [id, revision, after]);
+    }, [id, revision, after, account]);
     const [registration, registered] = useState(null);
     const [tick, sync] = useState(0);
     const transport = useRef(null);
-    const uid = detail?.me.uid;
+    const uid = account || detail?.me.uid;
     const registrationDone = !!uid && registration?.uid === uid;
-    const identity = registrationDone ? registration.identity : null;
+    const device = registrationDone ? registration.device : null;
+    const deviceError = registrationDone ? registration.error : "";
+    const identity = device?.state === "active" ? device : null;
     useEffect(() => {
         if (!uid) return;
         let ignore = false;
-        import("./mls")
-            .then(({ boot }) => boot(uid))
-            .catch(() => null)
-            .then((local) => {
-                if (ignore) return;
-                const identity = local?.state === "active" ? local : null;
-                registered({ uid, identity });
-                if (identity) refresh();
+        let workerStopped;
+        function encryptionStopped() {
+            if (!ignore) registered({
+                uid,
+                error: "Chat encryption stopped. Sending is disabled. Save your draft before reloading.",
             });
+        }
+        // Keep route loading independent of the encryption module and its WASM dependencies.
+        async function enroll() {
+            try {
+                const mls = await import("./mls");
+                if (ignore) return;
+                workerStopped = mls.workerStopped;
+                if (workerStopped.aborted) return encryptionStopped();
+                workerStopped.addEventListener("abort", encryptionStopped, { once: true });
+                const { boot, exclusive } = mls;
+                const local = await boot(uid);
+                if (ignore || workerStopped.aborted) return;
+                registered({ uid, device: { ...local, exclusive, workerStopped } });
+                if (local.state === "active") refresh();
+            } catch (error) {
+                if (ignore || workerStopped?.aborted) return;
+                const reason =
+                    /^(Chat keys are in use|This browser lacks|Reload chat after|Browser storage changed)/.test(
+                        error?.message,
+                    )
+                        ? error.message
+                        : "Chat encryption couldn’t load. Sending is disabled. Reload the page to try again.";
+                registered({ uid, error: reason });
+            }
+        }
+        enroll();
         return () => {
             ignore = true;
+            workerStopped?.removeEventListener("abort", encryptionStopped);
         };
     }, [uid, refresh]);
-    const active = detail?.room._id === id && detail.me.state === "active";
+    const current = !!detail && detail.room._id === id && detail.me.uid === uid;
+    const active = current && detail.me.state === "active";
     const waiting = active && !detail.room.group && !detail.members.some((m) => m.uid === detail.me.peer);
     const epoch = detail?.room.epoch;
+    // Room details renew the social access grant. Device and history reads must follow that response.
+    const checkedRevision = detail?.revision;
     const [directoryState, setDirectory] = useState(null);
     useEffect(() => {
-        if (!active || waiting || !identity || identity.uid !== uid) return;
+        if (!active) {
+            reauthorize.current = null;
+            return;
+        }
+        const resuming = reauthorize.current === id;
+        if (!identity) {
+            // Metadata-only subscriptions also need the freshly renewed room grant.
+            if (resuming) {
+                reauthorize.current = null;
+                reconnect((n) => n + 1);
+            }
+            return;
+        }
+        if (waiting || identity.uid !== uid) return;
         const controller = new AbortController();
         const { signal } = controller;
         chat("rooms/" + id + "/devices", undefined, signal)
             .then((result) => {
-                if (!signal.aborted) setDirectory({ ...result, id, uid });
+                if (signal.aborted) return;
+                setDirectory({ ...result, id, uid });
+                if (resuming) {
+                    reauthorize.current = null;
+                    reconnect((n) => n + 1);
+                }
             })
             .catch((e) => {
                 if (!signal.aborted) setDirectory({ id, uid, epoch, error: e.message });
             });
         return () => controller.abort();
-    }, [active, waiting, identity, uid, id, epoch, revision]);
+    }, [active, waiting, identity, uid, id, epoch, checkedRevision]);
     const roster =
         directoryState?.id === id && directoryState.uid === uid && directoryState.epoch === epoch
             ? directoryState
@@ -139,14 +215,15 @@ export function useRoom(id, revision, refresh) {
         }[status] || roster?.error;
     const devices = {
         waiting,
-        ready: !waiting && !!roster?.members?.length && (!status || status === "ready"),
-        members: waiting ? [] : roster?.members || [],
-        notice,
+        ready: !!identity && !waiting && !!roster?.members?.length && (!status || status === "ready"),
+        members: waiting || !identity ? [] : roster?.members || [],
+        notice: notice || deviceError,
     };
     useEffect(() => {
         // Choose the device or metadata subscription once, after enrollment settles.
         if (!active || !registrationDone) return;
         let stopped = false,
+            subscribed = false,
             socket,
             retry,
             attempts = 0;
@@ -164,7 +241,14 @@ export function useRoom(id, revision, refresh) {
             };
             socket.onmessage = (event) => {
                 if (stopped) return;
-                const data = JSON.parse(event.data);
+                let data;
+                try {
+                    data = JSON.parse(event.data);
+                } catch {
+                    socket.close(4000);
+                    return;
+                }
+                if (data?.v !== 1 || typeof data.type !== "string") return;
                 if (data.type === "sync") {
                     sync((n) => n + 1);
                     return;
@@ -174,6 +258,7 @@ export function useRoom(id, revision, refresh) {
                     return;
                 }
                 if (data.type === "ready") {
+                    subscribed = true;
                     if (identity) {
                         socket.pending = new Map();
                         transport.current = socket;
@@ -187,6 +272,9 @@ export function useRoom(id, revision, refresh) {
                 if (transport.current === socket) transport.current = null;
                 if (stopped) return;
                 if (event.code === 1008) {
+                    // The handshake cookie can expire while the account session stays valid.
+                    // Reopen after a fresh room grant and, for encrypted sends, device approval.
+                    if (subscribed) reauthorize.current = id;
                     refresh();
                     return;
                 }
@@ -203,8 +291,9 @@ export function useRoom(id, revision, refresh) {
             if (transport.current === socket) transport.current = null;
             if (socket.readyState === WebSocket.OPEN) socket.close();
         };
-    }, [active, id, refresh, identity, registrationDone]);
+    }, [active, id, refresh, identity, registrationDone, connection]);
     function send(body) {
+        if (!identity || identity.workerStopped.aborted) throw new Error("Chat encryption unavailable.");
         const ws = transport.current;
         const fallback = () => chat("rooms/" + id + "/messages", body);
         if (ws?.readyState !== 1) return fallback();
@@ -230,9 +319,9 @@ export function useRoom(id, revision, refresh) {
         });
     }
     return [
-        detail?.room._id === id ? detail : null,
+        current ? detail : null,
         problem,
         page,
-        { identity, tick, send, revision, devices },
+        { identity, device, deviceError, tick, send, revision: checkedRevision, devices },
     ];
 }

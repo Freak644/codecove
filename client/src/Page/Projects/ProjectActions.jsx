@@ -57,9 +57,9 @@ export function ProjectActionRow({ post, vote, detail = false }) {
             <button aria-label="Share project" onClick={() => shareProject(post.post_id)}><Upload /></button></span>}
     </div>;
 }
-export default function ProjectActions({ post, onUpdate }) {
+export default function ProjectActions({ post, onUpdate, detail = false }) {
     const cached = univPostStore(s => s.postsById[post.post_id]);
     const state = { ...post, ...cached };
     const vote = useProjectVote(post.post_id, state.isLiked, onUpdate);
-    return <ProjectActionRow post={state} vote={vote} />;
+    return <ProjectActionRow post={state} vote={vote} detail={detail} />;
 }

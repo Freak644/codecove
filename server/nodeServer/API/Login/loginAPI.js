@@ -1,7 +1,7 @@
 import { unavailable } from "../../Controllers/src/limits/responses.js";
 import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { issueSession } from './activeSession.js';
-import bcrypt from 'bcrypt';
+import { matchesPassword } from "../Secure/passwords.js";
 import { database } from '../../Controllers/myConnectionFile.js';
 import { withTransaction } from "../../Controllers/withTransaction.js";
 import { SaveThisSession } from './userSession.js';
@@ -31,13 +31,12 @@ export const LoginAPI = async (rkv,rspo) => {
         if (isUser.length === 0) {
             return rspo.status(401).send({ err: "Invalid credentials" });
         }
-        const pepper = process.env.pepper_sec
         let {password,username,email,user_id,acStatus} = isUser[0];
         if (acStatus !== 1) return rspo.status(401).send({err:"Invalid credentials"});
         if (!password) {
             return rspo.status(401).send({err:"Invalid credentials"});
         }
-        let isPassMatch = await bcrypt.compare(Password + pepper ,password);
+        let isPassMatch = await matchesPassword(Password, password);
         if (!isPassMatch) {
             return rspo.status(401).send({ err: "Invalid credentials"})
         }
@@ -74,15 +73,7 @@ export const LoginAPI = async (rkv,rspo) => {
                         subject:"New Login Detected 🧐",
                         tempLate:"Login",
                         infoObj:{platform,city,ip,country,region,device_type,username,login_time:formattedTime,activity_url}
-                    },{
-                            attempts: 3,
-                            backoff: {
-                                type: "exponential",
-                                delay: 5000
-                                },
-                                removeOnComplete: 100,
-                                removeOnFail: 50
-                            })
+                    });
         }
         await issueSession(rkv, rspo, user_id, session_id);
         return rspo.status(200).json({ pass: "Login" });

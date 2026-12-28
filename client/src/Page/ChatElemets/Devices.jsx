@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
 import { chat } from "./chatApi";
-import { boot } from "./mls";
 
 export default function Devices({ room }) {
     const [local, set] = useState(),
         [mine, list] = useState([]),
         [error, fail] = useState("");
     const { members, ready, notice } = room.channel.devices;
+    const { device, deviceError } = room.channel;
     async function refresh() {
+        if (!device) return;
         try {
-            const local = await boot(room.me.uid);
             const { devices } = await chat("devices");
-            const state = devices.find((m) => m.device === local.device)?.state;
-            set({ ...local, state });
+            const state = devices.find((m) => m.device === device.device)?.state;
+            set({ ...device, state });
             list(devices);
             fail("");
         } catch (e) {
@@ -21,7 +21,8 @@ export default function Devices({ room }) {
     }
     useEffect(() => {
         refresh();
-    }, [room.id, room.epoch]);
+    }, [room.id, room.epoch, device]);
+    if (deviceError) return <p role="status">{deviceError}</p>;
     async function control({ device, thumb }, action) {
         if (
             !confirm(
@@ -88,8 +89,12 @@ export default function Devices({ room }) {
             {ready && local?.state === "active" && (
                 <button
                     onClick={async () => {
-                        await local.trust(room.id, members, true);
-                        location.reload();
+                        try {
+                            await local.trust(room.id, members, true);
+                            location.reload();
+                        } catch {
+                            fail("Couldn’t save verified devices. Try again.");
+                        }
                     }}
                 >
                     I compared these fingerprints

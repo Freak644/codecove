@@ -1,4 +1,4 @@
-import bcrypt from "bcrypt";
+import { hashPassword, matchesPassword, newPasswordError } from "./passwords.js";
 import { createRecoveryToken, tokenDigest } from "./recoveryTokens.js";
 import { removeSessions } from "../Login/sessionStore.js";
 import { database } from "../../Controllers/myConnectionFile.js";
@@ -13,7 +13,7 @@ const purpose = {
 };
 
 export async function changePassword(req, res, kind, password, token) {
-    if (typeof token !== "string" || !(kind === "recovery" ? /^[\w-]{32}$/ : /^[\w-]{43}$/).test(token) || typeof password !== "string" || password.length < 6) {
+    if (typeof token !== "string" || !(kind === "recovery" ? /^[\w-]{32}$/ : /^[\w-]{43}$/).test(token) || typeof password !== "string") {
         return res.status(400).json({ err: "Invalid password or token" });
     }
     const digest = tokenDigest(token);
@@ -26,11 +26,12 @@ export async function changePassword(req, res, kind, password, token) {
             WHERE v.token_hash = ? AND v.isUsed = 0 AND v.expires_at > CURRENT_TIMESTAMP AND ${purpose[kind]}`;
         const [[user]] = await database.execute(lookup, [digest]);
         if (!user?.password) return res.status(401).json({ err: "Invalid or expired token" });
-        const credential = password + process.env.pepper_sec;
-        if (await bcrypt.compare(credential, user.password)) {
+        const problem = newPasswordError(password, user);
+        if (problem) return res.status(400).json({ err: problem });
+        if (await matchesPassword(password, user.password)) {
             return res.status(400).json({ err: "Choose a different password" });
         }
-        const hash = await bcrypt.hash(credential, 12);
+        const hash = await hashPassword(password);
         const recoveryToken = await withTransaction(database, async connection => {
             const [[current]] = await connection.execute(lookup + " FOR UPDATE", [digest]);
             if (!current || current.password !== user.password) return false;

@@ -2,68 +2,102 @@ import { useEffect, useRef, useState } from "react";
 import { KeyRound, LockKeyhole, Mail, X } from "lucide-react";
 import { save } from "../userProfile/profileData";
 import { isSignupEmail, signupEmailError } from "../../../../server/shared/signupEmail";
+import { sessionFetch } from "../../lib/session";
+import { codeResponse } from "../../lib/emailCode";
+import EmailVerification from "../../GlobalComponent/EmailVerification/EmailVerification";
+
+async function write(path, method, body, signal) {
+    const response = await sessionFetch("/myServer/writeUser/"+path, {
+        method, signal, headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),
+    });
+    return codeResponse(response);
+}
 
 export default function VerifyDialog({user, action, close, done}) {
     const dialog = useRef();
+    const password = useRef();
     const [method, setMethod] = useState(user.hasPassword ? "password" : "otp");
     const [email,setEmail] = useState("");
-    const [sent,setSent] = useState({});
+    const [currentCode,setCurrentCode] = useState("");
     const [busy,setBusy] = useState(false);
     const [error,setError] = useState("");
     const changing = action.path === "email";
+    const passwordOnly = !changing && method === "password";
+    const collectCurrent = changing && method === "otp" && !currentCode;
+    const newInbox = changing && !collectCurrent;
     useEffect(() => {
         const el = dialog.current;
         el.showModal();
         return () => el.close();
     }, []);
-    async function send(field) {
-        if (field === "newCode" && !isSignupEmail(email)) return setError(signupEmailError);
-        setBusy(true);
-        setError("");
-        try {
-            await save("settingsCode","POST",field === "newCode" ? {newEmail:email} : {});
-            setSent(prev=>({...prev,[field]:true}));
-        } catch (err) { setError(err.message); }
-        finally { setBusy(false); }
+
+    async function send(signal) {
+        if (changing && !isSignupEmail(email)) throw new Error(signupEmailError);
+        const result = await write("settingsCode","POST",newInbox ? {newEmail:email} : {},signal);
+        if (result.sent !== true) throw new Error("Could not send the code.");
+        return result;
     }
-    async function submit(event) {
+    // The API consumes both proofs in one mutation. Collecting a code alone
+    // must never submit an action or display a verified badge.
+    async function verify(code, signal) {
+        const proof = method === "password" ? {password:password.current.value} : {otp:currentCode || code};
+        const replacement = changing ? {newEmail:email,newCode:code} : {};
+        const result = await write(action.path,action.method || "PATCH",
+            {...action.body,...proof,...replacement}, signal);
+        const confirmed = changing ? result.email === email :
+            action.path === "endSession" ? result.ended === true :
+            action.path === "profileDetails" ? ["bio","location","website"].every(key => key in result) :
+            result.saved === true;
+        if (!confirmed) throw new Error("The change was not confirmed.");
+        return result;
+    }
+    async function submitPassword(event) {
         event.preventDefault();
         if (busy) return;
-        const fields=Object.fromEntries(new FormData(event.currentTarget));
         setBusy(true);
         setError("");
         try {
-            const result = await save(action.path,action.method || "PATCH",{...action.body,...fields});
-            done(result);
+            done(await save(action.path,action.method || "PATCH",{...action.body,password:password.current.value}));
         } catch (err) { setError(err.message); setBusy(false); }
     }
-    function code(field,label) {
-        return <label>{label}
-            <span className="cc-line">
-                <input required name={field} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="6-digit code" autoComplete="one-time-code"/>
-                <button type="button" disabled={busy} onClick={()=>send(field)}>{sent[field] ? "Resend" : "Send code"}</button>
-            </span>
-            {sent[field] && <small role="status">Code sent. It expires in five minutes.</small>}
-        </label>;
-    }
-    return <dialog ref={dialog} className="cc-dialog" aria-labelledby="cc-confirm" onCancel={e=>{e.preventDefault(); if(!busy) close();}}>
-        <form onSubmit={submit}>
-            <div className="cc-line"><LockKeyhole className="cc-accent"/><h2 id="cc-confirm">{action.title}</h2>
-                <button type="button" className="cc-plain" aria-label="Cancel" disabled={busy} onClick={close}><X/></button></div>
-            {changing && <>
-                <label>New email address<input type="email" required maxLength={100} name="newEmail" value={email}
-                    onChange={e=>{setEmail(e.target.value.trim()); setSent({...sent,newCode:false});}} placeholder="you@outlook.com"/></label>
-                {code("newCode","Code from your new inbox")}
+    function form({send:submit,disabled=false,label,sending=false}={}) {
+        const locked = busy || sending;
+        return <form onSubmit={passwordOnly ? submitPassword : submit}>
+            {changing && <label>New email address<input type="email" required maxLength={100}
+                readOnly={locked || !!currentCode} name="newEmail" value={email}
+                onChange={e=>setEmail(e.target.value.trim())} placeholder="you@outlook.com"/></label>}
+            {!currentCode && <>
+                <p>Confirm your identity to apply this change.</p>
+                {!!user.hasPassword && <div className="cc-pills">
+                    <button type="button" disabled={locked} aria-pressed={method==="password"}
+                        onClick={()=>{setError("");setMethod("password");}}><KeyRound/> Password</button>
+                    <button type="button" disabled={locked} aria-pressed={method==="otp"}
+                        onClick={()=>{setError("");setMethod("otp");}}><Mail/> Email code</button>
+                </div>}
+                {method==="password" && <label>Current password<input required name="password" ref={password}
+                    type="password" readOnly={locked} autoComplete="current-password"/></label>}
             </>}
-            <p>Confirm your identity to apply this change.</p>
-            {!!user.hasPassword && <div className="cc-pills">
-                <button type="button" aria-pressed={method==="password"} onClick={()=>setMethod("password")}><KeyRound/> Password</button>
-                <button type="button" aria-pressed={method==="otp"} onClick={()=>setMethod("otp")}><Mail/> Email code</button>
-            </div>}
-            {method==="password" ? <label>Current password<input required name="password" type="password" autoComplete="current-password"/></label>
-                : code("otp","Current inbox · " + user.email)}
+            {!passwordOnly && <p>{newInbox ? "Send a code to your new inbox." :
+                "Current inbox · "+user.email}{collectCurrent && " You’ll also need a code from the new address."}</p>}
             {error && <p role="alert">{error}</p>}
-            <button disabled={busy} className="cc-primary">{busy ? "Please wait…" : "Verify and confirm"}</button>
-        </form>
+            <button disabled={busy || disabled} className="cc-primary">
+                {passwordOnly ? busy ? "Please wait…" : "Verify and confirm" : label || "Send code"}
+            </button>
+            {currentCode && <button type="button" disabled={locked} onClick={()=>setCurrentCode("")}>Start over</button>}
+        </form>;
+    }
+    return <dialog ref={dialog} className="cc-dialog" aria-labelledby="cc-confirm"
+        onCancel={event=>{event.preventDefault(); if(!busy) close();}}>
+        <div className="cc-line mb-4"><LockKeyhole className="cc-accent"/><h2 id="cc-confirm">{action.title}</h2>
+            <button type="button" className="cc-plain" aria-label="Cancel" disabled={busy} onClick={close}><X/></button>
+        </div>
+        {passwordOnly ? form() : <EmailVerification key={method+(newInbox ? "-new" : "-current")}
+            purpose={newInbox ? "change-email" : "confirm-identity"} email={newInbox ? email : user.email}
+            onSend={send} onResend={send} onVerify={verify} onSuccess={done} autoVerify={false}
+            buttonClass="cc-primary" submitLabel={collectCurrent ? "Continue" : "Verify and confirm"}
+            onCollect={collectCurrent ? setCurrentCode : undefined}
+            onChangeEmail={()=>setCurrentCode("")} changeLabel={currentCode ? "Start over" : "Back"}>
+            {form}
+        </EmailVerification>}
     </dialog>;
 }

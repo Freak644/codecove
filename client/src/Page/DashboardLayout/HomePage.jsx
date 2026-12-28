@@ -8,20 +8,11 @@ import CompAnim from '../../assets/animations/compAnimation';
 import PostFeedMGMT from "./postFeed";
 import { useCursorPages } from "./useCursorPages";
 import PostSkeleton from "./skeleton/postSkeleton";
-import { toast } from 'react-toastify';
+
 const NotificaitonMini = lazy(()=>import("../Notification/Components/notificationFeed"));
 import axios from 'axios';
 import { Link } from "react-router-dom";
 import NotificationSkeleton from '../Notification/notiSkel';
-async function requestNotificationPermission() {
-  if (!("Notification" in window) || Notification.permission !== "default") return;
-  if (await Notification.requestPermission() === "granted") {
-    new Notification("EchoNexy", {
-      body: "Notifications are now enabled🎉",
-      icon: "https://i.postimg.cc/L4kDbPrj/favicon.png",
-    });
-  }
-}
 
 export default function HomePage({ trackWatches }) {
   const [posts, setPosts] = useState([]);
@@ -45,7 +36,7 @@ export default function HomePage({ trackWatches }) {
       incoming.push(post);
     }
     if (incoming.length) setPosts(previous => [...previous, ...incoming]);
-    if (cursor == null) requestNotificationPermission().catch(error => toast.error(error.message));
+
     return data.hasMore ? data.cursorObj?.cursorPost_sr : null;
   }, []);
 

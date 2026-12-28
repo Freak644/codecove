@@ -24,6 +24,7 @@ export async function checkSessions(fixture) {
         assert(port > 1024 && port !== REDIS_CONFIG.port);
         Object.assign(REDIS_CONFIG, { host: "127.0.0.1", port, password: undefined });
         Object.assign(process.env, { jwt_sec: secret(), redis_sec: secret(), encryption_key: secret(),
+            MAIL_ENCRYPTION_KEY: secret(), OTP_HMAC_KEY: secret(),
             SESSION_SECRET: secret(), NODE_ENV: "test", RATE_LIMIT_SECRET: secret(), RATE_LIMIT_OVERRIDES: "{}", TRUSTED_PROXY_IPS: "127.0.0.1",
             REDIS_HOST: "127.0.0.1", REDIS_PORT: String(port), FRONTEND_URLS: "https://client.test" });
         const { default: redis, connectRedis } = await import("../nodeServer/Controllers/src/config/redis.js");

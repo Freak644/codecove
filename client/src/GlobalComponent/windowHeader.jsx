@@ -10,7 +10,7 @@ import { GradientSVG } from "../utils/getSVG";
 
 import { CommitIcon, GhotIcon, GitHubIcon, MenuIcon, ReportIcon, TringleIcon, NotificationBellIcon, UserSvg, UserLogOUtSvg, CommentIcon } from "../utils/SVG/SVG";
 import { CodeBlockI, CogIcon } from "../utils/SVG/menuSVG";
-import ThemeButton from "../components/toggleButton";
+
 import { handleLogoutGlobal } from "../hooks/useLogout";
 import { CodeBlock, PlusCircle } from "../utils/SVG/TODOsvg";
 

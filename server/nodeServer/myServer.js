@@ -28,6 +28,8 @@ async function startServer() {
         // Validate credentials and trusted addresses before opening listeners or workers.
         await import("./Controllers/src/limits/identity.js");
         await import("./lib/ipReader.js");
+        const { mailKeys } = await import("./Controllers/src/config/mailKeys.js");
+        mailKeys();
         stage = "Redis connection";
         const { default: redis, connectRedis } = await import("./Controllers/src/config/redis.js");
         await connectRedis();
@@ -69,6 +71,9 @@ async function startServer() {
         initSockets(io);
         stage = "session revocation subscription";
         await subscribeRevocations(io, redis);
+        stage = "notification delivery";
+        const { startNotifications } = await import("./Controllers/src/workers/notificationWorker.js");
+        await startNotifications(io, redis);
 
         stage = "HTTP listener startup";
         myServer.listen(port, "127.0.0.1");

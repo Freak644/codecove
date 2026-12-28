@@ -2,7 +2,7 @@ import { isSignupEmail, signupEmailError } from "../../../shared/signupEmail.js"
 import { registrationKeys } from "../../Controllers/src/limits/verification.js";
 import { database } from '../../Controllers/myConnectionFile.js';
 import { withTransaction } from "../../Controllers/withTransaction.js";
-import bcrypt from 'bcrypt';
+import { hashPassword, newPasswordError } from "../Secure/passwords.js";
 import sharp from 'sharp';
 import { fileTypeFromBuffer } from 'file-type';
 import fs from 'fs';
@@ -44,6 +44,9 @@ export const CreateUser = async (rkv, rspo) => {
     if (!isValid) {
       return rspo.status(401).send({err:"Your Email Verification is not Valid Or Expired"})
     }
+
+    const problem = newPasswordError(password, { username, email });
+    if (problem) return rspo.status(400).json({ err: problem });
 
     if (file) { // if file then check it is it a valid image file 
         if (!Buffer.isBuffer(file.buffer)) {
@@ -91,10 +94,6 @@ export const CreateUser = async (rkv, rspo) => {
       return rspo.status(400).send({ err: "Please provide proper information" });
     }
 
-    if (!/^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])(?!.*\s).{6,}$/.test(password)) {
-      
-      return rspo.status(400).send({ err: "Password must have (6 chars, upper lover, number, symbol)" });
-    }
     username = String(username).toLowerCase();
     let isUsername = await redis.sIsMember(`all:usernames`,username)  
     if (isUsername) {
@@ -133,7 +132,7 @@ export const CreateUser = async (rkv, rspo) => {
       avatar = `/myServer/avatar/${newUserID}`;
     }
 
-    const hashPass = await bcrypt.hash(password + process.env.pepper_sec, 12);
+    const hashPass = await hashPassword(password);
     // console.log(hashPass, name);
     await withTransaction(database, async connection => {
       await connection.query(

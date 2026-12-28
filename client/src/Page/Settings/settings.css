@@ -265,3 +265,15 @@
     .cc-settings form.cc-card { padding: 16px !important; }
     :is(.cc-settings,.cc-dialog) :is(input,textarea,select) { font-size: 16px; }
 }
+
+.cc-dialog .ev-shell { min-height:0; }
+@media (prefers-reduced-motion:no-preference) {
+    .cc-dialog .ev-shell { transition:min-height .26s ease-out; }
+}
+.cc-dialog .ev-shell:not([data-phase="idle"],[data-phase="sending"]) { min-height: 375px; }
+.cc-dialog .ev-panel { border-radius: 12px; color: var(--color-skin-text); }
+.cc-dialog .ev-panel .ev-error { color: var(--ev-danger); }
+.cc-dialog .ev-envelope svg.ev-paper { width:100%; height:100%; }
+.cc-dialog .ev-seal svg { width:19%; height:19%; stroke-width:0; }
+.cc-dialog .ev-row svg.ev-check { width:23cqw; height:23cqw; color:var(--color-skin-bg); }
+.cc-dialog .ev-links .text-btn { background:transparent; border:none; }

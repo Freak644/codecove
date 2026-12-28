@@ -1,6 +1,7 @@
 import { isSignupEmail, signupEmailError } from "../../../../../server/shared/signupEmail.js";
 import { authResult } from "../../../lib/authResponse.js";
-import { debounceSubmit } from "../../../utils/debounceFun.js";
+import EmailVerification from "../../../GlobalComponent/EmailVerification/EmailVerification";
+import { codeResponse } from "../../../lib/emailCode";
 import { useEffect, useRef, useState } from "react";
 import FaceToggle, { toggleMini } from "../../../lib/tabToggle";
 import {toast} from 'react-toastify'
@@ -9,88 +10,46 @@ import { Loader } from "../../../lib/loader";
 import LogoCom from "../../../utils/logoComp";
 import { UserFI } from "../../../utils/SVG/SVG";
 import { AltMail, CheckSQ } from "../../../utils/SVG/menuSVG";
-export default function UserNameEl({stoggle}) {
+export default function UserNameEl() {
     const {setTab} = FaceToggle();
-    const {codeSent, pending, emailStatus, email, Tusername, fname, resetSignup} = verifyZu();
-    const {isTrue,toggleLoader} = Loader();
+    const {codeSent, pending, emailStatus, email, Tusername, fname, resetSignup, editSignup, emailVerified, delayResend} = verifyZu();
+    const isLoader = Loader(state => state.isTrue);
     const [username,setUsername] = useState(Tusername);
-    // const [debounceVal,setDeVal] = useState("");
     const [takenList,setList] = useState([]);
     const [cache,setCache] = useState([]);
-    const [isLoader,setLoader] = useState(isTrue);
     const {toggleMiniTab} = toggleMini();
-    let divRef = useRef();
-    let timeoutId; // define outside function (component scope or useRef)
+    const divRef = useRef();
+    const addressField = useRef(null);
+    useEffect(() => { handleBlur(); }, []);
     useEffect(()=>{
-        setLoader(isTrue)
-    },[isTrue])
-
-    useEffect(() => {
-        handleBlur();
-    }, []);
-    function checkAv() {
-    if (!divRef.current) return;
-    // remove previous classes before adding a new one
-    toggleLoader(true);
-    divRef.current?.classList.remove('avlbl', 'notavlbl');
-    
-    if (!/^[a-z0-9_]+$/.test(username)) {
-        divRef.current.classList.add("notavlbl")
-        toast.warning("Username can only contain lowercase letters, numbers, and underscore (_)");
-    }
-
-    if (takenList.length > 0) {
-        if (takenList.includes(username)) {
-        divRef.current.classList.add('notavlbl');
-        } else {
-        divRef.current.classList.add('avlbl');
-        setCache([])
-        }
-    } else {
-        divRef.current.classList.add('avlbl');
-    }
-    toggleLoader(false)
-    // clear any previous timeout to avoid overlapping removals
-    clearTimeout(timeoutId);
-
-    timeoutId = setTimeout(() => {
-        divRef.current?.classList.remove('avlbl', 'notavlbl');
-    }, 3000);
-
-
-    }
-
-    useEffect(()=>{
-        if (pending || emailStatus) return;
-        const handler = setTimeout( () => {
-            if (username.length>=6) {
-                // setDeVal(username);
-                checkUsername()
-            }
-        }, 800);
-        return ()=> clearTimeout(handler);
-    },[username, pending, emailStatus]);
-    const checkUsername = async () => {
-        if(cache.length>0){
-            checkAv();
-        }else{
+        if (pending || emailStatus || username.length < 6) return;
+        const controller = new AbortController();
+        const field = divRef.current;
+        let clear;
+        const handler = setTimeout(async () => {
             try {
-                let request = await fetch(`/myServer/user/getUsername?username=${username}`)
+                const request = await fetch("/myServer/user/getUsername?username="+encodeURIComponent(username),
+                    {signal:controller.signal});
                 const result = await authResult(request);
+                if (controller.signal.aborted) return;
                 if (result.err) return toast.error(result.err);
-                if (result.avalable === true) {
-                    checkAv();
-                } else {
-                    setCache(result.suggestion);
-                    setList(result.takenList);
-                    checkAv();
-                }
-                //console.log(cache)
-            } catch (error) {
-                console.log(error.message)
+                const valid = /^[a-z0-9_]+$/.test(username);
+                if (!valid) toast.warning("Username can only contain lowercase letters, numbers, and underscore (_)");
+                setCache(result.avalable ? [] : result.suggestion || []);
+                setList(result.avalable ? [] : result.takenList || []);
+                field.classList.add(valid && result.avalable ? "avlbl" : "notavlbl");
+                clear = setTimeout(()=>field.classList.remove("avlbl","notavlbl"),3000);
+            } catch {
+                // The send endpoint also checks availability.
             }
-        }
-    }
+        },800);
+        return () => {
+            controller.abort();
+            clearTimeout(handler);
+            clearTimeout(clear);
+            field.classList.remove("avlbl","notavlbl");
+        };
+    },[username,pending,emailStatus]);
     const handleBlur = (inp)=>{
         if (inp && inp.value) {
             let labl = inp.nextElementSibling;
@@ -112,66 +71,53 @@ export default function UserNameEl({stoggle}) {
         }
     }
 
-    const handleSubmit = async (evnt) => {
-        const details = Object.fromEntries(new FormData(evnt.target));
-        details.email = details.email.trim();
-        if (emailStatus && details.email === email && details.username === Tusername && details.name === fname) {
-            return toggleMiniTab("pass");
-        }
-        toggleLoader(true);
-        const {username, email: address} = details;
-        try {
-            if (username.length<6) {
-             throw new Error("username.len>6")
-            }
-            if (cache?.includes(username)) {
-                throw new Error(username+" is Already Taken");
-            }
-            if (!isSignupEmail(address)) {
-                throw new Error(signupEmailError);
-            }
-            let request = await fetch("/myServer/email/sendVerifyEmail",{
-                method:"POST",
-                headers:{
-                    "Content-Type":"application/json"
-                },
-                body:JSON.stringify({username, email: address})
-            })
-            const result = await authResult(request);
-            if (result.pass) {
-                codeSent(details, result);
-                toast.success("Verification code sent");
-            }else{
-                toast.error(result.err)
-            }
-        } catch (error) {
-            toast.error(error.message);
-        } finally{
-            toggleLoader(false);
-        }
+    async function postCode(path, body, signal) {
+        const response = await fetch("/myServer/email/" + path, {
+            method:"POST", headers:{"Content-Type":"application/json"}, signal, body:JSON.stringify(body),
+        });
+        const result = await codeResponse(response);
+        if (!result.pass) throw new Error("Could not confirm this request.");
+        return result;
     }
 
-    return(
+    async function send(signal, form) {
+        const details = form ? Object.fromEntries(new FormData(form)) : pending;
+        const { username, name } = details;
+        const address = details.email.trim();
+        if (emailStatus && address === email && username === Tusername && name === fname) {
+            toggleMiniTab("pass");
+            return;
+        }
+        if (username.length < 6) throw new Error("Use at least six characters for your username.");
+        if (takenList.includes(username)) throw new Error("This username is already taken.");
+        if (!isSignupEmail(address)) throw new Error(signupEmailError);
+        const result = await postCode("sendVerifyEmail", {username,email:address}, signal);
+        if (signal.aborted) return;
+        codeSent({name,username,email:address}, result);
+        return verifyZu.getState().pending;
+    }
+    function verified() {
+        emailVerified();
+        toggleMiniTab("pass");
+    }
+
+    return (
         <div className="underTaker">
             <div className="nameComDiv flex items-center justify-center">
-                <div className="formDiv">
-                    <form action="" onSubmit={debounceSubmit("auth:registerEmail", handleSubmit, 500)}>
+                <EmailVerification className="formDiv" purpose="registration" email={email}
+                    codeAlreadySent={!!pending} timing={pending} onSend={send} onResend={send}
+                    onVerify={(inOTP, signal) => postCode("verifyEmail", {username:Tusername,email,inOTP},signal)}
+                    onChangeEmail={editSignup} returnFocus={addressField}
+                    onCooldown={delayResend} onSuccess={verified}>
+                    {({ send:submit, disabled, label, sending }) => (
+                    <form onSubmit={submit}>
                         <LogoCom/>
-                        {/* <h1 className="flex items-center justify-center text-red-600 font-bold">Stay 
-                            <span>
-                                <span>Safe, Stay Anonymous</span>
-                                <span>Curious, Keep Building</span>
-                                <span>Connected, Without Labels</span>
-                                <span>Ahead, Follow the Revolution</span>
-                                <span>Hidden, Yet Heard</span>
-                            </span>
-                            </h1> */}
                             <div className="inputDiv">
-                                <input type="text" onBlur={(evnt)=>handleBlur(evnt.target)} id="name" name="name" defaultValue={fname} maxLength={50} required autoComplete="name" />
+                                <input readOnly={sending} type="text" onBlur={(evnt)=>handleBlur(evnt.target)} id="name" name="name" defaultValue={fname} maxLength={50} required autoComplete="name" />
                                 <label htmlFor="name"><UserFI/> <span>FullName</span></label>
                             </div>
                             <div ref={divRef} className="inputDiv">
-                                <input type="text"
+                                <input readOnly={sending} type="text"
                                 onBlur={(evnt)=>handleBlur(evnt.target)}
                                     onChange={(evnt)=>setUsername(evnt.target.value)}
                                 id="UserName" autoComplete="off" name="username" maxLength={50} value={username} required/>
@@ -179,21 +125,24 @@ export default function UserNameEl({stoggle}) {
                                 <CheckSQ id="checkbox" className="absolute right-0 top-2 transition-all duration-700 text-green-500"></CheckSQ>
                              <div className="suggestionDiv absolute flex items-center justify-center -bottom-3.5 gap-1.5">
                                 {cache?.map((value,index)=>(
-                                    <p onClick={()=>{setUsername(value),setCache([])}} className=" rounded-2xl md:text-[11px] " key={index}>{value}</p>
+                                    <p onClick={()=>{if (!sending) {setUsername(value);setCache([]);}}} className=" rounded-2xl md:text-[11px] " key={index}>{value}</p>
                                 ))}
                             </div>
                             </div>
                             
                         <div className="inputDiv">
-                            <input type="text" onBlur={(evnt)=>handleBlur(evnt.target)} id="email" name="email" defaultValue={email} maxLength={100} required autoComplete="email" />
+                            <input ref={addressField} readOnly={sending} type="text" onBlur={(evnt)=>handleBlur(evnt.target)} id="email" name="email" defaultValue={email} maxLength={100} required autoComplete="email" />
                             <label htmlFor="email"><AltMail/> <span>Email</span></label>
                         </div>
                         <div className="inputDiv">
-                            <button type="button" className="text-btn" onClick={()=>{resetSignup(); setTab("front")}} >Already have Account?</button>
-                            <button type="submit" disabled={isLoader || !!pending} className="btn">{isLoader ? <div className="miniLoader"></div> :"Next"}</button>
+                            <button disabled={sending} type="button" className="text-btn" onClick={()=>{resetSignup(); setTab("front")}} >Already have Account?</button>
+                            <button type="submit" disabled={disabled || isLoader} className="btn">
+                                <span style={{visibility:label ? "hidden" : "visible"}}>Next</span>
+                                {label && <span className="ev-next-label">{label}</span>}
+                            </button>
                         </div>
-                    </form>
-                </div>
+                    </form>)}
+                </EmailVerification>
             </div>
         </div>
     )

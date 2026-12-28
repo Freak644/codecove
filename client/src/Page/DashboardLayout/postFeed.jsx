@@ -22,7 +22,7 @@ function FeedFooter({ context: { status, error, retry } }) {
 const components = { Footer: FeedFooter };
 const postKey = (_, post) => post.post_id;
 const renderPost = (_, post, context) => (
-  <div className="w-full flex justify-center"><PostsCon posts={post} onUpdate={context.onUpdate} watchSource={context.trackWatches ? "feed" : null} /></div>
+  <div className="w-full flex justify-center"><PostsCon feed posts={post} onUpdate={context.onUpdate} watchSource={context.trackWatches ? "feed" : null} /></div>
 );
 
 export default function PostFeedMGMT({ posts, paging, trackWatches, onUpdate }) {

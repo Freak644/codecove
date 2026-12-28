@@ -1,3 +1,4 @@
+import { passwordError, passwordProgress } from "../../../../../server/shared/passwordPolicy.js";
 import { authResult } from "../../../lib/authResponse.js";
 import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useState } from "react";
@@ -59,30 +60,13 @@ export default function ChangePassword({toggle}) {
     };
 
 
-    const checkStrength = pwd => {
-        let score = 0;
-        if (/\s/.test(pwd)) {
-            return toast.error("Space not allow")
-        }
-                   
-        if (/[A-Z]/.test(pwd)) score++;          
-        if (/[0-9]/.test(pwd)) score++;         
-        if (/[^A-Za-z0-9]/.test(pwd)) score++;   
-    
-        if (score > 3) score = 3; 
-        setPassword(prev=>({
-            ...prev,
-            strength:score
-        }))
-      };
-    
-        const handleChange = evnt=>{
+    const handleChange = evnt=>{
             let {value,name} = evnt.target;
             setPassword(prev=>({
                 ...prev,
                 [name]:value,
+                strength: name === "pass" ? passwordProgress(value) : prev.strength,
             }))
-            checkStrength(value)
         }
     const togglePassword = ()=>{
         let crntPass = password.type;
@@ -104,7 +88,8 @@ export default function ChangePassword({toggle}) {
         try {
             if(token.length !== 32) throw new Error("Invalid token");
             if (password.pass !== password.conPass) throw new Error("Password do not match");
-            if (password.strength < 3) toast.info("Your current password is !== Strong");
+            const problem = passwordError(password.pass);
+            if (problem) throw new Error(problem);
             let {pass,conPass} = password;
             let rqst = await fetch("/myServer/user/ForgotPassword/reset",{
                 headers:{
@@ -145,10 +130,10 @@ export default function ChangePassword({toggle}) {
                                 })
                             }
                             <div className={`text-sm mt-2 ${getTextColor() || "text-skin-ptext"}`}>
-                                    {password.strength === 0 && "pwd.len>=6"}
-                                    {password.strength === 1 && "Weak"}
-                                    {password.strength === 2 && "Fair"}
-                                    {password.strength === 3 && "Strong"}
+                                    {password.strength === 0 && "15–128 chars"}
+                                    {password.strength === 1 && "Check length"}
+                                    {password.strength === 2 && "Length OK"}
+                                    {password.strength === 3 && "20+ chars"}
                                 </div>
                         </div>
                     </div>

@@ -9,6 +9,7 @@ const postFields = `
     p.totalViews, p.totalComment, p.totalSave, p.post_moment,
     p.canComment, p.likeCount, p.canSave, p.moderationLevel,
     u.username, u.avatar, u.name AS ownerName,
+    EXISTS (SELECT 1 FROM roles badge WHERE badge.user_id=u.user_id AND badge.role_name='verified') AS verified,
     CASE WHEN p.likeCount THEN GREATEST(0, COALESCE(p.totalLike, 0) + COALESCE(r.like_delta, 0)) END AS totalLike,
     CASE WHEN p.likeCount THEN GREATEST(0, COALESCE(p.totalDislike, 0) + COALESCE(r.dislike_delta, 0)) END AS totalDislike,
     EXISTS (SELECT 1 FROM post_views WHERE user_id=? AND post_id=p.post_id) AS hasWatched,
@@ -27,6 +28,10 @@ const authorAndVotes = `
 function formatPost(row) {
     row.images_url = postImages(row.post_id, row.images_url);
     row.tags = (typeof row.tags === "string" ? JSON.parse(row.tags) : row.tags) ?? [];
+    if (row.projectLanguages) {
+        const languages = typeof row.projectLanguages === "string" ? JSON.parse(row.projectLanguages) : row.projectLanguages;
+        row.projectLanguages = [...new Set(languages.filter(Boolean))].slice(0, 4);
+    }
     row.isLiked = Boolean(row.isLiked);
     // Preserve the original numeric API for safe serials without rounding larger cursors.
     if (row.post_sr !== null && Number.isSafeInteger(Number(row.post_sr))) row.post_sr = Number(row.post_sr);
@@ -37,7 +42,12 @@ function formatPost(row) {
 // The inner LIMIT prevents MySQL from merging the page into the outer joins.
 export async function readPosts(userId, cursor, pageSize) {
     const [rows] = await database.query(`
-        SELECT /*+ MAX_EXECUTION_TIME(2000) JOIN_FIXED_ORDER() */ ${postFields}
+        SELECT /*+ MAX_EXECUTION_TIME(2000) JOIN_FIXED_ORDER() */ ${postFields},
+            p.created_at AS published_at, pr.github_repo, SUBSTR(pr.readme, 1, 480) AS readmePreview,
+            JSON_EXTRACT(pr.files, '$[0].language', '$[1].language', '$[2].language', '$[3].language',
+                '$[4].language', '$[5].language', '$[6].language', '$[7].language') AS projectLanguages,
+            CASE WHEN pr.post_id IS NOT NULL THEN
+                (SELECT COUNT(*) FROM projects f WHERE f.forked_from=pr.post_id) END AS forkCount
         FROM (
             SELECT /*+ JOIN_FIXED_ORDER() */ p.post_id, p.post_sr
             FROM posts p FORCE INDEX (post_sr)
@@ -47,6 +57,7 @@ export async function readPosts(userId, cursor, pageSize) {
         ) page
         JOIN posts p ON p.post_id=page.post_id
         ${authorAndVotes}
+        LEFT JOIN projects pr ON p.post_moment='project' AND pr.post_id=p.post_id AND pr.owner_id=p.user_id
         ORDER BY page.post_sr DESC`,
         [userId, userId, userId, userId, userId, userId, ...(cursor === null ? [] : [cursor]), pageSize, userId]);
     return rows.map(formatPost);

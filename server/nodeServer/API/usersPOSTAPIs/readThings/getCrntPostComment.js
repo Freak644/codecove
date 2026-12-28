@@ -84,6 +84,7 @@ export const getComment = async (rkv, rspo) => {
             u.username,
             u.avatar,
             u.name as ownerName,
+                EXISTS (SELECT 1 FROM roles badge WHERE badge.user_id=u.user_id AND badge.role_name='verified') AS verified,
             (p.user_id = ? AND p.user_id <> c.user_id AND p.status IN ('published','publiced')
               AND LOWER(p.post_moment) IN ('bugs','bug','project') AND c.isAccepted = 0
               AND NOT EXISTS (SELECT 1 FROM achievement_solutions s
@@ -137,6 +138,7 @@ export const getComment = async (rkv, rspo) => {
             const [userRow] = await database.query(`SELECT 
                 p.post_moment, u.username AS Ouser, u.avatar AS Oavatar,
                 u.name as ownerName,
+                EXISTS (SELECT 1 FROM roles badge WHERE badge.user_id=u.user_id AND badge.role_name='verified') AS verified,
                 (p.user_id = ?) AS isPostOwner,
                 
                 EXISTS(

@@ -1,3 +1,4 @@
+import { syncMentions } from "../Notification/events.js";
 import { contribute } from "../getUsers/userInfo/contributions.js";
 import { trackProgress } from "../Achievement/progress.js";
 import { ValidationError } from "./postValidator.js";
@@ -23,6 +24,7 @@ export async function savePost(database, {
         canComment, likeCount, canSave, post_moment],
     );
 
+    await syncMentions(connection, user_id, post_id, caption);
     await contribute(connection, user_id, post_moment === "article" ? "article" : post_moment === "project" ? "project" : "moment", post_id);
     if (tagIds.length) {
       const placeholders = tagIds.map(() => "(?, ?)").join(", ");

@@ -1,11 +1,11 @@
-import {Worker} from 'bullmq';
-import { bullRedis } from '../queue/IOconnection.js';
-import { sendTheMail } from '../../EmailService/nodemailer.js';
+import { emailQueue } from "../queue/myQue.js";
+import { sendTheMail } from "../../EmailService/nodemailer.js";
+import { database } from "../../myConnectionFile.js";
+import { activityMail } from "../../../API/Notification/delivery.js";
 
-new Worker("emailQue",
-    async (job) => {
-        let {mail,subject,tempLate,infoObj, mailType} = job.data;
-
-        await sendTheMail(mail,subject,tempLate,infoObj);
-    },{connection:bullRedis, concurrency: 3}
-)
+emailQueue.workers(async (data, job) => {
+    const message = data.tempLate === "activity" ? await activityMail(database, data.jobId) : data;
+    if (!message) return;
+    await sendTheMail(message.mail, message.subject, message.tempLate, message.infoObj,
+        job.queueName === emailQueue.urgent.name);
+});

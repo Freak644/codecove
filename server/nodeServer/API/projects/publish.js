@@ -1,3 +1,4 @@
+import { mentions, mentionLimit, mentionError } from "../../../shared/mentions.js";
 import { trackProgress } from "../Achievement/progress.js";
 import { writeTree } from "./sourceTree.js";
 import { parseRelease } from "./releaseAsset.js";
@@ -17,6 +18,7 @@ export async function publishProject(req, res) {
     const [[published]] = await database.execute("SELECT post_id FROM projects WHERE post_id=? AND owner_id=?", [id, viewer]);
     if (published) return res.json({ post_id: id });
     const title = textField(body.title, 140, "project title"), summary = textField(body.summary, 160, "description");
+    if (mentions(title + "\n" + summary).length > mentionLimit) throw problem(400, mentionError);
     const repo = repoSlug(body.repo), licence = textField(body.licence || "", 100, "licence", false);
     let readme = textField(body.readme || "", 128 * 1024, "README", false);
     if (!/^[0-4]$/.test(body.moderationLevel ?? "0")) throw problem(400, "Invalid moderation level.");

@@ -1030,8 +1030,13 @@
     width: 16px;
     height: 16px;
 }
-.ch-inbox [role="status"] {
+.ch-inbox [role="status"],
+.ch-inbox [role="alert"] {
     font-size: 13px;
     margin: 8px;
     overflow-wrap: anywhere;
+}
+.ch-shell [role="alert"] button {
+    text-decoration: underline;
+    padding: 6px;
 }

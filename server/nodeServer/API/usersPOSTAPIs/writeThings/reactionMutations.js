@@ -1,3 +1,4 @@
+import { queueActivity } from "../../Notification/events.js";
 import { trackProgress } from "../../Achievement/progress.js";
 import { recordInteraction } from "../../../Controllers/src/services/interactions.js";
 import { publishedPost } from "../postAccess.js";
@@ -15,7 +16,7 @@ async function changeMembership(connection, table, delta, userId, postId) {
 export async function applyPostReaction(connection, kind, viewer, postId, active) {
     await connection.execute("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE", [viewer]);
     const [[post]] = await connection.execute(
-        "SELECT totalLike, totalDislike, likeCount, post_moment FROM posts WHERE post_id = ? FOR SHARE", [postId]);
+        "SELECT user_id, totalLike, totalDislike, likeCount, post_moment FROM posts WHERE post_id = ? FOR SHARE", [postId]);
     if (!post) return null;
     // Serialize votes on the same project before taking a consistent read. The public
     // counter is batched, so measure actual memberships for the 50/500 milestones.
@@ -48,6 +49,7 @@ export async function applyPostReaction(connection, kind, viewer, postId, active
         await changeMembership(connection, "likes", likeDelta, viewer, postId);
         await changeMembership(connection, "dislikes", dislikeDelta, viewer, postId);
         await savePending(connection, "post", postId, viewer, pendingLike, pendingDislike);
+        if (likeDelta > 0) await queueActivity(connection, "Like", viewer, post.user_id, postId);
         if (likeDelta) await recordInteraction(connection, likeDelta > 0 ? "like" : "unlike", viewer, { postId });
         if (project && likeDelta > 0) {
             const [[{ stars }]] = await connection.execute(

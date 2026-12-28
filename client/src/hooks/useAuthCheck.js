@@ -66,6 +66,8 @@ export default function useAuthCheck(toggleTheme, currentTheme) {
         }
         socket.on("disconnect", disconnected);
         document.addEventListener("visibilitychange", resume);
+        window.addEventListener("pageshow", resume);
+        window.addEventListener("focus", resume);
         window.addEventListener("online", resume);
         void check();
         return () => {
@@ -74,6 +76,8 @@ export default function useAuthCheck(toggleTheme, currentTheme) {
             unsubscribe();
             socket.off("disconnect", disconnected);
             document.removeEventListener("visibilitychange", resume);
+            window.removeEventListener("pageshow", resume);
+            window.removeEventListener("focus", resume);
             window.removeEventListener("online", resume);
         };
     }, [attempt]);

@@ -1,4 +1,5 @@
 import { useLocation } from "react-router-dom";
+import ErrorBoundary from "./ErrorBoundary";
 import { useState, useEffect, lazy, Suspense } from "react";
 
 const LoginEL = lazy(()=> import("../Page/Auth/baseFIle"))
@@ -63,6 +64,11 @@ export default function MyApp() {
   return (
     <>
       {(isTrue || cropLoading) && <LoaderEL />}
+      {isLogin && isAuth && !unavailable && !isChecking && (
+        <div className="grid min-h-dvh place-items-center text-skin-text" role="status">
+          Checking your session…
+        </div>
+      )}
 
       {windowHeader && !isLogin && !isChecking && <Suspense fallback={<WindowHeaderSkeleton/>}>
           <WindowHerder/>
@@ -107,9 +113,11 @@ export default function MyApp() {
         )}
 
       {(!isLogin || isChecking) && (
-        <Suspense fallback={<HomeSkeleton/>}>
-            {isChecking ? <NoAnimRoutes /> : <AnimateRoute location={location} />}
-        </Suspense>
+        <ErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<HomeSkeleton/>}>
+              {isChecking ? <NoAnimRoutes /> : <AnimateRoute location={location} />}
+          </Suspense>
+        </ErrorBoundary>
       )}
     </>
   );

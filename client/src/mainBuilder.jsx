@@ -3,6 +3,7 @@ import {ToastContainer} from 'react-toastify';
 import {BrowserRouter} from 'react-router-dom';
 import {createRoot} from 'react-dom/client';
 import MyApp from './components/myApp';
+import ErrorBoundary from './components/ErrorBoundary';
 import axios from 'axios';
 import { installSessionRetry } from './lib/session';
 import './assets/style/index.css'
@@ -14,7 +15,9 @@ createRoot(document.getElementById('rootContainer')).render(
     <StrictMode>
         
             <BrowserRouter>
-                <MyApp/>
+                <ErrorBoundary>
+                    <MyApp/>
+                </ErrorBoundary>
             </BrowserRouter>
         
         <ToastContainer

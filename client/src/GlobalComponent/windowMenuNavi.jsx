@@ -77,18 +77,19 @@ const connectLiArray = [
 export default function WindowsMenu({ userInfo, crntTab }) {
     const [isHidden, setHidden] = useState(false);
     const location = useLocation();
-    const items = useNotifications(state => state.items);
+    const unread = useNotifications(state => state.unread);
+    const mentionCount = useNotifications(state => state.mentions);
     const mentions = new URLSearchParams(location.search).get("type") === "mentions";
     const notificationsLiArray = [
         {
             expPath: "Notification", to: "/Notifications", tab: "Notifications",
             pTxt: "Activity & updates", svgCom: NotificationBellIcon,
-            count: items.filter(item => !item.isRead).length || null,
+            count: unread || null,
         },
         {
             expPath: "Mentions", to: "/Notifications?type=mentions",
             pTxt: "Replies & mentions", svgCom: AltMail,
-            count: items.filter(item => !item.isRead && item.type === "Mention").length || null,
+            count: mentionCount || null,
         }
     ];
     const activeTab = crntTab === "Notifications" && mentions ? "Mentions" : crntTab;

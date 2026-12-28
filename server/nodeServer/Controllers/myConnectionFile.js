@@ -5,6 +5,7 @@ async function setConnection() {
     const limit = Number(process.env.mySQL_limit || 20);
     if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("mySQL_limit must be a positive integer");
     const pool = mysql.createPool({
+        socketPath: "/run/mysqld/mysqld.sock",
         host: process.env.mySQL_host,
         user: process.env.mySQL_user,
         password: process.env.mySQL_password,

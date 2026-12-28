@@ -727,24 +727,6 @@ form>h1>span{
 }
 }
 
-.baseverifyDiv{
-    height: 100dvh; 
-    width: 100vw;
-    position: absolute;
-    top: 0px;
-    background: rgba(80, 90, 80, 0.3);
-    backdrop-filter: blur(13px);
-    -webkit-backdrop-filter: blur(13px);
-    z-index: 99;
-}
-.verifyDiv{
-    height: 65%;
-     width: 400px;
-     border-radius: 20px;
-     background-color: var(--bg-color);
-     box-shadow: 0 0 25px 8px rgba(107, 108, 107);
-}
-
 .miniLoader{
     height: 25px; width: 25px;
     display: grid;

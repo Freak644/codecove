@@ -1,3 +1,5 @@
+import { syncMentions } from "../Notification/events.js";
+import { mentions, mentionLimit, mentionError } from "../../../shared/mentions.js";
 import { contribute } from "../getUsers/userInfo/contributions.js";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { discard, manifest, problem } from "./files.js";
@@ -26,6 +28,8 @@ export async function lookup(id, viewer, connection = database, lock = "") {
 }
 function thumbnailURL(id) { return "/myServer/projects/" + id + "/thumbnail"; }
 export async function insertProject(connection, id, viewer, project) {
+    const caption = project.title + "\n" + project.summary;
+    if (mentions(caption).length > mentionLimit) throw problem(400, mentionError);
     await connection.execute(`INSERT INTO posts (post_id,user_id,images_url,caption,moderationLevel,post_moment)
         VALUES (?,?,?,?,?,'project')`, [id, viewer, JSON.stringify(project.has_thumbnail ? [thumbnailURL(id)] : []),
         project.title + "\n" + project.summary, project.moderationLevel || 0]);
@@ -33,6 +37,7 @@ export async function insertProject(connection, id, viewer, project) {
         (post_id,owner_id,storage_id,title,summary,readme,licence,github_repo,files,has_thumbnail,forked_from)
         VALUES (?,?,?,?,?,?,?,?,?,?,?)`, [id, viewer, project.storage_id, project.title, project.summary, project.readme, project.licence,
         project.github_repo, JSON.stringify(project.files), project.has_thumbnail, project.forked_from || null]);
+    if (!project.forked_from) await syncMentions(connection, viewer, id, caption);
     await contribute(connection, viewer, "project", id);
     await connection.execute("INSERT INTO project_contributors(post_id,user_id) VALUES (?,?)", [id, viewer]);
 }

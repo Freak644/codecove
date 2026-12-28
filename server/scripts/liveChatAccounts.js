@@ -57,13 +57,15 @@ try {
     };
     await blocks.recover();
     redis.scanIterator = scan;
-    http = app.listen(3222, "127.0.0.1");
+    const alongside = process.env.CHAT_ISOLATED === "1";
+    http = app.listen(alongside ? 0 : 3222, "127.0.0.1");
     await once(http, "listening");
     for (let i = 0; i < 2; i++) {
         const uid = randomUUID(),
             sid = nanoid(),
             username = "test_" + uid.slice(0, 8);
         const actor = { uid, sid, username };
+        if (alongside) actor.testPort = http.address().port;
         actors.push(actor);
         await admin.execute("INSERT INTO users(user_id,name,username,email) VALUES (?,?,?,?)", [
             uid,
@@ -77,6 +79,7 @@ try {
             {
                 cookie(name, value) {
                     if (name === "myAuthToken") actor.cookie = encodeURIComponent(value);
+                    if (name === "myRefreshToken") actor.refreshCookie = encodeURIComponent(value);
                 },
             },
             uid,

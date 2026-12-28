@@ -1,3 +1,5 @@
+import { mentions, mentionLimit, mentionError } from "../../../../server/shared/mentions";
+import MentionHint from "../Promulgation/MentionHint";
 import { debounceClick, debounceSubmit } from "../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -71,6 +73,7 @@ export default function ProjectPublisher({ previewDialog, onExit, exitLabel = "C
     }
     async function publish(e) {
         if (busy) return;
+        if (mentions(title + "\n" + summary).length > mentionLimit) return setError(mentionError);
         const form = new FormData(e.currentTarget);
         if (mode === "files" && !files.length) { setError("Choose the source files for your project."); return; }
         form.set("paths", JSON.stringify(mode === "files" ? files.map(f => f.path) : []));
@@ -129,6 +132,7 @@ export default function ProjectPublisher({ previewDialog, onExit, exitLabel = "C
             <section className="pj-editor-panel">
                 <label>Project Title *<input required name="title" maxLength={140} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. EchoNexy CLI" /></label>
                 <label>Short Description *<textarea className="my-scroll-visible" required name="summary" rows={3} maxLength={160} value={summary} onChange={e => setSummary(e.target.value)} placeholder="A brief summary of your project…" />
+                    <MentionHint text={title + "\n" + summary} />
                     <small className="pj-counter">{summary.length} / 160</small></label>
                 <div className="pj-field-group"><label>Project Cover <small>(Optional)</small>
                     <span className="pj-cover-drop" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); chooseThumb(e.dataTransfer.files[0]); }}>

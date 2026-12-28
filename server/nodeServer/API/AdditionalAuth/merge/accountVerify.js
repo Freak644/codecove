@@ -50,15 +50,7 @@ export const VerifyUserMail = async (rkv, rspo) => {
                 country:geo?.country,
                 verify_url:`${process.env.BACKEND_URL}auth/verify/mergeToken?token=${encodeURIComponent(request_id)}`
             }
-        }, {
-            attempts: 3,
-            backoff: {
-            type: "exponential",
-            delay: 5000
-            },
-            removeOnComplete: 100,
-            removeOnFail: 50
-        })
+        });
         
         // let send = await sendTheMail(
             

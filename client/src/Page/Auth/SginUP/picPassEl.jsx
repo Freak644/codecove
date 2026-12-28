@@ -1,3 +1,4 @@
+import { passwordError, passwordProgress } from "../../../../../server/shared/passwordPolicy.js";
 import { authResult } from "../../../lib/authResponse.js";
 import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useEffect, useState } from "react"
@@ -44,31 +45,13 @@ export default function CpassEL() {
         return () => URL.revokeObjectURL(url);
     }, [finalIMG]);
 
-   const checkStrength = pwd => {
-    let score = 0;
-    if (/\s/.test(pwd)) {
-        return toast.error("Space not allow")
-    }
-    //if (pwd.length >= 6) score++;            // basic length
-    if (/[A-Z]/.test(pwd)) score++;          // upper case
-    if (/[0-9]/.test(pwd)) score++;          // number
-    if (/[^A-Za-z0-9]/.test(pwd)) score++;   // special char
-
-    if (score > 3) score = 3; // max = 3 bars
-    setPassword(prev=>({
-        ...prev,
-        strength:score
-    }))
-  };
-
     const handleChange = evnt=>{
         const val = evnt.target.value;
-        // console.log(val);
         setPassword(prev=>({
             ...prev,
+            strength:passwordProgress(val),
             password:val
         }))
-        checkStrength(val)
     }
 
     const getColor = () => {
@@ -130,35 +113,6 @@ export default function CpassEL() {
             default:return "show"
         }
     }
-     function validatePassword(password) {
-        if (password.length < 6) {
-            toast.warning("Password must be at least 6 characters long");
-            return false;
-        }
-
-        if (!/[A-Z]/.test(password)) {
-            toast.warning("Password must contain at least one uppercase letter");
-            return false;
-        }
-
-        if (!/\d/.test(password)) {
-            toast.warning("Password must contain at least one number");
-            return false;
-        }
-
-        if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-            toast.warning("Password must contain at least one special character");
-            return false;
-        }
-
-        if (/\s/.test(password)) {
-            toast.warning("Password must not contain spaces");
-            return false;
-        }
-
-        // ✅ Passed all checks
-        return true;
-        }
     const handleSubmit = async (evnt,imgHere) => {
         if (fileURL) return;
         if (!email?.trim() || !Tusername?.trim()) {
@@ -170,8 +124,8 @@ export default function CpassEL() {
         
         let formData = new FormData(evnt.target)
         let {password} = Object.fromEntries(formData);
-        let pwdStatus = validatePassword(password)
-        if(!pwdStatus) return;
+        const problem = passwordError(password);
+        if (problem) return toast.warning(problem);
         // let {files} = Object.fromEntries(formData)
         // console.log(files,myImage.file)
         formData.delete("files")
@@ -237,10 +191,10 @@ export default function CpassEL() {
                                     })
                                 }
                                 <div className={`text-sm mt-2 ${getTColor() || "text-skin-ptext"}`}>
-                                    {password.strength === 0 && "pwd.len>=6"}
-                                    {password.strength === 1 && "Weak"}
-                                    {password.strength === 2 && "Fair"}
-                                    {password.strength === 3 && "Strong"}
+                                    {password.strength === 0 && "15–128 chars"}
+                                    {password.strength === 1 && "Check length"}
+                                    {password.strength === 2 && "Length OK"}
+                                    {password.strength === 3 && "20+ chars"}
                                 </div>
                             </div>
                         </div>

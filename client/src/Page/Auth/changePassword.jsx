@@ -1,3 +1,4 @@
+import { passwordError } from "../../../../server/shared/passwordPolicy.js";
 import { authResult } from "../../lib/authResponse.js";
 import { debounceSubmit } from "../../utils/debounceFun.js";
 import { useState } from "react";
@@ -39,8 +40,9 @@ export default function ChangePassword({toggle}) {
     }
     const handleSubmit = async () => {
         let {basePass,confPass} = mgmtPassword;
-        if (!basePass.trim()) {return toast.error("Empty ^_^")}
-        if(basePass !== confPass) return toast.error("Password === Confirm.password()")
+        const problem = passwordError(basePass);
+        if (problem) return toast.error(problem);
+        if(basePass !== confPass) return toast.error("Passwords do not match.")
         try {
             let rqst = await fetch("/myServer/user/upDatePass",{
                 headers:{

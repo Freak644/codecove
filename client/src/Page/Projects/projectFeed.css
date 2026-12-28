@@ -1,0 +1,99 @@
+.project-feed-card {
+    width: 40.5rem;
+    min-width: 0;
+    container-type: inline-size;
+    --feed-accent: color-mix(in srgb, var(--color-skin-text) 60%, var(--color-purple-400));
+    --feed-line: color-mix(in srgb, var(--color-purple-400) 38%, transparent);
+    --feed-wash: color-mix(in srgb, var(--color-purple-400) 9%, transparent);
+}
+
+.project-feed-card .singlePost {
+    background: linear-gradient(145deg, var(--feed-wash), transparent 65%), var(--color-skin-bg);
+    border-color: var(--feed-line);
+    padding: 0.8rem 0.9rem 0.65rem;
+    align-items: stretch;
+}
+
+.project-feed-card .nameCat { min-width: 0; flex: 1; gap: 0; }
+.project-feed-card .nameCat > div { font-size: 0.76rem; opacity: 0.8; }
+.project-feed-card .nameCat :is(p, span) {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.project-feed-card .nameCat time { white-space: nowrap; }
+.project-feed-card .fDot { width: auto; gap: 0.5rem; }
+.project-feed-card .btnDiv:empty { display: none; }
+.project-feed-card .captionDiv > a { font-size: 1.3rem; line-height: 1.25; margin-bottom: 0.15rem; }
+.project-feed-card .captionDiv > a::first-line { font-size: inherit; }
+.project-feed-card .captionDiv { overflow-wrap: anywhere; }
+.project-feed-type,
+.project-feed-card .tagsHolder {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 2rem;
+    background: var(--feed-wash);
+    border: 1px solid var(--feed-line);
+    padding: 0.12rem 0.65rem;
+    font-size: 0.8rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.project-feed-type { gap: 0.35rem; padding-block: 0.25rem; color: var(--feed-accent); }
+.project-feed-card .tagsHolder span { color: var(--feed-accent); }
+
+.project-feed-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
+    gap: 0.6rem;
+    margin-top: 0.15rem;
+}
+.project-feed-preview > a {
+    border-radius: 0.6rem;
+    border: 1px solid var(--feed-line);
+    overflow: hidden;
+    height: clamp(11rem, 30cqw, 12.25rem);
+}
+.project-feed-preview > a:only-child { grid-column: 1 / -1; }
+.project-feed-cover img { width: 100%; height: 100%; object-fit: cover; }
+.project-feed-readme {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.75rem;
+    background: linear-gradient(145deg, transparent, var(--feed-wash)), var(--feed-wash);
+    overflow-wrap: anywhere;
+}
+.project-feed-readme:only-child { height: auto; }
+.project-feed-readme span { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--feed-accent); }
+.project-feed-readme :is(strong, p) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 0.9rem;
+    line-height: 1.25rem;
+    flex-shrink: 0;
+}
+.project-feed-readme p { -webkit-line-clamp: 4; font-size: 0.82rem; line-height: 1.15rem; opacity: 0.84; }
+.project-feed-preview > a:hover, .project-feed-type:hover { border-color: var(--feed-accent); }
+.project-feed-card .pj-actions { justify-content: flex-start; gap: 0.45rem; }
+.project-feed-card .pj-actions > button:first-child { border: 1px solid var(--feed-line); background: var(--feed-wash); }
+.project-feed-card [aria-pressed="true"] .lucide-star { fill: currentColor; }
+.project-feed-card .pd-action-end { display: flex; margin-left: auto; }
+
+@container (max-width: 32rem) {
+    .project-feed-card .singlePost { padding: 0.65rem; }
+    .project-feed-preview { grid-template-columns: minmax(0, 1fr); }
+    .project-feed-preview .project-feed-readme { height: auto; gap: 0.25rem; }
+    .project-feed-readme p { -webkit-line-clamp: 2; }
+    .project-feed-card .pj-actions { gap: 0.15rem; }
+    .project-feed-card .pj-actions :is(a, button) { padding-inline: 0.35rem; gap: 0.25rem; }
+    .project-feed-card .nameCat time { display: none; }
+}
+@container (max-width: 23rem) {
+    .project-feed-type { padding-inline: 0.4rem; }
+    .project-feed-type svg { display: none; }
+    .project-feed-card .ownerInfo, .project-feed-card .fDot { gap: 0.3rem; }
+}

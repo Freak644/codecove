@@ -4,7 +4,7 @@ import { commonStack } from "../middleware/common.js";
 import {
     checkAuthLimiter,
     refreshIpLimiter,
-    loginIpLimiter,
+    loginIpLimiter, publicReadIpLimiter,
     mergeTokenIpLimiter,
     oauthCallbackIpLimiter,
     oauthStartIpLimiter,
@@ -14,7 +14,9 @@ import { startGithubLogin, startGoogleLogin } from "../../auth.controller.js";
 import { googleCallBackHandler } from "../../../API/AdditionalAuth/google.services.js";
 import { githubCallBackHandler } from "../../../API/AdditionalAuth/github.services.js";
 import { VerifyMergeToken, verifyPassword } from "../../../API/AdditionalAuth/merge/handleMerge.js";
-import { LoginAPI } from "../../../API/Login/loginAPI.js";
+import { validCode } from "../../../API/TwoFactor/crypto.js";
+import { factorStatus, cancelChallenge } from "../../../API/TwoFactor/login.js";
+import { LoginAPI, completeFactorLogin } from "../../../API/Login/loginAPI.js";
 import { Auth, checkAuth, refreshSession } from "../../../API/Login/tokenChecker.js";
 
 const authRoute = Router();
@@ -29,6 +31,10 @@ const loginBody = jsonBody({
     clientInfo: value => matchesFields(value, { timeZone: text, userAgent: optional(text) }),
 });
 authRoute.post("/login", ...commonStack, loginIpLimiter, loginBody, LoginAPI);
+authRoute.get("/twoFactor", ...commonStack, publicReadIpLimiter, factorStatus);
+authRoute.post("/twoFactor", ...commonStack, verifyPasswordIpLimiter,
+    jsonBody({mode:value => ["challenge","return"].includes(value),code:validCode}), completeFactorLogin);
+authRoute.post("/twoFactor/cancel", ...commonStack, publicReadIpLimiter, noBody, cancelChallenge);
 // The access cookie may already have expired. Renewal authenticates the refresh cookie.
 authRoute.post("/refresh", ...commonStack, refreshIpLimiter, noBody, refreshSession);
 authRoute.get("/checkAuth", ...commonStack, Auth, checkAuthLimiter, checkAuth);

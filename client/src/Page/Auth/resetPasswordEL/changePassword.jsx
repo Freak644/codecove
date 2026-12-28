@@ -1,4 +1,4 @@
-import { passwordError, passwordProgress } from "../../../../../server/shared/passwordPolicy.js";
+import { passwordError, passwordLengthHint, passwordProgress } from "../../../../../server/shared/passwordPolicy.js";
 import { authResult } from "../../../lib/authResponse.js";
 import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useState } from "react";
@@ -130,7 +130,7 @@ export default function ChangePassword({toggle}) {
                                 })
                             }
                             <div className={`text-sm mt-2 ${getTextColor() || "text-skin-ptext"}`}>
-                                    {password.strength === 0 && "15–128 chars"}
+                                    {password.strength === 0 && passwordLengthHint}
                                     {password.strength === 1 && "Check length"}
                                     {password.strength === 2 && "Length OK"}
                                     {password.strength === 3 && "20+ chars"}

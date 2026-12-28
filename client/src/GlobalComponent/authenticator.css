@@ -1,0 +1,36 @@
+.factor-digits {
+    display:grid;
+    width:min(100%,27.5rem);
+    grid-template-columns:repeat(6,minmax(0,1fr));
+    gap:clamp(6px,1.7cqw,16px);
+    position:relative;
+}
+.factor-digits input[type=text] {
+    position:absolute;
+    opacity:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+}
+.factor-digits span {
+    display:grid;
+    place-items:center;
+    aspect-ratio:1.06;
+    border:1.5px solid color-mix(in srgb,currentColor 48%,transparent);
+    border-radius:9px;
+    font:600 1.45rem/1 system-ui;
+    cursor:text;
+    transition:border-color .15s;
+}
+.factor-digits:focus-within span[data-current=true] {
+    border-color:var(--cc-purple,var(--color-purple-400));
+    box-shadow:0 0 0 1px var(--cc-purple,var(--color-purple-400));
+}
+.factor-login { width:min(100%,22rem); text-align:center; }
+.factor-login h2 { font-size:1.35rem; font-weight:600; }
+.factor-login p { font-size:.94rem; opacity:.85; font-weight:400; }
+.factor-login .factor-digits { width:min(100%,19rem); gap:8px; }
+.factor-login .factor-recovery-input { width:100%; padding:.7rem; border:1px solid; border-radius:.6rem; }
+.factor-login .factor-link { font-size:.85rem; cursor:pointer; text-decoration:underline; text-underline-offset:4px; }
+.factor-login form { justify-content:center; gap:14px; }
+.factor-login [role=alert] { color:var(--color-red-400); }

@@ -1,3 +1,6 @@
+import { challenge, verifyLogin } from "../TwoFactor/login.js";
+import { credentialStamp } from "../TwoFactor/crypto.js";
+import { endpoint } from "../TwoFactor/state.js";
 import { unavailable } from "../../Controllers/src/limits/responses.js";
 import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { issueSession } from './activeSession.js';
@@ -10,9 +13,6 @@ import { emailQueue } from '../../Controllers/src/queue/myQue.js';
 export const LoginAPI = async (rkv,rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
-    let token_id = randomUUID();
-    const activityToken = randomBytes(32).toString("base64url");
-    const tokenHash = createHash("sha256").update(activityToken).digest("hex");
     let {Email,Password,clientInfo} = rkv.body || {};
     
     try {
@@ -25,13 +25,14 @@ export const LoginAPI = async (rkv,rspo) => {
             return rspo.status(400).json({ err: "Invalid time zone." });
         }
         let [isUser] = await database.query(
-            "SELECT username,password,user_id,email,acStatus FROM users WHERE username=? OR email=?",
+            `SELECT u.username,u.password,u.user_id,u.email,u.acStatus,t.enabled AS factorEnabled, SUBSTR(t.encrypted_secret,1,36) AS factor_id
+             FROM users u LEFT JOIN user_2fa t ON t.user_id=u.user_id AND t.enabled=1 WHERE u.username=? OR u.email=?`,
             [Email,Email]
         )
         if (isUser.length === 0) {
             return rspo.status(401).send({ err: "Invalid credentials" });
         }
-        let {password,username,email,user_id,acStatus} = isUser[0];
+        const {password,acStatus} = isUser[0];
         if (acStatus !== 1) return rspo.status(401).send({err:"Invalid credentials"});
         if (!password) {
             return rspo.status(401).send({err:"Invalid credentials"});
@@ -40,10 +41,34 @@ export const LoginAPI = async (rkv,rspo) => {
         if (!isPassMatch) {
             return rspo.status(401).send({ err: "Invalid credentials"})
         }
+        const user = isUser[0];
+        if (user.factorEnabled) {
+            await challenge(rspo,user,clientInfo.timeZone);
+            return rspo.status(202).json({twoFactorRequired:true});
+        }
+        return await completeLogin(rkv,rspo,user,{stamp:credentialStamp(user)},clientInfo.timeZone);
+    } catch {
+        return unavailable(rspo);
+    } finally {
+        completeRequest(crntIP,crntAPI);
+    }
+}
+
+export const completeFactorLogin = endpoint(async (req,res) => {
+    const {user,stamp,previous,timeZone} = await verifyLogin(req,res);
+    return completeLogin(req,res,user,{verified:true,stamp,previous},timeZone);
+});
+
+async function completeLogin(rkv,rspo,{user_id,username,email},proof,timeZone) {
+    const crntIP = rkv.userIp;
+    let token_id = randomUUID();
+    const activityToken = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(activityToken).digest("hex");
+    try {
         let [rows] = await database.query("SELECT ip FROM user_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1",[user_id])
         const loginTime = new Date();
         const formattedTime = loginTime.toLocaleString('en-US', {
-            timeZone: clientInfo.timeZone,   
+            timeZone,   
             weekday: 'short',
             year: 'numeric',
             month: 'short',
@@ -75,7 +100,7 @@ export const LoginAPI = async (rkv,rspo) => {
                         infoObj:{platform,city,ip,country,region,device_type,username,login_time:formattedTime,activity_url}
                     });
         }
-        await issueSession(rkv, rspo, user_id, session_id);
+        await issueSession(rkv, rspo, user_id, session_id, proof);
         return rspo.status(200).json({ pass: "Login" });
         
     } catch (error) {
@@ -84,8 +109,5 @@ export const LoginAPI = async (rkv,rspo) => {
         await database.query("DELETE v,s FROM validationToken v JOIN user_sessions s ON v.session_id = s.session_id WHERE v.token_id = ?", [token_id])
             .catch(() => console.error("Login cleanup unavailable"));
         return unavailable(rspo);
-    } finally {
-        completeRequest(crntIP,crntAPI)
     }
 }
-

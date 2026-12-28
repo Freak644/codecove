@@ -11,8 +11,9 @@ import Activity from "./Activity";
 import VerifyDialog from "./VerifyDialog";
 import Skyline from "./Skyline";
 import "./settings.css";
+import TwoFactor from "./TwoFactor";
 
-const tabs = {profile:["Profile",UserRound],sessions:["Sessions",MonitorSmartphone],activity:["Your activity",History],
+const tabs = {profile:["Profile",UserRound],security:["Security",LockKeyhole],sessions:["Sessions",MonitorSmartphone],activity:["Your activity",History],
     privacy:["Privacy",ShieldCheck],chat:["Chat style",Palette]};
 
 function preferences(user) {
@@ -58,6 +59,10 @@ export default function Settings() {
             {!user && !error && <p role="status">Loading settings…</p>}
             {user && <div key={tab+version}>
                 {tab==="profile" && <Profile data={data} confirm={confirm}/>}
+                {tab==="security" && <TwoFactor user={user} onChange={enabled=>{
+                    setData(previous=>({...previous,devices:previous.devices.filter(device=>device.current),
+                        user:{...previous.user,twoFactorEnabled:enabled}}));
+                }}/>}
                 {tab==="sessions" && <Sessions devices={data.devices} confirm={confirm}/>}
                 {tab==="activity" && <Activity/>}
                 {tab==="privacy" && <Privacy data={data} confirm={confirm}/>}
@@ -114,7 +119,7 @@ function Profile({data:{user,devices},confirm}) {
                         <Mail/><span>Email address<small>{user.email}</small></span><ChevronRight/>
                     </button>
                     <Link className="cc-line cc-link" to="?tab=sessions">
-                        <MonitorSmartphone/><span>Active sessions<small>{devices.length} signed-in device{devices.length!==1?"s":""}</small></span><ChevronRight/>
+                        <MonitorSmartphone/><span>Active sessions<small>{devices.length} active or remembered device{devices.length!==1?"s":""}</small></span><ChevronRight/>
                     </Link>
                 </section>
                 <Link className="cc-card cc-ghost" to="?tab=privacy">
@@ -130,12 +135,12 @@ function Profile({data:{user,devices},confirm}) {
 }
 
 function Sessions({devices,confirm}) {
-    return <section className="cc-card"><h2><MonitorSmartphone/>Active sessions</h2>
-        <p>End a session to sign out on that device.</p>
+    return <section className="cc-card"><h2><MonitorSmartphone/>Sessions and remembered browsers</h2>
+        <p>Ending a session also removes authenticator-only sign-in for that browser.</p>
         <div className="cc-list">{devices.map(d=><div className="cc-line" key={d.session_id}>
             {d.device_type==="mobile"?<Smartphone/>:<Laptop/>}
             <span><strong>{[d.browser,d.os].filter(Boolean).join(" on ") || "Unknown device"}</strong>
-                <small>{[d.city,d.country].filter(Boolean).join(", ") || "Unknown location"} · Signed in {new Date(d.created_at).toLocaleString()}</small></span>
+                <small>{[d.city,d.country].filter(Boolean).join(", ") || "Unknown location"} · {d.remembered ? "Remembered browser" : "Signed in"} {new Date(d.created_at).toLocaleString()}</small></span>
             {d.current ? <b className="cc-accent">This device</b> :
                 <button onClick={()=>confirm({title:"End session on "+(d.browser||"device"),path:"endSession",method:"POST",body:{session:d.session_id}})}>End session</button>}
         </div>)}</div>

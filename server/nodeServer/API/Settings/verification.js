@@ -40,7 +40,7 @@ export async function checkCode(req, role, address, code) {
     return status === "verified";
 }
 
-export async function authorized(req, res) {
+export async function verifiedAccount(req, res) {
     const { password, otp } = req.body;
     const user = await account(req);
     const valid = user && (password && password.length <= 256 && user.password
@@ -50,5 +50,9 @@ export async function authorized(req, res) {
         res.status(403).json({err:"Check your password or request a fresh verification code."});
         return false;
     }
-    return true;
+    return user;
+}
+
+export async function authorized(req,res) {
+    return Boolean(await verifiedAccount(req,res));
 }

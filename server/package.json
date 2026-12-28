@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "nodemon nodeServer/myServer.js",
     "start": "node myServer.js",
+    "test:two-factor": "bash scripts/checkNotifications.sh --two-factor",
+    "migrate:two-factor": "node nodeServer/mySQL/updateMigrate.js --two-factor",
     "migrate:notifications": "node nodeServer/mySQL/updateMigrate.js --notifications",
     "migrate": "node nodeServer/mySQL/migrate.js"
   },

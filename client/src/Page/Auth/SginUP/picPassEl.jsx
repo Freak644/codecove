@@ -1,4 +1,4 @@
-import { passwordError, passwordProgress } from "../../../../../server/shared/passwordPolicy.js";
+import { passwordError, passwordLengthHint, passwordProgress } from "../../../../../server/shared/passwordPolicy.js";
 import { authResult } from "../../../lib/authResponse.js";
 import { debounceSubmit } from "../../../utils/debounceFun.js";
 import { useEffect, useState } from "react"
@@ -7,9 +7,8 @@ import FaceToggle, { toggleMini } from "../../../lib/tabToggle";
 import { Loader } from "../../../lib/loader";
 import verifyZu from "../../../lib/verifyZu";
 import { toast } from "react-toastify";
-import LogoCom from "../../../utils/logoComp";
-import { ImageSearch, UserShield } from "../../../utils/SVG/SVG";
-import { EyeOpn, EyeSl } from "../../../utils/SVG/menuSVG";
+import { Camera, ArrowLeft, UserRound } from "lucide-react";
+import { Step, PasswordField, Submit } from "../AuthFields";
 export default function CpassEL() {
     const [preview, setPreview] = useState("");
     const {setTab} = FaceToggle();
@@ -26,7 +25,7 @@ export default function CpassEL() {
         if (!emailStatus) {
             toggleMiniTab("user")
         }
-    },[])
+    },[emailStatus,toggleMiniTab])
     const handleImg = event => {
         const file = event.target.files[0];
         event.target.value = "";
@@ -54,89 +53,25 @@ export default function CpassEL() {
         }))
     }
 
-    const getColor = () => {
-     switch (password.strength) {
-      case 1: return "bg-red-500";
-      case 2: return "bg-yellow-500";
-      case 3: return "bg-green-500";
-      default: return "bg-gray-300";
-    }
-  };
-    const getTColor = () => {
-     switch (password.strength) {
-      case 1: return "text-red-500";
-      case 2: return "text-yellow-500";
-      case 3: return "text-green-500";
-      default: return "text-gray-300";
-    }
-  };
-
-  
-  const handleBlur = (inp)=>{
-      if (inp && inp.value) {
-          let labl = inp.nextElementSibling;
-          labl.classList.add('activeLabl');
-        } else if(inp && !inp.value) {
-            let lbl = inp.nextElementSibling;
-            lbl.classList.remove('activeLabl');
-        }else{
-            let divs = document.querySelectorAll('.inputDiv');
-            divs.forEach(inpDiv=>{
-                let input = inpDiv.querySelector('input');
-                let lbal = inpDiv.querySelector('label');
-                if (input && !input.value) {
-                    lbal.classList.remove('activeLabl');
-                } else if(input && input.value){
-                    lbal.classList.add('activeLabl')
-                }
-            })
-        }
-    }
-    const togglePassword = ()=>{
-        let crntPass = password.type;
-        if (crntPass==="password") {
-            setPassword(prev=>({
-                ...prev,
-                type:"text"
-            }))
-        }else{
-            setPassword(prev=>({
-                ...prev,
-                type:"password"
-            }))
-        }
-    }
-    const getClass = ()=>{
-        switch (password.type) {
-            case "text": return "show";
-            case "password": return "hide";
-            default:return "show"
-        }
-    }
     const handleSubmit = async (evnt,imgHere) => {
         if (fileURL) return;
         if (!email?.trim() || !Tusername?.trim()) {
             return toast.info("Please provide proper information");
         }
         if (!/^[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) {
-            return toast.info("Email is currepted")
+            return toast.info("Check your email address.")
         }
         
         let formData = new FormData(evnt.target)
         let {password} = Object.fromEntries(formData);
         const problem = passwordError(password);
         if (problem) return toast.warning(problem);
-        // let {files} = Object.fromEntries(formData)
-        // console.log(files,myImage.file)
         formData.delete("files")
         formData.append("email", email);
         formData.append("username", Tusername);
         if (imgHere) formData.append("avatar", imgHere);
         formData.append("name",fname);
 
-        // formData.forEach((value, key) => {
-        //     console.log(`${key}:`, value);
-        //     });
         toggleLoader(true);
         try {
             let rkv = await fetch("/myServer/user/CreateUser",{
@@ -163,48 +98,23 @@ export default function CpassEL() {
         }
     }
 
-    return(
-        <div className="underTaker">
-            <div className="picPass flex items-center justify-center">
-                <div className="formDiv">
-                    <form action="" onSubmit={debounceSubmit("auth:register", event => handleSubmit(event, finalIMG), 500)}>
-                        <LogoCom/>
-                        <div className="inputDiv flex-col! h-20!  items-center!">
-                            <input type="file" onChange={handleImg} style={{display:"none"}} id="files" name="files" accept="image/*" multiple={false} />
-                            <label className="left-[35%]! top-13! cursor-pointer!" htmlFor="files"><ImageSearch className=" text-blue-500"/> Avatar</label>
-                            <div onClick={()=> document.getElementById("files").click()}  className="imgDiv flex items-center justify-center h-13 w-13 rounded-full">
-                                <img src={preview || "https://i.postimg.cc/jS1mc6X5/katana_Girl_Black_white.jpg"} className="h-12 w-12 rounded-full object-cover" alt="DP" />
-                            </div>
-                        </div>
-                        <div className="inputDiv">
-                            <input type={password.type} name="password" id="password" onBlur={(evnt)=>handleBlur(evnt.target)} value={password.password} onChange={handleChange} />
-                            <label htmlFor="password"><UserShield/> <span>Password</span></label>
-                            {password.type === "password" ? <EyeSl onClick={togglePassword} className="absolute text-gray-500 hover:text-skin-text right-3 top-3 transition-all duration-300 cursor-pointer" /> : <EyeOpn onClick={togglePassword} className="absolute text-gray-500 hover:text-skin-text right-3 top-3 transition-all duration-300 cursor-pointer" />}
-                            <div className="suggestionDiv absolute flex items-center justify-between -bottom-3.5 gap-1.5">
-                                {
-                                    [1,2,3].map(bar=>{
-                                        return(
-                                            <div key={bar} className={`h-2 w-5 flex-1 rounded transition-all duration-300 ${
-                                              password.strength >= bar ? getColor() : "bg-gray-500"
-                                            }`}></div>
-                                        )
-                                    })
-                                }
-                                <div className={`text-sm mt-2 ${getTColor() || "text-skin-ptext"}`}>
-                                    {password.strength === 0 && "15–128 chars"}
-                                    {password.strength === 1 && "Check length"}
-                                    {password.strength === 2 && "Length OK"}
-                                    {password.strength === 3 && "20+ chars"}
-                                </div>
-                            </div>
-                        </div>
-                        <div className="inputDiv justify-between!">
-                            <button className="text-btn w-25!" type="button" onClick={()=>toggleMiniTab("user")}>Back</button>
-                            <button type="submit" disabled={isTrue || !!fileURL} className="btn text-sm text-nowrap">{isTrue ? "Signing up…" : "Sign up"}</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
+    return <form className="auth-form" onSubmit={debounceSubmit("auth:register",event=>handleSubmit(event,finalIMG),500)}>
+        <Step number={2}/>
+        <div className="auth-photo">
+            <input hidden type="file" onChange={handleImg} id="files" name="files" accept="image/*"/>
+            <button type="button" onClick={()=>document.getElementById("files").click()}>
+                <span>{preview ? <img src={preview} alt=""/> : <UserRound/>}<Camera/></span>
+                <strong>Change photo</strong>
+            </button>
         </div>
-    )
+        <div>
+            <PasswordField id="password" name="password" type={password.type} value={password.password}
+                autoComplete="new-password" onChange={handleChange} aria-describedby="lengthHint"
+                toggle={()=>setPassword({...password,type:password.type==="password"?"text":"password"})}/>
+            <div className="auth-bars">{[1,2,3].map(n=><i key={n} className={password.strength>=n?"filled":""}/>)}</div>
+            <small id="lengthHint">{passwordLengthHint}</small>
+        </div>
+        <Submit disabled={isTrue || !!fileURL} busy={isTrue && "Signing up…"}>Create account</Submit>
+        <button className="auth-link" type="button" onClick={()=>toggleMiniTab("user")}><ArrowLeft/>Back</button>
+    </form>;
 }

@@ -1,3 +1,4 @@
+import { challenge } from "../TwoFactor/login.js";
 import { isSignupEmail, signupEmailError } from "../../../shared/signupEmail.js";
 import {nanoid} from 'nanoid';
 import {v4 as uuid4} from 'uuid'
@@ -67,8 +68,13 @@ const NewOAuthAc = async (tokenData, connection = database) => {
 };
 
 async function OAuthLogin(req, res, { user_id }) {
-    const [[user]] = await database.execute("SELECT acStatus FROM users WHERE user_id = ?", [user_id]);
+    const [[user]] = await database.execute(`SELECT u.user_id,u.acStatus,u.password,u.email,t.enabled AS factorEnabled, SUBSTR(t.encrypted_secret,1,36) AS factor_id FROM users u
+        LEFT JOIN user_2fa t ON t.user_id=u.user_id AND t.enabled=1 WHERE u.user_id=?`, [user_id]);
     if (user?.acStatus !== 1) throw new Error("Account unavailable");
+    if (user.factorEnabled) {
+        await challenge(res,user);
+        return {twoFactorRequired:true};
+    }
     const { session_id } = await SaveThisSession(req, user_id);
     if (!session_id) throw new Error("Unable to create session");
     try {

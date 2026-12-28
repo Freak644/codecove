@@ -24,7 +24,11 @@ redis-server --port 0 --unixsocket "$work/redis.sock" --unixsocketperm 700 \
 redis_pid=$!
 for ((attempt=0; attempt<200; attempt++)); do
     if [[ -S "$work/redis.sock" ]] && grep -q 'ready for connections' "$work/mysql.log"; then
-        NOTIFICATION_TEST_DIR="$work" node scripts/notificationChecks.js
+        if [[ "${1:-}" == "--two-factor" ]]; then
+            NOTIFICATION_TEST_DIR="$work" node scripts/twoFactorChecks.js
+        else
+            NOTIFICATION_TEST_DIR="$work" node scripts/notificationChecks.js
+        fi
         exit 0
     fi
     sleep 0.1

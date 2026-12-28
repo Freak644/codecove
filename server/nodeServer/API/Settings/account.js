@@ -10,7 +10,8 @@ import { isSignupEmail, signupEmailError } from "../../../shared/signupEmail.js"
 export async function settings(req, res) {
     const {user_id, session_id} = req.authData;
     const [[user]] = await database.execute(
-        `SELECT u.name,u.username,u.avatar,u.email,u.password IS NOT NULL AS hasPassword,u.bio,d.location,d.website,
+        `SELECT u.name,u.username,u.avatar,u.email,u.password IS NOT NULL AS hasPassword,
+         EXISTS(SELECT 1 FROM user_2fa f WHERE f.user_id=u.user_id AND f.enabled=1) AS twoFactorEnabled,u.bio,d.location,d.website,
          c.audience,c.ghost,c.show_online,c.show_seen,c.name_color,c.bubble_color
          FROM users u LEFT JOIN profile_details d ON d.user_id=u.user_id
          LEFT JOIN chat_preferences c ON c.user_id=u.user_id WHERE u.user_id=?`, [user_id]);
@@ -20,9 +21,11 @@ export async function settings(req, res) {
         return res.json({user:{name,username,avatar,name_color,bubble_color}});
     }
     const [devices] = await database.execute(
-        `SELECT s.session_id,s.city,s.country,s.browser,s.os,s.device_type,s.created_at
+        `SELECT s.session_id,s.city,s.country,s.browser,s.os,s.device_type,s.created_at,c.expires_at<=? AS remembered
          FROM user_sessions s JOIN session_credentials c ON c.session_id=s.session_id
-         WHERE s.user_id=? AND s.revoked=0 AND c.expires_at>? ORDER BY s.created_at DESC`, [user_id,nowSeconds()]);
+         LEFT JOIN totp_returns r ON r.session_id=s.session_id
+         WHERE s.user_id=? AND s.revoked=0 AND (c.expires_at>? OR r.expires_at>?) ORDER BY s.created_at DESC`,
+        [nowSeconds(),user_id,nowSeconds(),nowSeconds()]);
     const [blocked] = await database.execute(
         `SELECT u.username,u.avatar,u.name FROM chat_blocks b JOIN users u ON u.user_id=b.blocked_id
          WHERE b.user_id=? ORDER BY b.created_at DESC`, [user_id]);
@@ -39,6 +42,7 @@ export async function changeEmail(req,res) {
         await withTransaction(database, async db => {
             await db.execute("UPDATE users SET email=? WHERE user_id=?", [newEmail,id]);
             await db.execute("DELETE FROM validationToken WHERE user_id=?", [id]);
+            await db.execute("DELETE FROM totp_returns WHERE user_id=?", [id]);
         });
     } catch (err) {
         if (err.code === "ER_DUP_ENTRY") return res.status(409).json({err:"That email is already in use."});
@@ -56,6 +60,7 @@ export async function endSession(req, res) {
     if (!device || device.session_id === session_id) return res.status(400).json({err:"Choose another active session."});
     await removeSessions(user_id,[device.session_id]);
     await database.execute("UPDATE user_sessions SET revoked=1, revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND session_id=?", [user_id,target]);
+    await database.execute("DELETE FROM totp_returns WHERE session_id=? AND user_id=?",[target,user_id]);
     getIO().in("session_"+device.session_id).disconnectSockets(true);
     res.json({ended:true});
 }

@@ -15,11 +15,12 @@ export default function Password({pramsData}) {
             if (password.length < 6) {
                 throw new Error("Too small");
             }
-            await axios.post("/myServer/auth/verifyPassword",{password},{
+            const {data} = await axios.post("/myServer/auth/verifyPassword",{password},{
                 "headers":{
                     "Content-Type":"application/json"
                 }
             })
+            if (data.twoFactorRequired) return window.location.assign("/");
             toast.success("Account Merged Succefully 🎉")
            
          } catch (error) {

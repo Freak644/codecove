@@ -84,7 +84,7 @@ myApp.use(imgRoutes);
 myApp.use("/email", browserState, emailRoute);
 myApp.use("/user", browserState, userRoutes);
 myApp.use("/auth", (req, res, next) => {
-    if (/^\/(checkAuth|refresh)\/?$/i.test(req.path)) return next();
+    if (/^\/(checkAuth|refresh|twoFactor(?:\/cancel)?)\/?$/i.test(req.path)) return next();
     browserState(req, res, next);
 }, authRoute);
 myApp.use("/readUser", readRoutes);

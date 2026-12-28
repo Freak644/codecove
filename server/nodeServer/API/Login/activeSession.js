@@ -1,3 +1,5 @@
+import { credentialStamp } from "../TwoFactor/crypto.js";
+import { clearFactorCookies, readReturn, remember, sendReturn } from "../TwoFactor/browser.js";
 import { browserDevice } from "./browserDevice.js";
 import { engine } from "../../Controllers/src/limits/runtime.js";
 import { database } from "../../Controllers/myConnectionFile.js";
@@ -14,21 +16,33 @@ function setAccess(res, access) {
     res.cookie("myAuthToken", access.cookie, { ...cookieOptions, maxAge: (access.claims.exp - nowSeconds()) * 1000 });
 }
 
-export async function issueSession(req, res, userId, sessionId) {
+export async function issueSession(req, res, userId, sessionId, proof) {
     const device = await browserDevice(req, res);
     const refresh = await newRefresh(sessionId);
     const expires = nowSeconds() + sessionSeconds;
-    const access = await withTransaction(database, async db => {
-        const [[session]] = await db.execute("SELECT s.user_id,s.revoked FROM user_sessions s JOIN users u ON u.user_id=s.user_id WHERE s.session_id=? AND u.acStatus=1 FOR UPDATE", [sessionId]);
+    const {access, grant} = await withTransaction(database, async db => {
+        const [[session]] = await db.execute(`SELECT s.user_id,s.revoked,u.email,u.password,t.enabled AS factorEnabled, SUBSTR(t.encrypted_secret,1,36) AS factor_id FROM user_sessions s JOIN users u ON u.user_id=s.user_id
+            LEFT JOIN user_2fa t ON t.user_id=u.user_id AND t.enabled=1 WHERE s.session_id=? AND u.acStatus=1 FOR UPDATE`, [sessionId]);
         if (!session || session.user_id !== userId || Number(session.revoked)) throw new Error("Session unavailable");
+        // Serialize changes to credentials and enrollment against every session issuer.
+        if (proof?.stamp && credentialStamp(session) !== proof.stamp) throw new Error("Account changed");
+        if (session.factorEnabled && (!proof?.verified || !proof.stamp)) throw new Error("Authenticator required");
+        if (proof?.previous) {
+            const current = await readReturn(db, req, true);
+            if (!current || current.session_id !== proof.previous.session_id || current.device_id !== device)
+                throw new Error("Browser authorization expired");
+        }
         await db.execute("INSERT INTO session_credentials(session_id,device_id,refresh_token_hash,expires_at) VALUES (?,?,?,?)",
             [sessionId, device, refresh.hash, expires]);
         const [[row]] = await db.execute(select, [sessionId]);
         const access = await signAccess(row);
+        const grant = session.factorEnabled ? await remember(db,userId,sessionId,device,proof.previous?.expires_at) : null;
         // Publish while the account and session locks still serialize revocation.
         await cacheSession(row, access, req.userIp, true);
-        return access;
+        return {access,grant};
     });
+    clearFactorCookies(req,res);
+    if (grant) sendReturn(res,grant);
     res.cookie("myRefreshToken", refresh.cookie, { ...cookieOptions, maxAge: sessionSeconds * 1000 });
     setAccess(res, access);
 }

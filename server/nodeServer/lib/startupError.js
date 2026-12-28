@@ -3,7 +3,6 @@
 export class StartupError extends Error {}
 
 export function startupFailure(stage, error) {
-    console.log(stage, error);
     const prefix = `Server startup failed during ${stage}.`;
     if (error instanceof StartupError) return prefix + " " + error.message;
     if (stage === "account block recovery" && error.code === "ER_NO_SUCH_TABLE") {

@@ -88,8 +88,9 @@ export const verifyPassword = async (rkv, rspo) => {
         
         const request = await NewOAuthAc(tokenData);
         if (request.err) return rspo.status(500).json({err:request.err});
-        await OAuthLogin(rkv, rspo, request);
+        const pending = await OAuthLogin(rkv, rspo, request);
         rspo.clearCookie("myMergeData");
+        if (pending?.twoFactorRequired) return rspo.status(202).json(pending);
         rspo.json({ pass: "Merged" });
     } catch (error) {
        

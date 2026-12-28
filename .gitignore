@@ -40,3 +40,5 @@ __pycache__/
 *.sw?
 
 
+*robots.txt
+*sitemap.xml

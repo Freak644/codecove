@@ -1,24 +1,13 @@
-import { lazy, Suspense } from "react";
+import { motion as Motion, useReducedMotion } from "framer-motion";
 import UserNameEl from "./Nameuser";
-import PasswordSkeleton from "./PasswordSkeleton";
-import CompAnim from "../../../assets/animations/compAnimation";
+import CpassEL from "./picPassEl";
 import { toggleMini } from "../../../lib/tabToggle";
 
-const CpassEL = lazy(() => import("./picPassEl"));
-
 export default function SginUp() {
-    const showPassword = toggleMini(state => state.isMiniTab.passDiv);
-    return (
-        <div className="underTaker">
-            <div className="baseSginComponent flex items-center justify-center p-2.5">
-                <CompAnim key={showPassword ? "passDiv" : "username"}>
-                    {showPassword ? (
-                        <Suspense fallback={<PasswordSkeleton />}>
-                            <CpassEL />
-                        </Suspense>
-                    ) : <UserNameEl />}
-                </CompAnim>
-            </div>
-        </div>
-    );
+    const finish = toggleMini(state => state.isMiniTab.passDiv);
+    const reduced = useReducedMotion();
+    return <Motion.div key={String(finish)} initial={reduced ? false : {opacity:0,x:finish ? 28 : -28}}
+        animate={{opacity:1,x:0}} transition={{duration:.35}}>
+        {finish ? <CpassEL/> : <UserNameEl/>}
+    </Motion.div>;
 }

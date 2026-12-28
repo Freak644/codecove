@@ -29,6 +29,12 @@ async function request(path, options) {
                         : "Chat service unavailable.",
         );
         error.status = response.status;
+        if (response.headers.get("cf-mitigated") === "challenge") {
+            error.chatBlock = "Cloudflare requires a browser check. Reload the site to continue.";
+        } else if (response.status === 403 && data?.detail === "Chat origin denied") {
+            error.chatBlock = "Chat is not configured for this site address. Contact the site administrator.";
+        }
+        if (error.chatBlock) error.message = error.chatBlock;
         throw error;
     }
     return data;
@@ -117,6 +123,7 @@ export function useRoom(id, revision, refresh, account) {
         return () => controller.abort();
     }, [id, revision, after, account]);
     const [registration, registered] = useState(null);
+    const [attempt, retryRegistration] = useState(0);
     const [tick, sync] = useState(0);
     const transport = useRef(null);
     const uid = account || detail?.me.uid;
@@ -124,6 +131,10 @@ export function useRoom(id, revision, refresh, account) {
     const device = registrationDone ? registration.device : null;
     const deviceError = registrationDone ? registration.error : "";
     const identity = device?.state === "active" ? device : null;
+    const retryDevice = registrationDone && registration.blocked ? () => {
+        registered(null);
+        retryRegistration(n => n + 1);
+    } : null;
     useEffect(() => {
         if (!uid) return;
         let ignore = false;
@@ -155,7 +166,13 @@ export function useRoom(id, revision, refresh, account) {
                     )
                         ? error.message
                         : "Chat encryption couldn’t load. Sending is disabled. Reload the page to try again.";
-                registered({ uid, error: reason });
+                registered({
+                    uid,
+                    error: error.chatBlock || (error.status === 403
+                        ? "Chat device registration was denied. Sending is disabled."
+                        : reason),
+                    blocked: Boolean(error.chatBlock),
+                });
             }
         }
         enroll();
@@ -163,7 +180,7 @@ export function useRoom(id, revision, refresh, account) {
             ignore = true;
             workerStopped?.removeEventListener("abort", encryptionStopped);
         };
-    }, [uid, refresh]);
+    }, [uid, refresh, attempt]);
     const current = !!detail && detail.room._id === id && detail.me.uid === uid;
     const active = current && detail.me.state === "active";
     const waiting = active && !detail.room.group && !detail.members.some((m) => m.uid === detail.me.peer);
@@ -221,7 +238,7 @@ export function useRoom(id, revision, refresh, account) {
     };
     useEffect(() => {
         // Choose the device or metadata subscription once, after enrollment settles.
-        if (!active || !registrationDone) return;
+        if (!active || !registrationDone || registration.blocked) return;
         let stopped = false,
             subscribed = false,
             socket,
@@ -291,7 +308,7 @@ export function useRoom(id, revision, refresh, account) {
             if (transport.current === socket) transport.current = null;
             if (socket.readyState === WebSocket.OPEN) socket.close();
         };
-    }, [active, id, refresh, identity, registrationDone, connection]);
+    }, [active, id, refresh, identity, registrationDone, registration?.blocked, connection]);
     function send(body) {
         if (!identity || identity.workerStopped.aborted) throw new Error("Chat encryption unavailable.");
         const ws = transport.current;
@@ -322,6 +339,6 @@ export function useRoom(id, revision, refresh, account) {
         current ? detail : null,
         problem,
         page,
-        { identity, device, deviceError, tick, send, revision: checkedRevision, devices },
+        { identity, device, deviceError, retryDevice, tick, send, revision: checkedRevision, devices },
     ];
 }

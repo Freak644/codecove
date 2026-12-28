@@ -30,6 +30,8 @@ async function startServer() {
         await import("./lib/ipReader.js");
         const { mailKeys } = await import("./Controllers/src/config/mailKeys.js");
         mailKeys();
+        const { factorKey } = await import("./API/TwoFactor/crypto.js");
+        factorKey();
         stage = "Redis connection";
         const { default: redis, connectRedis } = await import("./Controllers/src/config/redis.js");
         await connectRedis();

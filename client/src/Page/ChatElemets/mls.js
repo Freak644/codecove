@@ -7,6 +7,7 @@ const workerLifetime = new AbortController();
 export const workerStopped = workerLifetime.signal;
 let runtime,
     startup,
+    enrollment,
     account,
     queue = Promise.resolve();
 export function exclusive(fn) {
@@ -56,18 +57,6 @@ async function init(uid) {
     const self = await group("identity-" + device);
     if (!(await cc.conversationExists(self))) await tx((ctx) => ctx.createConversation(self, ref));
     const [{ thumbprint: thumb }] = await cc.getDeviceIdentities(self, [id]);
-    const { nonce, uid: subject } = await chat("devices/challenge");
-    requireValid(subject === uid);
-    const { x, y, kty, crv } = await exportJWK(pair.publicKey);
-    const token = await new SignJWT({ device, thumb })
-        .setSubject(uid)
-        .setAudience("echonexy-device")
-        .setJti(nonce)
-        .setIssuedAt()
-        .setExpirationTime("45s")
-        .setProtectedHeader({ alg: "ES256", jwk: { x, y, kty, crv } })
-        .sign(pair.privateKey);
-    const registration = await chat("devices", { token });
     async function replenish() {
         const { count } = await chat("devices/packages", { items: [] });
         if (count >= 6) return;
@@ -76,13 +65,6 @@ async function init(uid) {
             items.push(b64(await (await tx((c) => c.generateKeyPackage(ref))).serialize()));
         await chat("devices/packages", { items });
     }
-    if (registration.state === "active") {
-        await replenish();
-        setInterval(() => {
-            if (!document.hidden) exclusive(replenish).catch(() => {});
-        }, 3600000);
-    }
-
     async function verify(cid, members) {
         const ids = await cc.getClientIds(cid);
         const identities = await cc.getDeviceIdentities(cid, ids);
@@ -215,7 +197,28 @@ async function init(uid) {
         if (!cached?.seq) await local.remember(key, plain, expiry, row.seq, row.accepted_at);
         return content;
     }
-    return { uid, device, thumb, state: registration.state, encrypt, decrypt, trust, replenish };
+    // Keep one local keystore and tab lock. Each registration retry needs a fresh proof.
+    return async function register() {
+        const { nonce, uid: subject } = await chat("devices/challenge");
+        requireValid(subject === uid);
+        const { x, y, kty, crv } = await exportJWK(pair.publicKey);
+        const token = await new SignJWT({ device, thumb })
+            .setSubject(uid)
+            .setAudience("echonexy-device")
+            .setJti(nonce)
+            .setIssuedAt()
+            .setExpirationTime("45s")
+            .setProtectedHeader({ alg: "ES256", jwk: { x, y, kty, crv } })
+            .sign(pair.privateKey);
+        const registration = await chat("devices", { token });
+        if (registration.state === "active") {
+            await replenish();
+            setInterval(() => {
+                if (!document.hidden) exclusive(replenish).catch(() => {});
+            }, 3600000);
+        }
+        return { uid, device, thumb, state: registration.state, encrypt, decrypt, trust, replenish };
+    };
 }
 export function boot(uid) {
     if (account && account !== uid) throw Error("Reload chat after changing accounts");
@@ -231,5 +234,9 @@ export function boot(uid) {
             })
             .catch(reject);
     });
-    return startup;
+    enrollment ??= startup.then(register => register()).catch(error => {
+        if (error?.chatBlock) enrollment = undefined;
+        throw error;
+    });
+    return enrollment;
 }

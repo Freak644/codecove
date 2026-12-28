@@ -1,3 +1,4 @@
+import { clearFactorCookies } from "../TwoFactor/browser.js";
 import { removeSessions } from "./sessionStore.js";
 import { cookieOptions } from "./accessTokens.js";
 import { getIO } from '../../myServer.js';
@@ -39,6 +40,8 @@ export const loggedMeOut = async (rkv,rspo) => {
         await database.execute("UPDATE user_sessions SET revoked=?, revoked_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=?",
             [true,session_id,user_id]
         )
+        await database.execute("DELETE FROM totp_returns WHERE session_id=? AND user_id=?",[session_id,user_id]);
+        clearFactorCookies(rkv,rspo);
         rspo.clearCookie("myRefreshToken", cookieOptions);
         getIO().in(`session_${session_id}`).disconnectSockets(true);
         rspo.clearCookie("myAuthToken",{

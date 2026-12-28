@@ -1,3 +1,5 @@
+import { startSetup, finishSetup, cancelSetup } from "../../../API/TwoFactor/settings.js";
+import { validCode } from "../../../API/TwoFactor/crypto.js";
 import { notifications, markRead, cursor } from "../../../API/Notification/feed.js";
 import { chatDirectory } from "../../../API/Settings/chatDirectory.js";
 import { jsonBody, noBody, text, flag, identifier, optional, requireMultipart } from "../middleware/requestBody.js";
@@ -69,6 +71,10 @@ readRoutes.get("/chatDirectory", ...commonStack, Auth, userReadLimiter, chatDire
 
 const proof = {password: optional(text), otp: optional(text)};
 const verifiedWrite = [...commonStack, Auth, userWriteLimiter, verifyPasswordIpLimiter];
+writeRoutes.post("/twoFactor/start", ...verifiedWrite,
+    jsonBody({...proof,action:value => ["enable","disable"].includes(value)}), startSetup);
+writeRoutes.post("/twoFactor/finish", ...verifiedWrite, jsonBody({id:identifier,code:validCode}), finishSetup);
+writeRoutes.post("/twoFactor/cancel", ...commonStack, Auth, userWriteLimiter, jsonBody({id:identifier}), cancelSetup);
 writeRoutes.post("/settingsCode", ...commonStack, Auth, userWriteLimiter, EmailRateLimiter, jsonBody({newEmail:optional(text)}), sendCode);
 writeRoutes.patch("/email", ...verifiedWrite, jsonBody({...proof,newEmail:text,newCode:text}), changeEmail);
 writeRoutes.post("/endSession", ...verifiedWrite, jsonBody({...proof,session:identifier}), endSession);

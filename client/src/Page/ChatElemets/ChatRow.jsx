@@ -163,6 +163,10 @@ export default function ChatRow({
                                 ? "Accept the request in conversation details to start chatting."
                                 : room.channel.devices.notice ||
                                   "Draft only. Check device approval, membership and restrictions. AI collection is off."}
+                            {room.channel.retryDevice && (
+                                <button type="button" className="block mx-auto mt-2 underline"
+                                    onClick={room.channel.retryDevice}>Retry device registration</button>
+                            )}
                         </p>
                     )}
                     {room.timerEvent && <small>{room.timerEvent}</small>}

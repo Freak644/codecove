@@ -10,7 +10,7 @@ import jwt
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 from .enforcement import chat_request, configure, digest, network, restricted, verify_account, UNAVAILABLE
 from redis.exceptions import RedisError
 
@@ -45,16 +45,28 @@ async def watch_revocations(client, sessions, rooms):
             await asyncio.sleep(2)
 
 
-@asynccontextmanager
-async def auth_lifespan(app):
-    # Use a dedicated connection pool per worker, not per request.
-    key = os.environ['encryption_key']
+def auth_keys(env):
+    key = env.get("encryption_key", "")
+    secret = env.get("jwt_sec", "")
     if not re.fullmatch(r'[0-9a-fA-F]{64}', key):
         raise ValueError('Invalid encryption key')
-    app.state.auth_cipher = AESGCM(bytes.fromhex(key))
-    app.state.auth_secret = os.environ['jwt_sec']
-    if not app.state.auth_secret:
+    if not secret.strip():
         raise ValueError('Missing JWT secret')
+    if env.get("NODE_ENV") == "production" and len(secret.strip().encode()) < 32:
+        raise ValueError("JWT secret must be at least 32 bytes")
+    # Express-only secrets are optional here. Never require copying them into FastAPI.
+    other = [env.get(name) for name in ("SESSION_SECRET", "RATE_LIMIT_SECRET", "redis_sec", "pepper_sec")]
+    other.append(unquote(urlsplit(env.get("AUTH_REDIS_URL", "")).password or ""))
+    keys = {key.casefold(), secret.casefold()}
+    if len(keys) != 2 or any(value and value.casefold() in keys for value in other):
+        raise ValueError("Use independent authentication credentials")
+    return bytes.fromhex(key), secret
+
+
+@asynccontextmanager
+async def auth_lifespan(app):
+    key, app.state.auth_secret = auth_keys(os.environ)
+    app.state.auth_cipher = AESGCM(key)
     client = configure(app)
     app.state.send_limits = [int(os.getenv(k, default)) for k,default in (("CHAT_SPACING_MS",3000),("CHAT_REJECTIONS",20),("CHAT_WINDOW_SECONDS",60),("CHAT_PENALTY_SECONDS",3600))]
     if not all(1 <= n <= 86400000 for n in app.state.send_limits):
@@ -82,14 +94,32 @@ async def auth_lifespan(app):
     finally:
         await client.aclose()
 
-async def authenticate(app, cookie):
+def _open_cookie(app, cookie, purpose=None):
     if isinstance(cookie, str) and len(cookie) <= 8192:
         cookie = unquote(cookie)
     if not isinstance(cookie, str) or len(cookie)>8192 or not re.fullmatch(r'[0-9a-fA-F]{24}:(?:[0-9a-fA-F]{2})+:[0-9a-fA-F]{32}', cookie):
-        raise HTTPException(401, 'Invalid token')
+        raise ValueError("Invalid cookie")
+    iv, data, tag = map(bytes.fromhex, cookie.split(':'))
+    return app.state.auth_cipher.decrypt(iv, data+tag, purpose).decode()
+
+
+def require_login_browser(request, who):
+    """Check Node's browser label as well as the separate signed chat key proof."""
     try:
-        iv, data, tag = map(bytes.fromhex, cookie.split(':'))
-        token = app.state.auth_cipher.decrypt(iv, data+tag, None).decode()
+        token = _open_cookie(request.app, request.cookies.get("myDeviceToken"),
+                             b"echonexy:myDeviceToken:v1")
+        claims = jwt.decode(token, request.app.state.auth_secret, algorithms=["HS256"],
+                            issuer="echonexy-auth", audience="echonexy-device",
+                            options={"require": ["exp", "iat", "sub"]})
+        if claims["sub"] != who.device_id:
+            raise ValueError("Browser mismatch")
+    except Exception:
+        raise HTTPException(403, "Sign in again to verify this browser.") from None
+
+
+async def authenticate(app, cookie):
+    try:
+        token = _open_cookie(app, cookie)
         claims = jwt.decode(token, app.state.auth_secret, algorithms=['HS256'],
                             issuer='echonexy-auth', audience='echonexy-chat',
                             options={'require':['exp','iat','user_id','session_id','device_id']})

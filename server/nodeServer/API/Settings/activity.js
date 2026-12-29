@@ -33,7 +33,7 @@ export async function chatRecipient(req,res) {
             (SELECT MAX(last_seen_at) FROM user_sessions WHERE user_id=u.user_id) AS seen
          FROM users u LEFT JOIN chat_preferences c ON c.user_id=u.user_id
          WHERE u.username=? AND u.acStatus=1 AND u.user_id<>?
-         AND (COALESCE(c.audience,'everyone')='everyone' OR (c.audience='following' AND EXISTS
+         AND (COALESCE(c.audience,'everyone') IN ('everyone','requests') OR (c.audience='following' AND EXISTS
              (SELECT 1 FROM follows WHERE follower_id=u.user_id AND following_id=?)))
          AND NOT EXISTS (SELECT 1 FROM chat_blocks WHERE
              (user_id=? AND blocked_id=u.user_id) OR (user_id=u.user_id AND blocked_id=?))`,

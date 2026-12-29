@@ -26,6 +26,21 @@ class Roles(unittest.TestCase):
             "member_polls": False,
         }
 
+    def test_group_photo(self):
+        image = "a" * 7744
+        command = Change(version=1, action="avatar", value=image)
+        self.assertEqual(authorize(self.room, self.owner, self.owner, command, now()),
+                         ({"avatar_pixels": image}, {}))
+        for actor in (self.admin, self.user):
+            with self.assertRaises(HTTPException):
+                authorize(self.room, actor, actor, command, now())
+        with self.assertRaises(HTTPException):
+            authorize({"group":False}, self.owner, self.owner, command, now())
+        for invalid in ("https://example.test", "a"*7743, "!"*7744, True):
+            with self.assertRaises(HTTPException):
+                authorize(self.room, self.owner, self.owner,
+                          Change(version=1, action="avatar", value=invalid), now())
+
     def test_owner_is_immutable(self):
         for actor in (self.admin, self.owner):
             for action in ("ban", "mute", "remove", "admin", "demote"):

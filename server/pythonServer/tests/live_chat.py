@@ -46,8 +46,11 @@ async def request(
 
     def send():
         data = None if body is None else json.dumps(body).encode()
+        url = (f"http://127.0.0.1:{actor['chatPort']}" if actor.get("chatPort") else GATE) + path
+        if actor.get("testPort") and path.startswith("/myServer/"):
+            url = f"http://127.0.0.1:{actor['testPort']}" + path.removeprefix("/myServer")
         req = Request(
-            GATE + path,
+            url,
             data=data,
             headers={**headers, "Content-Type": "application/json"},
         )
@@ -115,15 +118,15 @@ async def accounts(db):
 
 async def closed(ws, seconds=4):
     try:
-        await asyncio.wait_for(ws.recv(), seconds)
-        raise AssertionError("Unexpected socket delivery")
+        frame = await asyncio.wait_for(ws.recv(), seconds)
+        raise AssertionError(f"Unexpected socket event: {json.loads(frame)['type']}")
     except ConnectionClosed:
         assert ws.close_code == 1008, ws.close_code
 
 
 def socket_for(user, short=False, origin=ORIGIN):
     return connect(
-        WS,
+        f"ws://127.0.0.1:{user['chatPort']}/api/chat/v1/live" if user.get("chatPort") else WS,
         origin=origin,
         additional_headers={
             "Cookie": "myAuthToken=" + user["short" if short else "cookie"]
@@ -140,11 +143,18 @@ async def exercise(db, a, b):
     assert (await request(a, "/myServer/readUser/chatDirectory?q=" + b["username"]))[
         "users"
     ][0]["user_id"] == b["uid"]
+    for sender, recipient, expected in [(a, b, False), (b, a, True)]:
+        grant = await request(sender, "/myServer/readUser/chatDirectory?recipient=" + recipient["username"])
+        raw = await myApp.state.auth_redis.getdel("chat:directory:" + sender["sid"] + ":" + grant["ticket"])
+        assert json.loads(raw)["direct"] is expected
+    print("Everyone and Requests produce distinct session-bound grants", flush=True)
     group = "test_" + key()[:15]
     body = {"title": "Integration check", "handle": group, "visibility": "private"}
     await request(a, api + "groups", body, 403, origin="https://untrusted.invalid")
     rid = (await request(a, api + "groups", body))["id"]
     path = api + "rooms/" + rid
+    # Both metadata and device subscriptions require a current room grant.
+    await request(a, path)
     async with socket_for(a, short=True) as ws:
         await ws.send(rid)
         assert json.loads(await asyncio.wait_for(ws.recv(), 3)) == {
@@ -176,6 +186,7 @@ async def exercise(db, a, b):
     )
     await request(a, path, {"action": "demote", "version": 4, "target": b["uid"]})
     await request(b, path, {"action": "timer", "version": 4, "value": 1}, 409)
+    await request(b, path)
     async with socket_for(b) as ws:
         await ws.send(rid)
         assert json.loads(await asyncio.wait_for(ws.recv(), 3)) == {
@@ -282,7 +293,7 @@ async def exercise(db, a, b):
         await process.communicate(
             json.dumps([{**a, "marker": marker, "rid": rid, "dm": dm}, b]).encode()
         )
-        assert process.returncode == 0
+        assert process.returncode == 0, process.returncode
         assert (
             await db.devices.count_documents(
                 {"uid": {"$in": [a["uid"], b["uid"]]}, "state": "active"}
@@ -324,6 +335,7 @@ async def exercise(db, a, b):
             flush=True,
         )
         assert await db.envelopes.count_documents({"room": {"$in": [rid, dm]}}) >= 6
+    await request(a, dp)
     async with socket_for(a) as ws:
         await ws.send(dm)
         assert json.loads(await asyncio.wait_for(ws.recv(), 3)) == {
@@ -335,6 +347,7 @@ async def exercise(db, a, b):
         await closed(ws)
     await request(a, api + "capabilities", status=401)
     await request(b, api + "capabilities")
+    await request(b, dp)
     async with socket_for(b) as ws:
         await ws.send(dm)
         assert json.loads(await asyncio.wait_for(ws.recv(), 3))["type"] == "ready"
@@ -355,9 +368,10 @@ async def main():
         "localhost",
         "127.0.0.1",
     )
+    isolated = os.getenv("CHAT_ISOLATED") == "1"
     with socket.socket() as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        sock.bind(("127.0.0.1", 3223))
+        sock.bind(("127.0.0.1", 0 if isolated else 3223))
         server = uvicorn.Server(
             uvicorn.Config(
                 myApp,
@@ -377,6 +391,9 @@ async def main():
                     await asyncio.sleep(0.05)
             db = myApp.state.chat_db
             async with accounts(db) as actors:
+                if isolated:
+                    for actor in actors:
+                        actor["chatPort"] = sock.getsockname()[1]
                 await exercise(db, *actors)
         finally:
             server.should_exit = True

@@ -10,6 +10,8 @@ from fastapi import HTTPException, Request
 from pydantic import Field
 from redis.exceptions import RedisError
 
+from src.security.chat_auth import require_login_browser
+
 from .envelopes import permitted
 from .policy import Input, require
 from .routes import ACCESS, router, social
@@ -34,7 +36,7 @@ async def device(db, who, s=None):
         {"uid": who.user_id, "session": session(who), "state": "active"}, session=s
     )
     if not row:
-        raise HTTPException(403, "Device approval required")
+        raise HTTPException(403, "Active encryption device required")
     return row
 
 
@@ -68,7 +70,7 @@ async def directory(auth=ACCESS):
     db, who = auth
     rows = (
         await db.devices.find(
-            {"uid": who.user_id}, {"_id": 0, "device": 1, "thumb": 1, "state": 1}
+            {"uid": who.user_id}, {"_id": 0, "device": 1, "thumb": 1, "state": 1, "origin": 1}
         )
         .limit(32)
         .to_list()
@@ -116,49 +118,44 @@ async def register(body: Proof, request: Request, auth=ACCESS):
     uid = who.user_id
 
     async def apply(s):
-        # A single writer chooses the first device, even for simultaneous registrations.
+        # Serialize enrollment and revocation for the account. Only the key
+        # that signed the session's one-use challenge may become active.
         await db.device_accounts.update_one(
             {"_id": uid}, {"$inc": {"revision": 1}}, upsert=True, session=s
         )
         selector = {"uid": uid, "device": info.device}
         existing = await db.devices.find_one(selector, session=s)
         if existing:
+            if existing["state"] == "revoked":
+                raise HTTPException(403, "This encryption device was revoked.")
             require(
-                existing["state"] != "revoked"
+                existing["state"] in ("pending", "active")
                 and existing["thumb"] == info.thumb
                 and existing["proof"] == public
             )
-            await db.devices.update_one(
-                selector, {"$set": {"session": session(who)}}, session=s
+        if not existing or existing["state"] == "pending":
+            require_login_browser(request, who)
+        binding = {"session": session(who), "origin": request.headers["origin"], "state": "active"}
+        if not existing or existing["session"] != binding["session"]:
+            bound = await db.devices.find_one(
+                {"uid": uid, "session": binding["session"]}, {"_id": 1}, session=s
             )
-            return existing["state"], []
-        bound = await db.devices.find_one(
-            {"uid": uid, "session": session(who)}, session=s
-        )
-        if bound:
-            raise HTTPException(
-                409,
-                "Browser storage changed. Sign in again to request device approval.",
+            if bound:
+                raise HTTPException(409, "Browser storage changed. Sign in again to link this browser.")
+        if existing:
+            await db.devices.update_one(selector, {"$set": binding}, session=s)
+            if existing["state"] == "active":
+                return []
+        else:
+            require(await db.devices.count_documents({"uid": uid}, session=s) < 32)
+            await db.devices.insert_one(
+                {**selector, **binding, "proof": public, "thumb": info.thumb, "created": now()},
+                session=s,
             )
-        count = await db.devices.count_documents({"uid": uid}, session=s)
-        require(count < 32)
-        state = "active" if count == 0 else "pending"
-        await db.devices.insert_one(
-            {
-                **selector,
-                "session": session(who),
-                "proof": public,
-                "thumb": info.thumb,
-                "state": state,
-                "created": now(),
-            },
-            session=s,
-        )
-        return state, await rotate(db, uid, s) if state == "active" else []
+        return await rotate(db, uid, s)
 
-    state, rooms = await transaction(db, apply)
-    await announce(request, rooms)
-    return {"state": state}
+    await announce(request, await transaction(db, apply))
+    return {"state": "active"}
 
 
 class Material(Input):
@@ -167,7 +164,7 @@ class Material(Input):
 
 
 class Control(Material):
-    action: Literal["approve", "revoke"]
+    action: Literal["revoke"]
 
 
 @router.post("/devices/control")
@@ -180,25 +177,19 @@ async def control(body: Control, request: Request, auth=ACCESS):
         )
         actor = await device(db, who, s)
         require(actor["device"] != body.device)
-        state = "active" if body.action == "approve" else "revoked"
-        query = {
-            "uid": who.user_id,
-            "device": body.device,
-            "thumb": body.thumb,
-            "state": "pending" if state == "active" else {"$ne": "revoked"},
-        }
         result = await db.devices.update_one(
-            query, {"$set": {"state": state}}, session=s
+            {"uid": who.user_id, "device": body.device, "thumb": body.thumb,
+             "state": {"$in": ["pending", "active"]}},
+            {"$set": {"state": "revoked"}}, session=s,
         )
         require(result.modified_count == 1, 409)
-        if state == "revoked":
-            await db.key_packages.delete_many(
-                {"uid": who.user_id, "device": body.device}, session=s
-            )
+        await db.key_packages.delete_many(
+            {"uid": who.user_id, "device": body.device}, session=s
+        )
         return await rotate(db, who.user_id, s)
 
     await announce(request, await transaction(db, apply))
-    return {"ok": True}
+    return {"ok": True, "device": body.device, "thumb": body.thumb, "state": "revoked"}
 
 
 class Packages(Input):

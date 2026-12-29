@@ -1,3 +1,4 @@
+import { GroupPicture } from "./GroupPhoto";
 import useMessages from "./useMessages";
 import { Poll, PollForm } from "./Poll";
 import { avatarSrc } from "../../utils/avatar";
@@ -23,7 +24,9 @@ export function Avatar({ item, online = false }) {
     const image = item.avatar !== failed && avatarSrc(item.avatar);
     return (
         <span className={"ch-avatar" + (item.group ? " ch-group-avatar" : "")}>
-            {image ? (
+            {item.group && /^[A-Za-z0-9+/]{7744}$/.test(item.avatar_pixels) ? (
+                <GroupPicture pixels={item.avatar_pixels}/>
+            ) : image ? (
                 <img src={image} onError={() => setFailed(item.avatar)} alt="" />
             ) : item.group ? (
                 <Hash />
@@ -77,7 +80,7 @@ export default function ChatRow({
             (room.me.role === "member" && room.member_polls));
     const picker = useRef(null);
     const attach = (file) => file && chat.send("attachment", file);
-    people = { ...people, me: { name: "You" } };
+    people = { ...people, me: { ...people[room.me.uid], name: "You" } };
     for (const m of messages) people[m.who] ??= { name: m.uid };
     const feed = useRef(null);
     const anchor = useRef(null);
@@ -162,7 +165,7 @@ export default function ChatRow({
                             {room.me.state === "pending"
                                 ? "Accept the request in conversation details to start chatting."
                                 : room.channel.devices.notice ||
-                                  "Draft only. Check device approval, membership and restrictions. AI collection is off."}
+                                  "Draft only. Check encryption, membership and restrictions. AI collection is off."}
                             {room.channel.retryDevice && (
                                 <button type="button" className="block mx-auto mt-2 underline"
                                     onClick={room.channel.retryDevice}>Retry device registration</button>
@@ -183,11 +186,11 @@ export default function ChatRow({
                                     (m.id === "plan" && highlight ? " ch-highlight" : "")
                                 }
                             >
-                                {m.who !== "me" && <Avatar item={people[m.who]} />}
+                                <Avatar item={people[m.who]} />
                                 <div className="ch-message-stack">
                                     <div className="ch-byline">
                                         <strong style={{ color: people[m.who].color }}>
-                                            {people[m.who].name}
+                                            {people[m.who].display || people[m.who].name}
                                         </strong>
                                         <time>{m.time}</time>
                                         {m.who === "me" && (

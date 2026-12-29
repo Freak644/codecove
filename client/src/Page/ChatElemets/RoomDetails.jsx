@@ -40,7 +40,7 @@ export default function RoomDetails({ room, people, onClose, run, page }) {
                     </div>
                 )}
                 {[
-                    ["members", "Members", Users, room.members.length],
+                    ...(room.group ? [["members", "Members", Users, room.members.length]] : []),
                     ["files", "Shared files", FileText, files.length],
                 ].map(([key, label, Icon, count]) => (
                     <section className="ch-detail-section" key={key}>

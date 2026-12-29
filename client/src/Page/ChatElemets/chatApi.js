@@ -31,6 +31,10 @@ async function request(path, options) {
         error.status = response.status;
         if (response.headers.get("cf-mitigated") === "challenge") {
             error.chatBlock = "Cloudflare requires a browser check. Reload the site to continue.";
+        } else if (response.status === 403 && [
+            "Sign in again to verify this browser.", "This encryption device was revoked.",
+        ].includes(data?.detail)) {
+            error.message = data.detail;
         } else if (response.status === 403 && data?.detail === "Chat origin denied") {
             error.chatBlock = "Chat is not configured for this site address. Contact the site administrator.";
         }
@@ -86,6 +90,23 @@ export async function chat(path, body, signal, grant) {
         body: JSON.stringify(body),
     });
     if (!body) checkChatResponse(path.split("?")[0], result);
+    if (result.profiles && !body) {
+        try {
+            const {users} = await request("/myServer/readUser/chatProfiles", {
+                signal, headers:{"X-Chat-Profiles":result.profiles},
+            });
+            result.profiles = Object.fromEntries(users.map(u => [u.user_id, {
+                avatar: /^\/myServer\/(avatar|Images)\//.test(u.avatar) ? u.avatar : null,
+                display: u.name || u.username,
+                handle: u.username,
+                color: /^#[a-f0-9]{6}$/i.test(u.name_color) ? u.name_color : "#c4b5fd",
+                bubble: /^#[a-f0-9]{6}$/i.test(u.bubble_color) ? u.bubble_color : "#513c94",
+            }]));
+        } catch (error) {
+            if (signal?.aborted) throw error;
+            result.profiles = {};
+        }
+    }
     return result;
 }
 
@@ -156,19 +177,23 @@ export function useRoom(id, revision, refresh, account) {
                 const { boot, exclusive } = mls;
                 const local = await boot(uid);
                 if (ignore || workerStopped.aborted) return;
+                if (local.state !== "active") {
+                    registered({uid, error:"Chat registration did not finish. Check the chat server version.", blocked:true});
+                    return;
+                }
                 registered({ uid, device: { ...local, exclusive, workerStopped } });
-                if (local.state === "active") refresh();
+                refresh();
             } catch (error) {
                 if (ignore || workerStopped?.aborted) return;
                 const reason =
-                    /^(Chat keys are in use|This browser lacks|Reload chat after|Browser storage changed)/.test(
+                    /^(Chat keys are in use|This browser lacks|Reload chat after|Browser storage changed|Sign in again to verify|This encryption device was revoked)/.test(
                         error?.message,
                     )
                         ? error.message
                         : "Chat encryption couldn’t load. Sending is disabled. Reload the page to try again.";
                 registered({
                     uid,
-                    error: error.chatBlock || (error.status === 403
+                    error: error.chatBlock || (error.status === 403 && reason !== error.message
                         ? "Chat device registration was denied. Sending is disabled."
                         : reason),
                     blocked: Boolean(error.chatBlock),
@@ -181,13 +206,51 @@ export function useRoom(id, revision, refresh, account) {
             workerStopped?.removeEventListener("abort", encryptionStopped);
         };
     }, [uid, refresh, attempt]);
+    const [directoryVersion, checkDevices] = useState(0);
+    const [deviceList, setDeviceList] = useState(null);
+    const epoch = detail?.room.epoch;
+    useEffect(() => {
+        if (!device || device.state === "revoked") return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        async function check() {
+            try {
+                const result = await chat("devices", undefined, signal);
+                if (signal.aborted) return;
+                const match = result.devices.find(d => d.device === device.device && d.thumb === device.thumb);
+                if (!match || result.uid !== uid) throw Error("Device registration changed. Reload chat.");
+                setDeviceList({ uid, items:result.devices });
+                if (match.state !== "active") {
+                    registered({uid, error:"This encryption device is no longer active. Sending is disabled."});
+                }
+            } catch (error) {
+                if (!signal.aborted) setDeviceList({uid, error:error.message});
+            }
+        }
+        const review = () => {
+            if (!document.hidden) checkDevices(n => n+1);
+        };
+        check();
+        document.addEventListener("visibilitychange", review);
+        return () => {
+            controller.abort();
+            document.removeEventListener("visibilitychange", review);
+        };
+    }, [device, uid, epoch, directoryVersion]);
+    const mine = deviceList?.uid === uid ? deviceList : null;
+    const reviewDevices = () => checkDevices(n => n+1);
     const current = !!detail && detail.room._id === id && detail.me.uid === uid;
     const active = current && detail.me.state === "active";
     const waiting = active && !detail.room.group && !detail.members.some((m) => m.uid === detail.me.peer);
-    const epoch = detail?.room.epoch;
     // Room details renew the social access grant. Device and history reads must follow that response.
     const checkedRevision = detail?.revision;
     const [directoryState, setDirectory] = useState(null);
+    // A change in active membership or linked devices always rotates the epoch.
+    const roster =
+        directoryState?.id === id && directoryState.uid === uid && directoryState.epoch === epoch
+            ? directoryState
+            : null;
+    const rosterReady = roster?.status === "ready";
     useEffect(() => {
         if (!active) {
             reauthorize.current = null;
@@ -202,7 +265,7 @@ export function useRoom(id, revision, refresh, account) {
             }
             return;
         }
-        if (waiting || identity.uid !== uid) return;
+        if (waiting || identity.uid !== uid || (rosterReady && !resuming)) return;
         const controller = new AbortController();
         const { signal } = controller;
         chat("rooms/" + id + "/devices", undefined, signal)
@@ -218,11 +281,7 @@ export function useRoom(id, revision, refresh, account) {
                 if (!signal.aborted) setDirectory({ id, uid, epoch, error: e.message });
             });
         return () => controller.abort();
-    }, [active, waiting, identity, uid, id, epoch, checkedRevision]);
-    const roster =
-        directoryState?.id === id && directoryState.uid === uid && directoryState.epoch === epoch
-            ? directoryState
-            : null;
+    }, [active, waiting, identity, uid, id, epoch, checkedRevision, rosterReady]);
     const status = waiting ? "awaiting_acceptance" : roster?.status;
     const notice =
         {
@@ -234,11 +293,11 @@ export function useRoom(id, revision, refresh, account) {
         waiting,
         ready: !!identity && !waiting && !!roster?.members?.length && (!status || status === "ready"),
         members: waiting || !identity ? [] : roster?.members || [],
-        notice: notice || deviceError,
+        notice: notice || deviceError || null,
     };
+    const subscription = active ? id : null;
     useEffect(() => {
-        // Choose the device or metadata subscription once, after enrollment settles.
-        if (!active || !registrationDone || registration.blocked) return;
+        if (!subscription || !registrationDone || registration.blocked) return;
         let stopped = false,
             subscribed = false,
             socket,
@@ -254,7 +313,7 @@ export function useRoom(id, revision, refresh, account) {
                     socket.close();
                     return;
                 }
-                socket.send(identity ? JSON.stringify({ v: 1, room: id, device: identity.device }) : id);
+                socket.send(identity ? JSON.stringify({ v: 1, room: subscription, device: identity.device }) : subscription);
             };
             socket.onmessage = (event) => {
                 if (stopped) return;
@@ -275,6 +334,7 @@ export function useRoom(id, revision, refresh, account) {
                     return;
                 }
                 if (data.type === "ready") {
+                    const reconnecting = subscribed || attempts > 0;
                     subscribed = true;
                     if (identity) {
                         socket.pending = new Map();
@@ -282,7 +342,7 @@ export function useRoom(id, revision, refresh, account) {
                     }
                     sync((n) => n + 1);
                     attempts = 0;
-                    refresh();
+                    if (reconnecting) refresh();
                 } else if (data.type === "invalidate" && data.v === 1) refresh();
             };
             socket.onclose = (event) => {
@@ -290,8 +350,8 @@ export function useRoom(id, revision, refresh, account) {
                 if (stopped) return;
                 if (event.code === 1008) {
                     // The handshake cookie can expire while the account session stays valid.
-                    // Reopen after a fresh room grant and, for encrypted sends, device approval.
-                    if (subscribed) reauthorize.current = id;
+                    // Reopen after a fresh room grant and, for encrypted sends, device registration.
+                    if (subscribed) reauthorize.current = subscription;
                     refresh();
                     return;
                 }
@@ -308,7 +368,7 @@ export function useRoom(id, revision, refresh, account) {
             if (transport.current === socket) transport.current = null;
             if (socket.readyState === WebSocket.OPEN) socket.close();
         };
-    }, [active, id, refresh, identity, registrationDone, registration?.blocked, connection]);
+    }, [subscription, refresh, identity, registrationDone, registration?.blocked, connection]);
     function send(body) {
         if (!identity || identity.workerStopped.aborted) throw new Error("Chat encryption unavailable.");
         const ws = transport.current;
@@ -339,6 +399,6 @@ export function useRoom(id, revision, refresh, account) {
         current ? detail : null,
         problem,
         page,
-        { identity, device, deviceError, retryDevice, tick, send, revision: checkedRevision, devices },
+        { identity, device, mine, reviewDevices, deviceError, retryDevice, tick, send, revision: checkedRevision, devices },
     ];
 }

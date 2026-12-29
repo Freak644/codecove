@@ -22,10 +22,11 @@ export async function chatDirectory(req, res) {
     const [rows] =
         q || recipient
             ? await database.execute(
-                  `SELECT u.user_id,u.username,u.name,u.avatar FROM users u
+                  `SELECT u.user_id,u.username,u.name,u.avatar,
+                  COALESCE(c.audience,'everyone')='requests' AS requires_request FROM users u
          LEFT JOIN chat_preferences c ON c.user_id=u.user_id
          WHERE u.acStatus=1 AND u.user_id<>? AND u.username > ? AND ${recipient ? "u.username=?" : "u.username LIKE ? ESCAPE '!'"}
-         AND (COALESCE(c.audience,'everyone')='everyone' OR (c.audience='following' AND EXISTS
+         AND (COALESCE(c.audience,'everyone') IN ('everyone','requests') OR (c.audience='following' AND EXISTS
              (SELECT 1 FROM follows WHERE follower_id=u.user_id AND following_id=?)))
          AND NOT EXISTS (SELECT 1 FROM chat_blocks WHERE
              (user_id=? AND blocked_id=u.user_id) OR (user_id=u.user_id AND blocked_id=?))
@@ -42,12 +43,32 @@ export async function chatDirectory(req, res) {
             me, revision,
             blocked: blocks.map((b) => b.id),
             peer: recipient ? rows[0] : null,
+            direct: Boolean(recipient && rows[0].requires_request === 0),
         }),
         { EX: 10 },
     );
     res.set("Cache-Control", "private, no-store").json({
         ticket,
-        users: rows.slice(0, 40),
+        users: rows.slice(0, 40).map(({user_id,username,name,avatar}) => ({user_id,username,name,avatar})),
         next: rows[40] ? rows[39].username : null,
     });
+}
+
+// A single bounded join per inbox/room page. The grant is session-bound and single use.
+export async function chatProfiles(req, res) {
+    const { user_id: uid, session_id: sid } = req.authData;
+    const ticket = req.get("X-Chat-Profiles");
+    if (!/^[a-f0-9]{32}$/.test(ticket || "")) return res.sendStatus(400);
+    const ids = JSON.parse(await redis.getDel("chat:profiles:" + sid + ":" + ticket));
+    if (!Array.isArray(ids) || !ids.length || ids.length > 42) return res.sendStatus(403);
+    const slots = ids.map(() => "?").join(",");
+    const [users] = await database.execute(
+        `SELECT u.user_id,u.username,u.name,u.avatar,c.name_color,c.bubble_color
+         FROM users u LEFT JOIN chat_preferences c ON c.user_id=u.user_id
+         WHERE u.acStatus=1 AND u.user_id IN (${slots})
+         AND NOT EXISTS (SELECT 1 FROM chat_blocks WHERE
+             (user_id=? AND blocked_id=u.user_id) OR (user_id=u.user_id AND blocked_id=?))`,
+        [...ids, uid, uid],
+    );
+    res.set("Cache-Control", "private, no-store").json({users});
 }

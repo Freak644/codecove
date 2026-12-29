@@ -67,6 +67,7 @@ class Change(Input):
         "reject",
         "tab",
         "settings",
+        "avatar",
         "timer",
         "images",
         "files",
@@ -133,6 +134,12 @@ def authorize(room, actor, target, change, at):
         require(type(value) is int and 0 <= value <= 168, 422)
         return {"timer": value}, {}
     require(room["group"])
+    if action == "avatar":
+        require(owner)
+        # 44 x 44 RGB with no headers or metadata, encoded without padding.
+        require(value is None or (isinstance(value, str) and
+                re.fullmatch(r"[a-zA-Z0-9+/]{7744}", value)), 422)
+        return {"avatar_pixels": value}, {}
     if action == "settings":
         require(owner and isinstance(value, Group))
         return value.model_dump(), {}

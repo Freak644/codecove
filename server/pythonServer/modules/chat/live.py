@@ -86,14 +86,14 @@ async def live(ws: WebSocket):
         if not re.fullmatch("[0-9a-f]{32}", rid):
             await ws.close(1008)
             return
-        if secure:
-            await social(ws.app, who.user_id, rid)
         listeners = state.sessions.setdefault(who.session_id, set())
         listeners.add(signal)
         state.live_checks[signal] = who
         rooms = state.room_events.setdefault(rid, set())
         rooms.add(event)
         await verify_session(ws.app, who)
+        # Even metadata-only invalidations reveal when a room is active.
+        await social(ws.app, who.user_id, rid)
         actor = await membership(state.chat_db, who.user_id, rid)
         if actor["state"] != "active":
             await ws.close(1008)
@@ -117,6 +117,10 @@ async def live(ws: WebSocket):
                 changed.cancel()
                 await asyncio.gather(changed, return_exceptions=True)
             pending.discard(changed)
+            # A timer can wake slightly before the JWT deadline on uvloop.
+            # An empty wait result isn't a room notification.
+            if not done:
+                continue
             if incoming in done:
                 if incoming.result()["type"] == "websocket.disconnect":
                     return
@@ -147,17 +151,11 @@ async def live(ws: WebSocket):
             action = "invalidate" if event.policy else "sync"
             event.policy = False
             await verify_session(ws.app, who)
-            try:
-                if secure:
-                    await device(state.chat_db, who)
-                    await social(ws.app, who.user_id, rid)
-                if (await membership(state.chat_db, who.user_id, rid))[
-                    "state"
-                ] != "active":
-                    raise HTTPException(403)
-            except HTTPException:
-                await ws.close(1008)
-                return
+            await social(ws.app, who.user_id, rid)
+            if secure:
+                await device(state.chat_db, who)
+            if (await membership(state.chat_db, who.user_id, rid))["state"] != "active":
+                raise HTTPException(403)
             await asyncio.wait_for(ws.send_json({"type": action, "v": 1}), 3)
             await asyncio.sleep(0.5)
     except (ValueError, ValidationError):

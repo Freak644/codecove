@@ -9,7 +9,7 @@ from src.config.settings import settings
 from src.security.chat_auth import check_auth
 
 from .policy import Change, Group, Input, change_room, require
-from .store import create, now, transaction
+from .store import create, key, now, transaction
 
 router = APIRouter(prefix="/v1")
 Cursor = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{0,64}$")]
@@ -26,7 +26,8 @@ async def capabilities(request: Request, identity=AUTH):
 async def access(request: Request, identity=AUTH):
     state = request.app.state
     if request.method != "GET":
-        require(request.headers.get("origin") in state.chat_origins)
+        if request.headers.get("origin") not in state.chat_origins:
+            raise HTTPException(403, "Chat origin denied")
         require(
             request.headers.get("content-type", "").split(";")[0] == "application/json",
             415,
@@ -52,6 +53,7 @@ async def context(request: Request, auth=ACCESS):
     require(raw)
     ctx = json.loads(raw)
     require(ctx["me"]["user_id"] == identity.user_id)
+    request.state.chat_session = identity.session_id
     return db, ctx
 
 
@@ -72,7 +74,7 @@ async def groups(
         "handle": {"$gt": after, "$gte": q, "$lt": q + "~"},
     }
     rows = (
-        await db.conversations.find(match, {"title": 1, "handle": 1, "version": 1})
+        await db.conversations.find(match, {"title": 1, "handle": 1, "version": 1, "avatar_pixels": 1})
         .sort("handle")
         .limit(40)
         .to_list()
@@ -101,8 +103,21 @@ async def direct(body: Input, auth=DIRECTORY):
     return {"id": await create(*auth, None, settings.CHAT_DEFAULT_HOURS)}
 
 
+async def profile_grant(request, ids):
+    # Give Node only the IDs authorized for this page, never a client-supplied list.
+    if not ids:
+        return None
+    ticket = key()
+    await request.app.state.auth_redis.set(
+        f"chat:profiles:{request.state.chat_session}:{ticket}",
+        json.dumps(sorted(ids)), ex=15,
+    )
+    return ticket
+
+
 @router.get("/inbox")
 async def inbox(
+    request: Request,
     after: Cursor = "",
     tab: Literal["General", "Primary", "Requests"] = "General",
     auth=DIRECTORY,
@@ -139,11 +154,14 @@ async def inbox(
                 "handle": r.get("handle") or m.get("handle"),
                 "group": r["group"],
                 "tab": m["tab"],
+                "peer": m.get("peer"),
+                "avatar_pixels": r.get("avatar_pixels"),
             }
         )
     return {
         "uid": ctx["me"]["user_id"],
         "items": items,
+        "profiles": await profile_grant(request, {m["peer"] for m in items if m["peer"]}),
         "next": rows[-1]["room"] if len(rows) == 40 else None,
     }
 
@@ -198,6 +216,8 @@ async def details(request: Request, rid: str, after: Cursor = "", auth=DIRECTORY
         "room": room,
         "me": actor,
         "members": members,
+        "profiles": await profile_grant(request, {m["uid"] for m in members} | {uid} |
+                                         ({actor["peer"]} if actor.get("peer") else set())),
         "timer_event": event,
         "next": members[-1]["uid"] if len(members) == 40 else None,
     }

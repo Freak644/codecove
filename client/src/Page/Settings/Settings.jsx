@@ -174,9 +174,15 @@ function Privacy({data:{user,blocked},confirm}) {
             <Consent/>
             <label>Who can message you
                 <select value={pref.audience} onChange={e=>set({...changes,audience:e.target.value})}>
-                    <option value="everyone">Everyone</option><option value="following">People I follow</option><option value="nobody">Nobody</option>
+                    <option value="everyone">Everyone</option><option value="requests">Message requests</option><option value="following">People I follow</option><option value="nobody">Nobody</option>
                 </select>
             </label>
+            <p>{{
+                everyone:"New conversations go straight to General.",
+                requests:"Approve new conversations in Requests before exchanging messages.",
+                following:"Only people you follow can start a conversation. They go straight to General.",
+                nobody:"No one can start a new conversation with you.",
+            }[pref.audience]} Existing conversations and invitations stay unchanged.</p>
             <div className="cc-list">
                 {toggle("ghost","Ghost mode","Hide both status indicators.",Ghost)}
                 {toggle("online","Show online status","Let others see when you’re connected.",MessageSquare)}

@@ -1,3 +1,4 @@
+import { GroupPhoto } from "./GroupPhoto";
 import { useState } from "react";
 import { explanation } from "./Consent";
 import "./manage.css";
@@ -181,8 +182,9 @@ export function Manage({ room, me, run }) {
                     <button>Set timer</button>
                 </form>
             )}
-            {owner && (
+            {owner && room.group && (
                 <>
+                    <GroupPhoto room={room} run={run}/>
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();

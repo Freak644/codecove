@@ -67,7 +67,7 @@ export async function endSession(req, res) {
 
 export async function preferences(req,res) {
     const {audience,ghost,online,seen,nameColor,bubbleColor} = req.body;
-    if (!["everyone","following","nobody"].includes(audience) || ![nameColor,bubbleColor].every(c => /^#[a-f0-9]{6}$/i.test(c))) {
+    if (!["everyone","requests","following","nobody"].includes(audience) || ![nameColor,bubbleColor].every(c => /^#[a-f0-9]{6}$/i.test(c))) {
         return res.status(400).json({err:"Check your chat settings."});
     }
     if (!await authorized(req,res)) return;

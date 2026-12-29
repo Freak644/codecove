@@ -1,42 +1,28 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { chat } from "./chatApi";
 
-export default function Devices({ room }) {
-    const [local, set] = useState(),
-        [mine, list] = useState([]),
-        [error, fail] = useState("");
-    const { members, ready, notice } = room.channel.devices;
-    const { device, deviceError } = room.channel;
-    async function refresh() {
-        if (!device) return;
-        try {
-            const { devices } = await chat("devices");
-            const state = devices.find((m) => m.device === device.device)?.state;
-            set({ ...device, state });
-            list(devices);
-            fail("");
-        } catch (e) {
-            fail(e.message || "Device unavailable");
-        }
-    }
-    useEffect(() => {
-        refresh();
-    }, [room.id, room.epoch, device]);
+export default function Devices({ room, channel = room.channel }) {
+    const [error, fail] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [status, setStatus] = useState("");
+    const { members, ready, notice } = channel.devices;
+    const { device:local, deviceError, mine, reviewDevices } = channel;
     if (deviceError) return <p role="status">{deviceError}</p>;
-    async function control({ device, thumb }, action) {
-        if (
-            !confirm(
-                action === "approve"
-                    ? "Have you compared this exact fingerprint on your other device?"
-                    : "Revoke this device and rotate room keys?",
-            )
-        )
-            return;
+    async function revoke({ device, thumb }) {
+        if (busy || !confirm("Revoke this device and rotate room keys?")) return;
+        setBusy(true);
+        fail("");
+        setStatus("");
         try {
-            await chat("devices/control", { device, thumb, action });
-            await refresh();
+            const result = await chat("devices/control", { device, thumb, action: "revoke" });
+            if (result.device !== device || result.thumb !== thumb || result.state !== "revoked")
+                throw Error("Couldn't confirm revocation. Check the device list below.");
+            setStatus("Device revoked.");
         } catch (e) {
             fail(e.message);
+        } finally {
+            setBusy(false);
+            reviewDevices();
         }
     }
     return (
@@ -44,30 +30,30 @@ export default function Devices({ room }) {
             className="ch-detail-section"
             style={{ overflowWrap: "anywhere" }}
             onToggle={(e) => {
-                if (e.currentTarget.open) refresh();
+                if (e.currentTarget.open) reviewDevices();
             }}
         >
-            <summary>Encryption devices · {local?.state || "Connecting"}</summary>
+            <summary>{room ? "Encryption devices" : "My encryption devices"} · {local?.state || "Connecting"}</summary>
             <p>
                 Compare these fingerprints in person or over a trusted call. Clearing site data loses keys.
-                Reload after approval.
+                Each site address has separate keys.
             </p>
             {error && <p role="alert">{error}</p>}
+            {status && <p role="status">{status}</p>}
             {notice && <p>{notice}</p>}
-            {mine.map((m) => (
+            {mine?.error && mine.error !== notice && <p role="alert">{mine.error}</p>}
+            <button type="button" disabled={busy} onClick={reviewDevices}>Check devices now</button>
+            {(mine?.items || []).map((m) => (
                 <p key={m.device}>
-                    {m.device === local?.device ? "This browser" : m.state} · {m.thumb}
+                    <strong>{m.device === local?.device ? "This browser" : m.state === "pending" ? "Hasn’t reopened chat" : m.state}</strong>
+                    {m.origin && <> · {m.origin}</>}
+                    <br/><code>{m.thumb}</code>
                     {m.device !== local?.device && m.state !== "revoked" && local?.state === "active" && (
-                        <>
-                            {m.state === "pending" && (
-                                <button onClick={() => control(m, "approve")}>Approve</button>
-                            )}
-                            <button onClick={() => control(m, "revoke")}>Revoke</button>
-                        </>
+                        <button type="button" disabled={busy} onClick={() => revoke(m)}>Revoke</button>
                     )}
                 </p>
             ))}
-            {ready && local?.state === "active" && (!room.group || room.me.role === "owner") && (
+            {room && ready && local?.state === "active" && (!room.group || room.me.role === "owner") && (
                 <button
                     onClick={async () => {
                         if (!confirm("Start a fresh encryption epoch? Open polls will close.")) return;
@@ -81,12 +67,12 @@ export default function Devices({ room }) {
                     Refresh encryption keys
                 </button>
             )}
-            {members.map((m) => (
+            {room && members.map((m) => (
                 <p key={m.thumb}>
                     {room.names[m.uid] || m.uid} · {m.thumb}
                 </p>
             ))}
-            {ready && local?.state === "active" && (
+            {room && ready && local?.state === "active" && (
                 <button
                     onClick={async () => {
                         try {

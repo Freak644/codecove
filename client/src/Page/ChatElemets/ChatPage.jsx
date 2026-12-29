@@ -8,6 +8,7 @@ import { GroupForm } from "./Manage";
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, MessagesSquare, Search, X } from "lucide-react";
 import ChatRow, { Avatar } from "./ChatRow";
+import Devices from "./Devices";
 import RoomDetails from "./RoomDetails";
 
 import { readWallpaper } from "./wallpaper";
@@ -26,7 +27,19 @@ function Conversations({ to, group }) {
     const [rooms, list] = useState([]);
     const [error, fail] = useState("");
     const [revision, bump] = useState(0);
-    const refresh = useCallback(() => bump((n) => n + 1), []);
+    // A mutation and its live invalidation often arrive together.
+    const queued = useRef(null);
+    const refresh = useCallback(() => {
+        if (queued.current !== null) return;
+        queued.current = setTimeout(() => {
+            queued.current = null;
+            bump(n => n + 1);
+        }, 60);
+    }, []);
+    useEffect(() => () => {
+        clearTimeout(queued.current);
+        queued.current = null;
+    }, []);
     const [selected, select] = useState("");
     const [query, setQuery] = useState(group || to || "");
     const [filter, filterBy] = useState(group ? "Groups" : to ? "Users" : "All");
@@ -46,7 +59,8 @@ function Conversations({ to, group }) {
     const search = useRef(null);
     const asideContainer = useRef(null);
     const [presence, show] = useState(null);
-    const peer = data?.me.handle;
+    const peerProfile = data?.profiles?.[data.me.peer];
+    const peer = peerProfile?.handle || data?.me.handle;
     useEffect(() => {
         if (!peer) return;
         const controller = new AbortController();
@@ -68,12 +82,12 @@ function Conversations({ to, group }) {
         me: data.me,
         next: data.next,
         members: data.members.map((m) => m.uid),
-        name: data.room.title || data.me.handle,
+        name: data.room.title || peer || data.me.handle,
         timerEvent: data.timer_event
             ? " Timer updated " + new Date(data.timer_event.at).toLocaleString()
             : "",
         online: current?.online,
-        avatar: current?.avatar?.startsWith("/") && !current.avatar.startsWith("//") ? current.avatar : null,
+        avatar: peerProfile?.avatar || (/^\/myServer\/(avatar|Images)\//.test(current?.avatar) ? current.avatar : null),
         summary:
             (current?.online
                 ? "Online · "
@@ -89,7 +103,7 @@ function Conversations({ to, group }) {
                     : " · Group sharing off"
                 : ""),
     };
-    const people = Object.fromEntries((data?.members || []).map((m) => [m.uid, m]));
+    const people = Object.fromEntries((data?.members || []).map((m) => [m.uid, {...m, ...data.profiles?.[m.uid]}]));
     const filtered = rooms.filter((r) => r.tab === tab);
     useEffect(() => {
         if (!account || restored.current) return;
@@ -116,7 +130,10 @@ function Conversations({ to, group }) {
             .then((result) => {
                 if (controller.signal.aborted) return;
                 setInboxError("");
-                list(result.items);
+                list(result.items.map(r => {
+                    const profile = result.profiles?.[r.peer];
+                    return profile ? {...r, avatar:profile.avatar, handle:profile.handle, name:profile.display} : r;
+                }));
                 setAccount(result.uid);
                 more(result.next);
             })
@@ -156,7 +173,6 @@ function Conversations({ to, group }) {
         setDetails(null);
         setMobileThread(true);
         fail("");
-        refresh();
     }
     async function act(fn) {
         fail("");
@@ -189,7 +205,7 @@ function Conversations({ to, group }) {
         }
     }, [to, group]);
     function run(action, value, target) {
-        act(async () => {
+        return act(async () => {
             const invite = action === "invite";
             const grant = invite
                 ? await directory({ recipient: value.trim().replace(/^@/, "").toLowerCase() })
@@ -240,6 +256,11 @@ function Conversations({ to, group }) {
                         </span>
                         <h1>Messages</h1>
                     </div>
+                    {channel.device && (
+                        <div className="ch-device-list my-scroll-visible">
+                            <Devices channel={channel}/>
+                        </div>
+                    )}
                     <label className="ch-search">
                         <Search size={16} />
                         <input

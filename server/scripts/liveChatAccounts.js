@@ -73,24 +73,37 @@ try {
             username,
             username + "@example.invalid",
         ]);
+        if (i === 1) await admin.execute("INSERT INTO chat_preferences(user_id,audience,name_color,bubble_color) VALUES (?, 'requests','#6ee7b7','#166350')", [uid]);
         await admin.execute("INSERT INTO user_sessions(user_id,session_id) VALUES (?,?)", [uid, sid]);
         await issueSession(
             { body: {}, userIp: "127.0.0.1" },
             {
                 cookie(name, value) {
                     if (name === "myAuthToken") actor.cookie = encodeURIComponent(value);
+                    if (name === "myDeviceToken") actor.browserCookie = encodeURIComponent(value);
                     if (name === "myRefreshToken") actor.refreshCookie = encodeURIComponent(value);
                 },
             },
             uid,
             sid,
         );
-        if(i===0){
-            actor.otherSid=nanoid();
-            await admin.execute("INSERT INTO user_sessions(user_id,session_id) VALUES (?,?)",[uid,actor.otherSid]);
-            await issueSession({body:{},userIp:"127.0.0.1"},
-                {cookie(name,value){if(name==="myAuthToken")actor.otherCookie=encodeURIComponent(value)}},uid,actor.otherSid);
+        async function browserLogin() {
+            const sessionId = nanoid();
+            const credentials = { sid: sessionId };
+            await admin.execute("INSERT INTO user_sessions(user_id,session_id) VALUES (?,?)", [uid, sessionId]);
+            await issueSession({ body: {}, userIp: "127.0.0.1" }, {
+                cookie(name, value, options) {
+                    if (name === "myAuthToken") credentials.cookie = encodeURIComponent(value);
+                    if (name === "myDeviceToken") {
+                        assert(options.httpOnly && options.secure && options.sameSite === "strict");
+                        credentials.browserCookie = encodeURIComponent(value);
+                    }
+                },
+            }, uid, sessionId);
+            return credentials;
         }
+        actor.other = await browserLogin();
+        actor.fresh = await browserLogin();
         const { claims } = await verifyAccess(decodeURIComponent(actor.cookie), api);
         actor.short = encodeURIComponent(
             (await signAccess({ ...claims, expires_at: nowSeconds() + 7 })).cookie,
@@ -104,7 +117,9 @@ try {
     http?.closeAllConnections();
     if (redis?.isReady) {
         for (const actor of actors) {
-            if(actor.otherSid)await redis.del("auth:session:"+actor.otherSid);
+            for (const login of [actor.other, actor.fresh]) {
+                if (login) await redis.del("auth:session:" + login.sid);
+            }
             await redis.del(["auth:session:" + actor.sid, "auth:user:" + actor.uid + ":sessions"]);
         }
     }

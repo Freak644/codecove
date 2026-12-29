@@ -1,7 +1,7 @@
 import { startSetup, finishSetup, cancelSetup } from "../../../API/TwoFactor/settings.js";
 import { validCode } from "../../../API/TwoFactor/crypto.js";
 import { notifications, markRead, cursor } from "../../../API/Notification/feed.js";
-import { chatDirectory } from "../../../API/Settings/chatDirectory.js";
+import { chatDirectory, chatProfiles } from "../../../API/Settings/chatDirectory.js";
 import { jsonBody, noBody, text, flag, identifier, optional, requireMultipart } from "../middleware/requestBody.js";
 import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
@@ -67,6 +67,7 @@ writeRoutes.post("/notifications/read", ...commonStack, Auth, userWriteLimiter,
 readRoutes.get("/settings", ...commonStack, Auth, userReadLimiter, settings);
 readRoutes.get("/activity", ...commonStack, Auth, userReadLimiter, activity);
 readRoutes.get("/chatRecipient", ...commonStack, Auth, userReadLimiter, chatRecipient);
+readRoutes.get("/chatProfiles", ...commonStack, Auth, userReadLimiter, chatProfiles);
 readRoutes.get("/chatDirectory", ...commonStack, Auth, userReadLimiter, chatDirectory);
 
 const proof = {password: optional(text), otp: optional(text)};

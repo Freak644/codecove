@@ -105,7 +105,9 @@ async def create(db, ctx, group, hours):
         doc["pair"] = ":".join(sorted([uid, peer["user_id"]]))
         rows = [
             member(rid, me, tab="Primary"),
-            member(rid, peer, state="pending", tab="Requests"),
+            # Only the one-use Node directory grant can authorize direct delivery.
+            member(rid, peer) if ctx.get("direct") is True
+            else member(rid, peer, state="pending", tab="Requests"),
         ]
         for row, other in zip(rows, [peer, me]):
             row.update(peer=other["user_id"], handle=other["username"])

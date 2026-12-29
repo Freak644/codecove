@@ -1,15 +1,21 @@
 """Run through tests/chat.sh with disposable loopback ports only."""
 
 import asyncio
+import json
 import os
+import secrets
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, time
 from types import SimpleNamespace
 
+import jwt
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import HTTPException
 from pymongo import AsyncMongoClient
 from redis.asyncio import Redis
 
+from modules.chat.devices import Proof, challenge, register
 from modules.chat.policy import Change, Group, change_room
 from modules.chat.routes import Consent, groups, save_consent
 from modules.chat.store import create, indexes
@@ -17,6 +23,56 @@ from modules.chat.store import create, indexes
 
 def user(name):
     return {"me": {"user_id": name, "username": name}, "peer": None, "blocked": []}
+
+
+async def check_enrollment(db, cache):
+    # Reproduce a browser left pending by a previous release. Exercise the
+    # legacy record with a login cookie issued well over ten minutes ago.
+    who = SimpleNamespace(session_id=secrets.token_hex(12), user_id="returning", device_id="browser")
+    state = SimpleNamespace(auth_redis=cache, auth_secret=secrets.token_hex(32),
+                            auth_cipher=AESGCM(secrets.token_bytes(32)))
+    now = int(time())
+    label = jwt.encode({"sub": who.device_id, "iss": "echonexy-auth", "aud": "echonexy-device",
+                        "iat": now - 3600, "exp": now + 86400}, state.auth_secret, algorithm="HS256")
+    iv = secrets.token_bytes(12)
+    data = state.auth_cipher.encrypt(iv, label.encode(), b"echonexy:myDeviceToken:v1")
+    cookie = ":".join(x.hex() for x in (iv, data[:-16], data[-16:]))
+    req = SimpleNamespace(app=SimpleNamespace(state=state), headers={"origin": "https://client.test"},
+                          cookies={"myDeviceToken": cookie})
+    private = ec.generate_private_key(ec.SECP256R1())
+    public = json.loads(jwt.algorithms.ECAlgorithm.to_jwk(private.public_key()))
+    thumb = secrets.token_urlsafe(32)
+    await db.devices.insert_many([
+        {"uid": who.user_id, "session": "old", "device": "abc", "thumb": thumb,
+         "proof": public, "state": "pending"},
+        {"uid": who.user_id, "session": "another", "device": "def", "thumb": secrets.token_urlsafe(32),
+         "state": "pending"},
+    ])
+    rid = await create(db, user(who.user_id), Group(title="Return", handle="returning", visibility="private"), 24)
+
+    async def proof(fingerprint=thumb):
+        nonce = (await challenge(req, (db, who)))["nonce"]
+        claims = {"sub": who.user_id, "aud": "echonexy-device", "iat": now, "exp": now+45,
+                  "device": "abc", "thumb": fingerprint, "jti": nonce}
+        return Proof(token=jwt.encode(claims, private, algorithm="ES256", headers={"jwk": public}))
+
+    async def denied(body):
+        try:
+            await register(body, req, (db, who))
+        except HTTPException as exc:
+            assert exc.status_code == 403
+        else:
+            raise AssertionError("Invalid registration accepted")
+
+    await denied(await proof(secrets.token_urlsafe(32)))
+    before = (await db.conversations.find_one({"_id": rid}))["epoch"]
+    signed = await proof()
+    assert (await register(signed, req, (db, who)))["state"] == "active"
+    await denied(signed)
+    assert (await register(await proof(), req, (db, who)))["state"] == "active"
+    assert (await db.conversations.find_one({"_id": rid}))["epoch"] == before + 1
+    assert (await db.devices.find_one({"device": "def"}))["state"] == "pending"
+    print("Legacy pending browser activated once, replay and mismatched fingerprint rejected")
 
 
 async def main():
@@ -35,6 +91,8 @@ async def main():
         db = client.chat_test
         await indexes(db)
         await indexes(db)
+        async with Redis(port=rp, decode_responses=True) as session_cache:
+            await check_enrollment(db, session_cache)
         owner, b, c = map(user, ["creator", "second", "third"])
         group = Group(title="Same", handle="@Example", visibility="public")
         results = await asyncio.gather(
@@ -49,6 +107,12 @@ async def main():
         pair = {**owner, "peer": b["me"]}
         ids = await asyncio.gather(*(create(db, pair, None, 24) for _ in range(5)))
         assert len(set(ids)) == 1
+        assert await db.memberships.find_one({"room":ids[0],"uid":"second","state":"pending","tab":"Requests"})
+        # Changing a preference must not auto-accept an existing request.
+        assert await create(db, {**pair, "direct": True}, None, 24) == ids[0]
+        assert await db.memberships.find_one({"room":ids[0],"uid":"second","state":"pending"})
+        direct = await create(db, {**owner, "peer":c["me"], "direct":True}, None, 24)
+        assert await db.memberships.find_one({"room":direct,"uid":"third","state":"active","tab":"General"})
         assert len((await groups(auth=(db, b)))["items"]) == 1
         assert not (await groups(auth=(db, {**b, "blocked": ["creator"]})))["items"]
 

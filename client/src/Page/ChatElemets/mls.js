@@ -197,6 +197,14 @@ async function init(uid) {
         if (!cached?.seq) await local.remember(key, plain, expiry, row.seq, row.accepted_at);
         return content;
     }
+    let refreshTimer;
+    async function activate() {
+        if (refreshTimer) return;
+        await replenish();
+        refreshTimer = setInterval(() => {
+            if (!document.hidden) exclusive(replenish).catch(() => {});
+        }, 3600000);
+    }
     // Keep one local keystore and tab lock. Each registration retry needs a fresh proof.
     return async function register() {
         const { nonce, uid: subject } = await chat("devices/challenge");
@@ -211,13 +219,8 @@ async function init(uid) {
             .setProtectedHeader({ alg: "ES256", jwk: { x, y, kty, crv } })
             .sign(pair.privateKey);
         const registration = await chat("devices", { token });
-        if (registration.state === "active") {
-            await replenish();
-            setInterval(() => {
-                if (!document.hidden) exclusive(replenish).catch(() => {});
-            }, 3600000);
-        }
-        return { uid, device, thumb, state: registration.state, encrypt, decrypt, trust, replenish };
+        if (registration.state === "active") await activate();
+        return { uid, device, thumb, state: registration.state, encrypt, decrypt, trust, replenish, activate };
     };
 }
 export function boot(uid) {
@@ -234,9 +237,10 @@ export function boot(uid) {
             })
             .catch(reject);
     });
-    enrollment ??= startup.then(register => register()).catch(error => {
-        if (error?.chatBlock) enrollment = undefined;
-        throw error;
+    // Only coalesce concurrent callers. A later mount may have a different
+    // login session, a restored keystore, or a revoked device.
+    enrollment ??= startup.then(register => exclusive(register)).finally(() => {
+        enrollment = undefined;
     });
     return enrollment;
 }

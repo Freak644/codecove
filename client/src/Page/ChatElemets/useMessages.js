@@ -103,7 +103,10 @@ export default function useMessages(room) {
         }
     }
     useEffect(() => {
-        sync();
+        if (!active) return;
+        // Coalesce adjacent socket and policy notifications into one cursor read.
+        const timer = setTimeout(() => sync(), 60);
+        return () => clearTimeout(timer);
     }, [active, tick, revision]);
     useEffect(() => {
         const timer = setInterval(

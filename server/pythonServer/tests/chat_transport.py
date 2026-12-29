@@ -247,6 +247,7 @@ async def exercise_transport(db, cache, port):
             await change_room(
                 db, viewer, rid, Change(action="join", version=public["version"])
             )
+            await call(path)
             async with connect(
                 "ws://" + address + "live",
                 origin=origin,

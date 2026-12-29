@@ -6,6 +6,7 @@ import os
 
 from fastapi.responses import JSONResponse
 from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
 from src.security.enforcement import UNAVAILABLE
 
 from fastapi import FastAPI, HTTPException
@@ -26,15 +27,29 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+production = os.getenv("NODE_ENV") == "production"
 
 myApp = FastAPI(
     title = "EchoNexy Python Server",
     description = "EchoNexy asynchronous python backend",
     
     version="1.0.0",
+    docs_url=None if production else "/docs",
+    redoc_url=None if production else "/redoc",
+    openapi_url=None if production else "/openapi.json",
     
     lifespan=lifespan
 )
+
+@myApp.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    # Validation details may contain the original body, values or user-supplied keys.
+    return JSONResponse(
+        {"detail": "Invalid request data."},
+        status_code=422,
+        headers={"Cache-Control": "private, no-store"},
+    )
+
 
 @myApp.exception_handler(RedisError)
 @myApp.exception_handler(PyMongoError)
@@ -93,11 +108,10 @@ async def database_health():
                 detail="MongoDB is unavailable"
             );
         
-        return {
-            "success":True,
-            "database":db.name,
-            "status":"Connected"
-        }
+        result = {"success": True, "status": "Connected"}
+        if not production:
+            result["database"] = db.name
+        return result
     
     except (PyMongoError, RuntimeError):
         logger.exception("MongoDB health check Failed")

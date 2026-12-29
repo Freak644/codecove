@@ -1,10 +1,11 @@
+import {Sparkles} from "lucide-react";
 import { useEffect, useState } from "react";
 import { chat } from "./chatApi";
 
 export const explanation =
     "Collection is disabled. When available, only new, non-disappearing text you author could be shared separately after redaction, with everyone’s consent and group permission. Switching off cancels pending contributions. It cannot undo completed model training. History stays unchanged.";
 
-export default function Consent() {
+export default function Consent({compact=false}) {
     const [choice, set] = useState();
     const [error, fail] = useState("");
     const [busy, wait] = useState(false);
@@ -29,6 +30,16 @@ export default function Consent() {
             wait(false);
         }
     }
+    if (compact) return <>
+        <label className="ch-action" title={explanation}>
+            <Sparkles/> AI collection
+            <input aria-label="Share future messages for EchoNexy AI training" role="switch"
+                type="checkbox" disabled={!choice || busy} checked={choice?.enabled ?? false}
+                onChange={e=>update(e.target.checked)}/>
+        </label>
+        {choice?.enabled && <small>Preference saved. Collection is disabled.</small>}
+        {error && <p role="alert">{error}</p>}
+    </>;
     return (
         <div>
             <label>

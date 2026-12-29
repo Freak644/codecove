@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { nanoid } from "nanoid";
 import mysql from "mysql2/promise";
+import { hashPassword } from "../nodeServer/API/Secure/passwords.js";
 import { loadApp } from "./sessionChecks.js";
 
 assert.equal(process.env.CHAT_LIVE_TEST, "loopback");
@@ -73,6 +74,10 @@ try {
             username,
             username + "@example.invalid",
         ]);
+        if (i === 0) {
+            actor.password = randomUUID();
+            await admin.execute("UPDATE users SET password=? WHERE user_id=?", [await hashPassword(actor.password),uid]);
+        }
         if (i === 1) await admin.execute("INSERT INTO chat_preferences(user_id,audience,name_color,bubble_color) VALUES (?, 'requests','#6ee7b7','#166350')", [uid]);
         await admin.execute("INSERT INTO user_sessions(user_id,session_id) VALUES (?,?)", [uid, sid]);
         await issueSession(
@@ -93,6 +98,7 @@ try {
             await admin.execute("INSERT INTO user_sessions(user_id,session_id) VALUES (?,?)", [uid, sessionId]);
             await issueSession({ body: {}, userIp: "127.0.0.1" }, {
                 cookie(name, value, options) {
+                    if (name === "myRefreshToken") credentials.refreshCookie = encodeURIComponent(value);
                     if (name === "myAuthToken") credentials.cookie = encodeURIComponent(value);
                     if (name === "myDeviceToken") {
                         assert(options.httpOnly && options.secure && options.sameSite === "strict");
@@ -120,7 +126,13 @@ try {
             for (const login of [actor.other, actor.fresh]) {
                 if (login) await redis.del("auth:session:" + login.sid);
             }
-            await redis.del(["auth:session:" + actor.sid, "auth:user:" + actor.uid + ":sessions"]);
+            await redis.del([
+                "auth:session:" + actor.sid,
+                "auth:user:" + actor.uid + ":sessions",
+                "chat:inbox:" + actor.uid,
+                "chat:activity:" + actor.uid,
+                "chat:revision:" + actor.uid,
+            ]);
         }
     }
     if (redis?.isOpen) redis.destroy();

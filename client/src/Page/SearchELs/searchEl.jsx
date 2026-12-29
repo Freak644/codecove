@@ -2,12 +2,11 @@ import { sessionFetch } from "../../lib/session.js";
 import React, { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-toastify';
 import ShowUser from './showUsers';
-import { GradientSVG } from '../../utils/getSVG';
-import { CodeBlockI } from '../../utils/SVG/menuSVG';
-export default function SearchEl({inputClass='', iconClass=''}) {
+import {Search} from "lucide-react";
+export default function SearchEl() {
     const [username,setUsername] = useState("");
     const [cache,setCache] = useState([]);
-    const [history,setHistory] = useState(JSON.parse(localStorage.getItem("history")) || []);
+    const [history,setHistory] = useState(()=>{try{const items=JSON.parse(localStorage.getItem("history"));return Array.isArray(items)?items:[];}catch{return [];}});
     const [indecator,setIndecator] = useState(false);
 
     const containerRef = useRef();
@@ -49,11 +48,10 @@ export default function SearchEl({inputClass='', iconClass=''}) {
     },[])
 
     return(
-            <div className='p-1 relative' ref={containerRef}>
-                <input onBlur={()=>{setUsername("")}} onFocus={()=>setIndecator(true)} type="text" value={username} onChange={(evnt)=>setUsername(evnt.target.value)} name='searchBox' placeholder='Type to search..'
-                className={inputClass} />
-                <GradientSVG id={"searchBox"} />
-                <CodeBlockI style={{fill: "url(#searchBox)"}} className={iconClass} />
+            <div className='relative' ref={containerRef}>
+                <input onBlur={()=>{setUsername("")}} onFocus={()=>setIndecator(true)} type="text" value={username} onChange={(evnt)=>setUsername(evnt.target.value)} name='searchBox' placeholder='Search EchoNexy' aria-label='Search EchoNexy'
+                onKeyDown={e=>{if(e.key==="Escape"){setIndecator(false);e.target.blur();}}}/>
+                <Search aria-hidden="true"/><kbd>Ctrl K</kbd>
                 {indecator && <div id='testing' className='absolute top-10 backdrop-blur-2xl -left-2.5 max-h-100 w-70
                 z-30! my-scroll '>
                     

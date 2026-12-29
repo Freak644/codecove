@@ -72,7 +72,7 @@ async function OAuthLogin(req, res, { user_id }) {
         LEFT JOIN user_2fa t ON t.user_id=u.user_id AND t.enabled=1 WHERE u.user_id=?`, [user_id]);
     if (user?.acStatus !== 1) throw new Error("Account unavailable");
     if (user.factorEnabled) {
-        await challenge(res,user);
+        await challenge(req,res,user);
         return {twoFactorRequired:true};
     }
     const { session_id } = await SaveThisSession(req, user_id);

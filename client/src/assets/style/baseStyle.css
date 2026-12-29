@@ -98,7 +98,7 @@ body{
         visibility: visible !important;
     }
 }
-.Logotxt,.firstHalf{
+.Logotxt{
     h2,p{
         animation: bgMove 5s linear infinite;
     }
@@ -820,14 +820,6 @@ form>h1>span{
         .Logotxt,.secul{
             display: none;
         }
-    }
-    .scondHalf{
-        div:nth-child(2){
-            display: none;
-        }
-    }
-    .userMenu{
-        display: none;
     }
     /* .formDiv{
         .inputDiv{

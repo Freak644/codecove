@@ -26,12 +26,6 @@
     border: 1px solid rgba(0, 255, 255, 0.236);
 }
 
-.svgOnWH {
-    font-size: 35px;
-    padding: 4px;
-    cursor: pointer;
-}
-
 .customNotiContainer {
     border: 1px solid transparent;
     border-bottom: 1px solid rgba(0, 255, 255, 0.132);

@@ -8,6 +8,7 @@ from redis.exceptions import RedisError
 from src.config.settings import settings
 from src.security.chat_auth import check_auth
 
+from . import inbox as inbox_events
 from .policy import Change, Group, Input, change_room, require
 from .store import create, key, now, transaction
 
@@ -94,13 +95,17 @@ async def groups(
 
 
 @router.post("/groups")
-async def new_group(group: Group, auth=DIRECTORY):
-    return {"id": await create(*auth, group, settings.CHAT_DEFAULT_HOURS)}
+async def new_group(request: Request, group: Group, auth=DIRECTORY):
+    rid = await create(*auth, group, settings.CHAT_DEFAULT_HOURS)
+    await inbox_events.changed(request.app, auth[0], rid)
+    return {"id": rid}
 
 
 @router.post("/direct")
-async def direct(body: Input, auth=DIRECTORY):
-    return {"id": await create(*auth, None, settings.CHAT_DEFAULT_HOURS)}
+async def direct(request: Request, body: Input, auth=DIRECTORY):
+    rid = await create(*auth, None, settings.CHAT_DEFAULT_HOURS)
+    await inbox_events.changed(request.app, auth[0], rid)
+    return {"id": rid}
 
 
 async def profile_grant(request, ids):
@@ -119,51 +124,14 @@ async def profile_grant(request, ids):
 async def inbox(
     request: Request,
     after: Cursor = "",
-    tab: Literal["General", "Primary", "Requests"] = "General",
+    tab: Literal["General", "Primary", "Requests", "All"] = "General",
     auth=DIRECTORY,
 ):
     db, ctx = auth
-    rows = (
-        await db.memberships.find(
-            {
-                "uid": ctx["me"]["user_id"],
-                "tab": tab,
-                "state": {"$in": ["pending", "active"]},
-                "room": {"$gt": after},
-            }
-        )
-        .sort("room")
-        .limit(40)
-        .to_list()
-    )
-    rooms = {
-        r["_id"]: r
-        async for r in db.conversations.find(
-            {"_id": {"$in": [m["room"] for m in rows]}}
-        )
-    }
-    items = []
-    for m in rows:
-        r = rooms.get(m["room"])
-        if not r or m.get("peer", r.get("owner")) in ctx["blocked"]:
-            continue
-        items.append(
-            {
-                "id": r["_id"],
-                "name": r.get("title") or m.get("handle"),
-                "handle": r.get("handle") or m.get("handle"),
-                "group": r["group"],
-                "tab": m["tab"],
-                "peer": m.get("peer"),
-                "avatar_pixels": r.get("avatar_pixels"),
-            }
-        )
-    return {
-        "uid": ctx["me"]["user_id"],
-        "items": items,
-        "profiles": await profile_grant(request, {m["peer"] for m in items if m["peer"]}),
-        "next": rows[-1]["room"] if len(rows) == 40 else None,
-    }
+    stamp = await inbox_events.revision(request.app.state.auth_redis, ctx["me"]["user_id"])
+    result = await inbox_events.listing(db, ctx, tab, after)
+    ids = {m["peer"] for m in result["items"] if m["peer"] and not m["blocked"]}
+    return {**result, "revision": stamp, "profiles": await profile_grant(request, ids)}
 
 
 async def membership(db, uid, rid):
@@ -179,7 +147,7 @@ async def details(request: Request, rid: str, after: Cursor = "", auth=DIRECTORY
     db, ctx = auth
     uid = ctx["me"]["user_id"]
     actor = await membership(db, uid, rid)
-    room = await db.conversations.find_one({"_id": rid}, {"pair": 0})
+    room = await db.conversations.find_one({"_id": rid}, {"pair": 0, "latest": 0})
     require(room and actor.get("peer", room.get("owner")) not in ctx["blocked"])
     await request.app.state.auth_redis.set(
         f"chat:access:{uid}:{rid}", ctx.get("revision") or "0", ex=120
@@ -226,6 +194,7 @@ async def details(request: Request, rid: str, after: Cursor = "", auth=DIRECTORY
 @router.post("/rooms/{rid}")
 async def update(rid: str, change: Change, request: Request, auth=DIRECTORY):
     await change_room(*auth, rid, change)
+    await inbox_events.changed(request.app, auth[0], rid, auth[1]["me"]["user_id"], change.target)
     try:
         await request.app.state.auth_redis.publish("chat:changed", rid)
     except RedisError:

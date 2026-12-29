@@ -72,6 +72,7 @@ async def directory(auth=ACCESS):
         await db.devices.find(
             {"uid": who.user_id}, {"_id": 0, "device": 1, "thumb": 1, "state": 1, "origin": 1}
         )
+        .sort([("state", 1), ("created", -1)])
         .limit(32)
         .to_list()
     )
@@ -136,18 +137,29 @@ async def register(body: Proof, request: Request, auth=ACCESS):
         if not existing or existing["state"] == "pending":
             require_login_browser(request, who)
         binding = {"session": session(who), "origin": request.headers["origin"], "state": "active"}
-        if not existing or existing["session"] != binding["session"]:
+        replaced = False
+        if not existing or existing.get("session") != binding["session"]:
             bound = await db.devices.find_one(
-                {"uid": uid, "session": binding["session"]}, {"_id": 1}, session=s
+                {"uid": uid, "session": binding["session"]}, session=s
             )
             if bound:
-                raise HTTPException(409, "Browser storage changed. Sign in again to link this browser.")
+                # Lost origin storage: retire only the old key belonging to this
+                # session. Never replace another session or undo a revocation.
+                require_login_browser(request, who)
+                require(bound["state"] in ("pending", "active") and
+                        bound.get("origin", binding["origin"]) == binding["origin"])
+                await db.devices.update_one(
+                    {"_id": bound["_id"]},
+                    {"$set": {"state": "revoked", "session": "retired:" + key()}}, session=s,
+                )
+                await db.key_packages.delete_many({"uid": uid, "device": bound["device"]}, session=s)
+                replaced = True
         if existing:
             await db.devices.update_one(selector, {"$set": binding}, session=s)
-            if existing["state"] == "active":
+            if existing["state"] == "active" and not replaced:
                 return []
         else:
-            require(await db.devices.count_documents({"uid": uid}, session=s) < 32)
+            require(await db.devices.count_documents({"uid": uid, "state": {"$ne": "revoked"}}, session=s) < 32)
             await db.devices.insert_one(
                 {**selector, **binding, "proof": public, "thumb": info.thumb, "created": now()},
                 session=s,

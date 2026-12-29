@@ -1,6 +1,8 @@
+import { UnivuUserInfo } from "../../lib/basicUserinfo";
+import ErrorBoundary from "../ErrorBoundary";
 import { PostActionProvider } from "../../Page/DashboardLayout/miniCom/PostActions";
 import {Routes,Route} from 'react-router-dom';
-import { lazy, Suspense } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import PageTransition from '../../assets/animations/framerMotion';
 import HomeSkeleton from '../../Page/DashboardLayout/skeletonForHome';
 import POSTSkeloten from '../../Page/DashboardLayout/skeleton/noBGSkeleton';
@@ -22,11 +24,24 @@ const Achievements = lazy(() => import("../../Page/Achievements/Achievements"));
 export default function AnimateRoute({location}) {
     const background = location.state?.background;
 
+    const viewer = UnivuUserInfo(s=>s.userInfo?.user_id);
+    const onChat = /^\/chat\/?$/i.test((background || location).pathname);
+    const [started, start] = useState(null);
+    useEffect(()=>{if(onChat) start(viewer);},[onChat,viewer]);
     const shouldAnimate = location.pathname.startsWith("/Lab");
     
     return(
         <PostActionProvider>
-         <div className='routeContainer'>
+            {(onChat || (viewer && started === viewer)) && (
+                <div className="routeContainer " hidden={!onChat}>
+                    <ErrorBoundary resetKey="/Chat">
+                        <Suspense fallback={<p role="status" className="text-skin-text">Loading chat…</p>}>
+                            <ChatPage key={viewer} viewer={viewer} visible={onChat && !background}/>
+                        </Suspense>
+                    </ErrorBoundary>
+                </div>
+            )}
+         {!onChat && <div className='routeContainer'>
                   <PageTransition location={background || location} key={(background || location).pathname} shouldAnimat={shouldAnimate} >
                     <Routes location={background || location}>
                         <Route path='/' element={<Suspense fallback={<HomeSkeleton/>}>
@@ -53,7 +68,6 @@ export default function AnimateRoute({location}) {
                             <ProjectPage trackWatches={!background} />
                         </Suspense>} />
                         <Route path="/Settings" element={<Suspense fallback={null}><Settings/></Suspense>} />
-                        <Route path='/Chat' element={<Suspense fallback={<p role="status" className="text-skin-text">Loading chat…</p>}><ChatPage/></Suspense>} />
                         <Route path='/Explore' element={<Suspense fallback={<ExplorSkel/>}>
                             <BaseExplore/>
                         </Suspense>} />
@@ -71,7 +85,7 @@ export default function AnimateRoute({location}) {
                         </Suspense>} />
                     </Routes>
                 </PageTransition>
-            </div>
+            </div>}
             {background && 
                 <div className='thornPrincess'>
                     <Routes >

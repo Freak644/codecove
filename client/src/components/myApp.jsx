@@ -1,6 +1,6 @@
 import { useLocation } from "react-router-dom";
 import ErrorBoundary from "./ErrorBoundary";
-import { useState, useEffect, lazy, Suspense } from "react";
+import { lazy, Suspense } from "react";
 
 const LoginEL = lazy(()=> import("../Page/Auth/baseFIle"))
 const MenuEL = lazy(()=> import("../GlobalComponent/menu"));
@@ -8,7 +8,6 @@ const MenuEL = lazy(()=> import("../GlobalComponent/menu"));
 const Header = lazy(()=> import("../GlobalComponent/header"));
 import LoaderEL from "../assets/animations/loadingBar";
 const CropperEL = lazy(() => import("./cropperEL"));
-const WindowHerder = lazy(()=> import("../GlobalComponent/windowHeader"))
 const AbsoluteMenu = lazy(()=> import("../GlobalComponent/absoluteMenu"))
 
 const AnimateRoute = lazy(() => import('./Routes/AnimateRoute'));
@@ -31,7 +30,6 @@ import '../assets/style/paseTwo.css';
 import '../assets/style/trdStyle.css';
 import '../assets/style/4thStyle.css';
 
-import { HeaderSkeleton, WindowHeaderSkeleton } from "../GlobalComponent/skel/windowSkeL";
 import MenuSkeleton from "../GlobalComponent/menuSkel";
 import LoginSkeleton from "../Page/Auth/loginSkel";
 import HomeSkeleton from "../Page/DashboardLayout/skeletonForHome";
@@ -54,13 +52,6 @@ export default function MyApp() {
 
   const { fileURL, cropLoading, setURL } = mngCrop();
 
-  const [windowHeader, setHeader] = useState(true);
-
-  useEffect(() => {
-    if (window.innerWidth > 1023) setHeader(true);
-    else setHeader(false);
-  }, []);
-
   return (
     <>
       {(isTrue || cropLoading) && <LoaderEL />}
@@ -70,10 +61,7 @@ export default function MyApp() {
         </div>
       )}
 
-      {windowHeader && !isLogin && !isChecking && <Suspense fallback={<WindowHeaderSkeleton/>}>
-          <WindowHerder/>
-        </Suspense>}
-      {!isLogin && !isChecking && <Suspense fallback={<HeaderSkeleton/>}>
+      {!isLogin && !isChecking && <Suspense fallback={<div className="h-[7dvh] lg:h-[50px]"/>}>
             <Header/>
         </Suspense>}
       {!isLogin && !isChecking && <Suspense fallback={<MenuSkeleton/>}>

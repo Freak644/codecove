@@ -20,15 +20,15 @@ const requireValid = (test) => {
 };
 const wireName = (m) => m.uid + ":" + m.device + "@echonexy.local";
 const label = async (id) => dec.decode(await id.copyBytes());
-async function init(uid) {
+async function init(uid, replace = false) {
     runtime ??= import("@wireapp/core-crypto").then(async (W) => {
         await W.initWasmModule({ onFatal: async () => workerLifetime.abort() });
         return W;
     });
     const W = await runtime;
-    const local = await vault(uid);
+    const local = await vault(uid, replace);
     const { device, pair, secret } = local;
-    const db = await W.Database.open("echo_" + uid.replaceAll("-", ""), await W.DatabaseKey.create(secret));
+    const db = await W.Database.open(local.dbName, await W.DatabaseKey.create(secret));
     secret.fill(0);
     const cc = await W.CoreCrypto.new(db);
     const tx = (fn) => cc.transaction(fn);
@@ -50,6 +50,10 @@ async function init(uid) {
     );
     let [ref] = await cc.findCredentials({ clientId: id });
     if (!ref) {
+        if (!replace && await local.get("credential:" + device)) {
+            local.close();
+            return init(uid, true);
+        }
         const cred = await W.Credential.basic(1, id);
         ref = await tx((ctx) => ctx.addCredential(cred));
     }
@@ -57,6 +61,7 @@ async function init(uid) {
     const self = await group("identity-" + device);
     if (!(await cc.conversationExists(self))) await tx((ctx) => ctx.createConversation(self, ref));
     const [{ thumbprint: thumb }] = await cc.getDeviceIdentities(self, [id]);
+    await local.put("credential:" + device, thumb);
     async function replenish() {
         const { count } = await chat("devices/packages", { items: [] });
         if (count >= 6) return;
@@ -85,14 +90,18 @@ async function init(uid) {
             await replenish();
         }
         await verify(cid, record.members);
+        await pin(record.room, record.members);
         return cid;
     }
     async function establish(room) {
         const path = "rooms/" + room.id + "/keys";
         const { epoch } = room;
         const record = await chat(path, { epoch });
-        await trust(room.id, record.members);
-        if (record._id) return { cid: await join(record), gid: record._id };
+
+        if (record._id) {
+            requireValid(record.room === room.id && record.epoch === epoch);
+            return { cid: await join(record), gid: record._id };
+        }
         const gid = randomId(),
             cid = await group(gid);
         const packages = await Promise.all(record.packages.map((x) => W.KeyPackage.create(un64(x))));
@@ -101,6 +110,7 @@ async function init(uid) {
         if (packages.length) await tx((c) => c.addClientsToConversation(cid, packages));
         const welcome = packages.length ? await bundle.welcome.serialize() : null;
         await verify(cid, record.members);
+        await pin(room.id, record.members);
         if (welcome?.length > 5000) {
             const parts = Math.ceil(welcome.length / 4500);
             for (let index = 0; index < parts; index++) {
@@ -115,16 +125,23 @@ async function init(uid) {
         } else await chat(path, { epoch, gid, welcome: welcome ? b64(welcome) : null });
         return { cid, gid };
     }
-    async function trust(rid, members, confirm = false) {
+    // Only learn keys after Wire has matched the entire authenticated MLS roster.
+    // New device IDs can join automatically. A key substitution under a known ID cannot.
+    async function pin(rid, members) {
         const key = "pins:" + rid;
-        const pins = await local.get(key);
-        if (!confirm && pins && members.some((m) => !pins.includes(wireName(m) + ":" + m.thumb)))
-            throw Error("New device. Compare fingerprints in conversation details before continuing.");
-        if (confirm || !pins)
-            await local.put(
-                key,
-                members.map((m) => wireName(m) + ":" + m.thumb),
-            );
+        const pins = await local.get(key) || [];
+        const added = [];
+        for (const member of members) {
+            const prefix = wireName(member) + ":";
+            const prior = pins.find(value => value.startsWith(prefix));
+            if (prior && prior !== prefix + member.thumb)
+                throw Error("Device fingerprint mismatch. Sending stopped.");
+            if (!prior) added.push(prefix + member.thumb);
+        }
+        if (added.length) {
+            await local.put(key, [...pins, ...added]);
+            if (pins.length) window.dispatchEvent(new CustomEvent("chat-keys-changed", {detail:rid}));
+        }
     }
     // Keep only the last open room. The server still validates epoch and policy
     // in the same transaction as each append.
@@ -161,7 +178,7 @@ async function init(uid) {
         if (cached?.seq) requireValid(cached.seq === row.seq && cached.accepted === row.accepted_at);
         let plain = cached?.plain;
         if (!plain) {
-            await trust(row.room, record.members);
+
             const cid = await join(record);
             const result = await tx((c) => c.decryptMessage(cid, frame));
             requireValid(result.tag === "ApplicationMessage");
@@ -220,7 +237,7 @@ async function init(uid) {
             .sign(pair.privateKey);
         const registration = await chat("devices", { token });
         if (registration.state === "active") await activate();
-        return { uid, device, thumb, state: registration.state, encrypt, decrypt, trust, replenish, activate };
+        return { uid, device, thumb, state: registration.state, encrypt, decrypt, replenish, activate };
     };
 }
 export function boot(uid) {

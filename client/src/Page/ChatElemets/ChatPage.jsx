@@ -6,25 +6,51 @@ import { forgetRoom, lastRoom, rememberRoom } from "./lastRoom";
 import { Results } from "./Directory";
 import { GroupForm } from "./Manage";
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, MessagesSquare, Search, X } from "lucide-react";
+import { MessageCircle, SquarePen, Search, X, UserPlus, SlidersHorizontal } from "lucide-react";
 import ChatRow, { Avatar } from "./ChatRow";
 import Devices from "./Devices";
+import useInbox from "./useInbox";
+import BlockUser from "./BlockUser";
 import RoomDetails from "./RoomDetails";
 
 import { readWallpaper } from "./wallpaper";
 import WallpaperDialog, { WallpaperLayer } from "./WallpaperDialog";
 import { useSearchParams } from "react-router-dom";
 import "./chat.css";
+import "./conversation.css";
 
-export default function ChatPage() {
+export default function ChatPage({viewer,visible=true}) {
     const [params] = useSearchParams();
-    const to = params.get("to");
-    const group = params.get("group");
-    return <Conversations key={JSON.stringify([to, group])} to={to} group={group} />;
+    const to = visible && params.get("to");
+    const group = visible && params.get("group");
+    return <Conversations visible={visible} viewer={viewer} to={to} group={group} />;
 }
 
-function Conversations({ to, group }) {
-    const [rooms, list] = useState([]);
+function Conversations({ to, group, visible, viewer }) {
+    const inbox=useInbox(viewer);
+    const {rooms,account,error:inboxError}=inbox;
+    const [scope,showScope]=useState(false);
+    const [previews,preview]=useState({});
+    const [shared,share]=useState([]);
+    const [clock,tick]=useState(Date.now);
+    useEffect(()=>{
+        const deadlines=[...rooms.map(r=>Date.parse(r.expires)),...Object.values(previews).map(p=>p.expiry)]
+            .filter(t=>t>clock);
+        if(!deadlines.length) return;
+        const timer=setTimeout(()=>{
+            const now=Date.now();
+            tick(now);
+            preview(prev=>Object.fromEntries(Object.entries(prev).filter(([,p])=>!(p.expiry<=now))));
+            share(prev=>prev.filter(f=>!(f.expiry<=now)));
+        },Math.max(0,Math.min(...deadlines)-Date.now()+5));
+        return ()=>clearTimeout(timer);
+    },[rooms,clock,previews]);
+    const received=useCallback((id,messages)=>{
+        const latest=messages.at(-1);
+        share(messages.filter(m=>m.file).map(m=>({...m.file,expiry:m.expiry,id:m.id,room:id})));
+        if(latest)preview(prev=>({...prev,[id]:{seq:latest.id,expiry:latest.expiry,
+            text:latest.text || latest.file?.name || "Encrypted message"}}));
+    },[]);
     const [error, fail] = useState("");
     const [revision, bump] = useState(0);
     // A mutation and its live invalidation often arrive together.
@@ -43,14 +69,19 @@ function Conversations({ to, group }) {
     const [selected, select] = useState("");
     const [query, setQuery] = useState(group || to || "");
     const [filter, filterBy] = useState(group ? "Groups" : to ? "Users" : "All");
-    const [inboxError, setInboxError] = useState("");
+
     const [tab, setTab] = useState("General");
     const [creating, create] = useState(false);
-    const [after, cursor] = useState("");
-    const [next, more] = useState(null);
-    const [account, setAccount] = useState(null);
+    const blocked=rooms.find(r=>r.id===selected && r.blocked);
+    const listed = useRef("");
+    useEffect(()=>{
+        // A peer may have blocked us or removed our membership in another tab.
+        const present = rooms.some(r=>r.id===selected);
+        if (selected && listed.current===selected && !present) refresh();
+        listed.current = present ? selected : "";
+    },[rooms,selected,refresh]);
     const restored = useRef(false);
-    const [data, problem, page, channel] = useRoom(selected, revision, refresh, account);
+    const [data, problem, page, channel] = useRoom(blocked ? "" : selected, revision, refresh, account);
     const [drafts, setDrafts] = useState({});
     const [details, setDetails] = useState(null);
     const [mobileThread, setMobileThread] = useState(false);
@@ -72,9 +103,11 @@ function Conversations({ to, group }) {
             .then((result) => show(result?.userInfo))
             .catch(() => show(null));
         return () => controller.abort();
-    }, [peer, revision]);
+    }, [peer]);
     const current = peer && presence?.username === peer ? presence : null;
-    const room = data && {
+    const room = !blocked && data?.room._id===selected && {
+        visible,
+        sharedFiles:shared.filter(f=>f.room===selected && !(f.expiry<=clock)),
         ...data.room,
         id: selected,
         channel,
@@ -82,7 +115,8 @@ function Conversations({ to, group }) {
         me: data.me,
         next: data.next,
         members: data.members.map((m) => m.uid),
-        name: data.room.title || peer || data.me.handle,
+        name: data.room.title || peerProfile?.display || peer || data.me.handle,
+        handle: data.room.handle || peer,
         timerEvent: data.timer_event
             ? " Timer updated " + new Date(data.timer_event.at).toLocaleString()
             : "",
@@ -125,24 +159,7 @@ function Conversations({ to, group }) {
         setDetails(null);
     }
     useEffect(() => {
-        const controller = new AbortController();
-        chat("inbox?tab=" + tab + "&after=" + after, undefined, controller.signal)
-            .then((result) => {
-                if (controller.signal.aborted) return;
-                setInboxError("");
-                list(result.items.map(r => {
-                    const profile = result.profiles?.[r.peer];
-                    return profile ? {...r, avatar:profile.avatar, handle:profile.handle, name:profile.display} : r;
-                }));
-                setAccount(result.uid);
-                more(result.next);
-            })
-            .catch((e) => {
-                if (!controller.signal.aborted) setInboxError(e.message);
-            });
-        return () => controller.abort();
-    }, [revision, after, tab]);
-    useEffect(() => {
+        if (!selected || blocked) return;
         let pending;
         const sync = () => {
             if (document.hidden || (session.viewerId() && session.remaining() <= 0)) return;
@@ -152,21 +169,17 @@ function Conversations({ to, group }) {
         const unsubscribe = session.subscribe((user) => {
             if (user?.user_id === account) sync();
         });
-        const timer = setInterval(sync, 45000);
-        window.addEventListener("focus", sync);
-        window.addEventListener("pageshow", sync);
+        const timer = setInterval(sync, 90000);
         window.addEventListener("online", sync);
         document.addEventListener("visibilitychange", sync);
         return () => {
             unsubscribe();
             clearInterval(timer);
             clearTimeout(pending);
-            window.removeEventListener("focus", sync);
-            window.removeEventListener("pageshow", sync);
             window.removeEventListener("online", sync);
             document.removeEventListener("visibilitychange", sync);
         };
-    }, [refresh, account]);
+    }, [refresh, account, selected, blocked]);
     function openRoom(id) {
         select(id);
         setQuery("");
@@ -217,13 +230,13 @@ function Conversations({ to, group }) {
                 grant,
             );
             if (action === "tab" || action === "accept") {
-                cursor("");
                 setTab(value || "General");
             }
             if (["leave", "reject"].includes(action)) closeRoom();
         });
     }
     useEffect(() => {
+        if (!visible) return;
         function shortcut(e) {
             if (
                 (e.ctrlKey || e.metaKey) &&
@@ -232,13 +245,14 @@ function Conversations({ to, group }) {
             ) {
                 e.preventDefault();
                 setMobileThread(false);
+                showScope(true);
                 setDetails(null);
                 requestAnimationFrame(() => search.current?.focus());
             }
         }
         window.addEventListener("keydown", shortcut);
         return () => window.removeEventListener("keydown", shortcut);
-    }, []);
+    }, [visible]);
     return (
         <main className="ch-shell text-skin-text">
             <WallpaperLayer value={wallpaper} />
@@ -246,21 +260,19 @@ function Conversations({ to, group }) {
                 className={
                     "ch-layout" +
                     (mobileThread ? " ch-show-thread" : "") +
-                    (details === true ? " ch-show-info" : details === false ? " ch-hide-info" : "")
+                    (!room || details === false ? " ch-hide-info" : details === true ? " ch-show-info" : "")
                 }
             >
                 <section className="ch-inbox ch-glass" aria-label="Conversations">
                     <div className="ch-inbox-top">
-                        <span className="ch-brand-icon">
-                            <MessagesSquare size={22} />
-                        </span>
                         <h1>Messages</h1>
+                        <button className="ch-icon" aria-label="New message" onClick={()=>{
+                            create(false);filterBy("Users");showScope(true);search.current.focus();
+                        }}><SquarePen/></button>
+                        <button className="ch-icon" aria-label={creating?"Cancel group":"New group"} aria-expanded={creating}
+                            onClick={()=>create(!creating)}>{creating?<X/>:<UserPlus/>}</button>
                     </div>
-                    {channel.device && (
-                        <div className="ch-device-list my-scroll-visible">
-                            <Devices channel={channel}/>
-                        </div>
-                    )}
+                    <div className="ch-search-line">
                     <label className="ch-search">
                         <Search size={16} />
                         <input
@@ -271,7 +283,7 @@ function Conversations({ to, group }) {
                                     ? "Search @username"
                                     : filter === "Groups"
                                       ? "Search @group"
-                                      : "Search users and groups"
+                                      : "Search conversations"
                             }
                             maxLength={51}
                             value={query}
@@ -285,7 +297,9 @@ function Conversations({ to, group }) {
                             <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
                         )}
                     </label>
-                    <div className="ch-filters ch-search-scope" role="group" aria-label="Search by username">
+                    <button className="ch-icon" aria-expanded={scope} aria-label="Search filters" onClick={()=>showScope(!scope)}><SlidersHorizontal/></button>
+                    </div>
+                    {(scope || query) && <div className="ch-filters ch-search-scope" role="group" aria-label="Search by username">
                         <button aria-pressed={filter === "All"} onClick={() => filterBy("All")}>
                             All
                         </button>
@@ -312,24 +326,23 @@ function Conversations({ to, group }) {
                                 </label>
                             );
                         })}
-                    </div>
+                    </div>}
                     {!query && (
-                        <div className="ch-filters" role="group" aria-label="Inbox folders">
+                        <div className="ch-filters ch-folders" role="group" aria-label="Inbox folders">
                             {["General", "Primary", "Requests"].map((label) => (
                                 <button
                                     key={label}
                                     aria-pressed={label === tab}
-                                    onClick={() => {
-                                        cursor("");
-                                        setTab(label);
-                                    }}
+                                    onClick={()=>setTab(label)}
                                 >
                                     {label}
+                                    {label==="Requests" && rooms.some(r=>r.tab===label && !r.blocked) &&
+                                        <b aria-hidden="true">{rooms.filter(r=>r.tab===label && !r.blocked).length}{inbox.cursors.Requests?"+":""}</b>}
                                 </button>
                             ))}
                         </div>
                     )}
-                    <button onClick={() => create(!creating)}>{creating ? "Cancel" : "+ New group"}</button>
+
                     {creating && (
                         <GroupForm
                             submit={(body) =>
@@ -344,7 +357,7 @@ function Conversations({ to, group }) {
                     {!query && inboxError && (
                         <p role="alert">
                             {inboxError}{" "}
-                            <button type="button" onClick={refresh}>
+                            <button type="button" onClick={inbox.retry}>
                                 Retry inbox
                             </button>
                         </p>
@@ -364,7 +377,7 @@ function Conversations({ to, group }) {
                                 data={filtered}
                                 components={{
                                     EmptyPlaceholder: () =>
-                                        inboxError ? null : (
+                                        inboxError ? null : inbox.loading ? <p className="ch-empty">Loading…</p> : (
                                             <p className="ch-empty">
                                                 <MessageCircle />
                                                 No conversations here.
@@ -380,23 +393,35 @@ function Conversations({ to, group }) {
                                         <Avatar item={r} />
                                         <span className="ch-room-content">
                                             <strong>{r.name}</strong>
-                                            <small>{drafts[r.id] ? "Local draft" : "@" + r.handle}</small>
+                                            <small>{r.blocked ? "Blocked" : drafts[r.id] ? "Local draft" :
+                                                previews[r.id]?.seq && previews[r.id].seq===r.seq && !(previews[r.id].expiry<=Date.now())
+                                                    ? previews[r.id].text : r.seq && !(Date.parse(r.expires)<=Date.now()) ? "Encrypted message" : "@"+r.handle}</small>
+                                        </span>
+                                        <span className="ch-room-meta">
+                                            {r.at && <time>{stamp(r.at)}</time>}
+                                            {r.unread && !(Date.parse(r.expires)<=Date.now()) && <i aria-label="Unread messages"/>}
                                         </span>
                                     </button>
                                 )}
                             />
-                            {next && <button onClick={() => cursor(next)}>Next page</button>}
-                            {after && <button onClick={() => cursor("")}>First page</button>}
+                            {inbox.cursors[tab] && <button disabled={inbox.loading} onClick={()=>inbox.more(tab)}>More conversations</button>}
                         </>
                     )}
+                    {channel.device && <div className="ch-device-list my-scroll-visible"><Devices channel={channel}/></div>}
                 </section>
-                {room ? (
+                {blocked ? <section className="ch-row ch-glass ch-blocked">
+                    <button onClick={closeRoom}>Back to conversations</button>
+                    <h2>You blocked @{blocked.handle}</h2>
+                    <BlockUser handle={blocked.handle} blocked refresh={()=>{inbox.reload();refresh();}}/>
+                </section> : room ? (
                     <>
                         <ChatRow
                             key={selected}
                             room={room}
                             people={people}
                             draft={drafts[selected] || ""}
+                            onMessages={received}
+                            details={details}
                             reactions={{}}
                             onBack={closeRoom}
                             setDraft={(value) => setDrafts((prev) => ({ ...prev, [selected]: value }))}
@@ -410,6 +435,8 @@ function Conversations({ to, group }) {
                                 room={room}
                                 people={people}
                                 run={run}
+                                onBackground={()=>setEditing(true)}
+                                onBlock={()=>{setDetails(null);inbox.reload();}}
                                 page={page}
                                 onClose={() => setDetails(false)}
                             />
@@ -432,7 +459,7 @@ function Conversations({ to, group }) {
                         </p>
                     </section>
                 )}
-                {editing && (
+                {editing && visible && (
                     <WallpaperDialog
                         current={wallpaper}
                         onClose={() => setEditing(false)}
@@ -445,4 +472,12 @@ function Conversations({ to, group }) {
             </div>
         </main>
     );
+}
+
+
+function stamp(value) {
+    const date = new Date(value), today = new Date();
+    if (date.toDateString() === today.toDateString()) return date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    today.setDate(today.getDate()-1);
+    return date.toDateString() === today.toDateString() ? "Yesterday" : date.toLocaleDateString([], {month:"short", day:"numeric"});
 }

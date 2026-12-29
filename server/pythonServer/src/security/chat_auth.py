@@ -106,6 +106,14 @@ def _open_cookie(app, cookie, purpose=None):
 def require_login_browser(request, who):
     """Check Node's browser label as well as the separate signed chat key proof."""
     try:
+        if not request.cookies.get("myDeviceToken"):
+            # Browser label may expire before the login session. Check the
+            # separate Node-issued session cookie without issuing new tokens.
+            proof = _open_cookie(request.app, request.cookies.get("myRefreshToken"),
+                                 b"echonexy:myRefreshToken:v1")
+            if not proof.startswith(who.session_id + "."):
+                raise ValueError("Session mismatch")
+            return
         token = _open_cookie(request.app, request.cookies.get("myDeviceToken"),
                              b"echonexy:myDeviceToken:v1")
         claims = jwt.decode(token, request.app.state.auth_secret, algorithms=["HS256"],

@@ -42,7 +42,7 @@ export default function useMessages(room) {
         room.channel.devices.ready &&
         (!room.me.muted_until || Date.parse(room.me.muted_until) <= Date.now());
     const visible = () =>
-        !document.hidden && document.querySelector(".ch-composer")?.getClientRects().length > 0;
+        room.visible !== false && !document.hidden && document.querySelector(".ch-composer")?.getClientRects().length > 0;
     async function sync(older = false) {
         if (!active) return;
         try {
@@ -74,11 +74,12 @@ export default function useMessages(room) {
                                 epoch: row.epoch,
                                 closed: row.closed,
                                 expiry: Date.parse(row.expires_at),
+                                at: row.accepted_at,
                                 time: new Date(row.accepted_at).toLocaleTimeString(),
                             });
                         } catch (e) {
                             fail(
-                                e.message?.includes("New device")
+                                e.message?.includes("fingerprint mismatch")
                                     ? e.message
                                     : "A message could not be verified on this device.",
                             );
@@ -138,7 +139,7 @@ export default function useMessages(room) {
         notify();
         document.addEventListener("visibilitychange", notify);
         return () => document.removeEventListener("visibilitychange", notify);
-    }, [messages, active, tick]);
+    }, [messages, active, tick, room.visible]);
     async function send(kind, content, poll = null) {
         if (!enabled || lock.current) return false;
         lock.current = true;

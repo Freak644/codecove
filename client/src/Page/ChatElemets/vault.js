@@ -14,7 +14,7 @@ const request = (r) =>
         r.onsuccess = () => resolve(r.result);
         r.onerror = () => reject(r.error);
     });
-export async function vault(uid) {
+export async function vault(uid, replace = false) {
     const open = indexedDB.open("echo-mls-" + uid, 1);
     open.onupgradeneeded = () => {
         open.result.createObjectStore("device");
@@ -26,7 +26,10 @@ export async function vault(uid) {
         put = (key, value) => request(store().put(value, key));
     const aes = (iv, key) => ({ name: "AES-GCM", iv, additionalData: enc.encode(key) });
     let identity = await get("identity");
-    if (!identity) {
+    // A partial site-data reset can leave the record without its signing
+    // key or wrapped database key. Never replace keys on transient I/O errors.
+    if (replace || !identity?.pair?.privateKey || !identity.pair.publicKey ||
+        !identity.wrapping || !identity.iv || !identity.wrapped || !identity.device) {
         const wrapping = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
             "encrypt",
             "decrypt",
@@ -40,8 +43,8 @@ export async function vault(uid) {
         );
         const iv = bytes(12);
         const wrapped = await crypto.subtle.encrypt(aes(iv, uid), wrapping, bytes(32));
-        identity = { pair, device, wrapping, iv, wrapped };
-        await request(store().add(identity, "identity"));
+        identity = { pair, device, wrapping, iv, wrapped, separate: true };
+        await request(store().put(identity, "identity"));
     }
     const { pair, device, wrapping, iv, wrapped } = identity;
     const clean = () => {
@@ -55,9 +58,11 @@ export async function vault(uid) {
         };
     };
     clean();
-    setInterval(clean, 60000);
+    const interval = setInterval(clean, 60000);
     return {
         device,
+        dbName: "echo_" + uid.replaceAll("-", "") + (identity.separate ? "_" + device : ""),
+        close() { clearInterval(interval); db.close(); },
         pair,
         get,
         put,

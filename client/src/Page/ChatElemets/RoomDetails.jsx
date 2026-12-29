@@ -1,37 +1,60 @@
+import BlockUser from "./BlockUser";
+import Consent from "./Consent";
 import Devices from "./Devices";
 import { Manage, Member } from "./Manage";
 import { useState } from "react";
 import {
-    BadgeCheck,
+    Folder, Clock3,
     ChevronDown,
     ChevronRight,
     Download,
     FileText,
     Image as ImageIcon,
-    PanelRightClose,
+    CodeXml,
     Users,
 } from "lucide-react";
 import { Avatar, fileHref } from "./ChatRow";
 
-export default function RoomDetails({ room, people, onClose, run, page }) {
+export default function RoomDetails({ room, people, onClose, run, page, onBackground, onBlock }) {
     const [expanded, setExpanded] = useState("files");
     const files = room.sharedFiles || [];
+    const destination=room.me.tab==="Primary"?"General":"Primary";
+    const active=room.me.state==="active";
     return (
         <aside className="ch-details ch-glass my-scroll-visible" aria-label="Conversation details">
             <div className="ch-cover">
                 <button className="ch-icon" onClick={onClose} aria-label="Hide conversation details">
-                    <PanelRightClose />
+                    <ChevronRight />
                 </button>
             </div>
             <div className="ch-details-body">
                 <Avatar item={room} />
-                <h2>
-                    {room.name} {room.id === "squad" && <BadgeCheck size={18} />}
-                </h2>
-                <p className="ch-detail-type">{room.group ? "Group conversation" : "Direct message"}</p>
-                <p className="ch-summary">{room.summary}</p>
+                <h2>{room.name}</h2>
+                <p className="ch-detail-type">@{room.handle}</p>
+                {active && <>
+                    <section className="ch-detail-section">
+                        <h3>Conversation</h3>
+                        <button className="ch-action" onClick={()=>run("tab",destination)}>
+                            <Folder/> Move to {destination}<ChevronRight/>
+                        </button>
+                        <button className="ch-action" onClick={onBackground}>
+                            <ImageIcon/> Background <span className="ch-swatch"/><ChevronRight/>
+                        </button>
+                    </section>
+                    <section className="ch-detail-section">
+                        <h3>Privacy</h3>
+                        <label className="ch-action"><Clock3/>Disappearing messages
+                            <select aria-label="Disappearing messages" value={room.timer || 0}
+                                disabled={room.group && room.me.role!=="owner"}
+                                onChange={e=>run("timer", Number(e.target.value))}>
+                                {Array.from({length:169},(_,h)=><option key={h} value={h}>{h?h+"h":"Off"}</option>)}
+                            </select>
+                        </label>
+                        <Consent compact/>
+                        <Devices room={room}/>
+                    </section>
+                </>}
                 <Manage room={room} me={room.me} run={run} />
-                {room.me.state === "active" && <Devices room={room} />}
                 {room.tags && (
                     <div className="ch-tags">
                         {room.tags.map((tag) => (
@@ -76,10 +99,10 @@ export default function RoomDetails({ room, people, onClose, run, page }) {
                                         className="ch-detail-file"
                                         href={fileHref(file)}
                                         download={file.name}
-                                        key={file.name}
+                                        key={file.id}
                                     >
-                                        {file.url ? <ImageIcon /> : <FileText />}
-                                        {file.name}
+                                        <span className="ch-doc">{file.url ? <ImageIcon /> : <CodeXml />}</span>
+                                        <span>{file.name}<small>{file.type}</small></span>
                                         <Download />
                                     </a>
                                 ))
@@ -88,6 +111,9 @@ export default function RoomDetails({ room, people, onClose, run, page }) {
                             ))}
                     </section>
                 ))}
+                {!room.group && room.handle && <section className="ch-detail-section">
+                    <BlockUser handle={room.handle} refresh={onBlock}/>
+                </section>}
             </div>
         </aside>
     );

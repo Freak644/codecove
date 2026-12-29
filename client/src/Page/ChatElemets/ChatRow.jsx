@@ -5,18 +5,16 @@ import { avatarSrc } from "../../utils/avatar";
 import { useEffect, useRef, useState } from "react";
 import {
     ArrowLeft,
-    BadgeCheck,
-    CheckCheck,
+    LockKeyhole, CodeXml, Paperclip, Search, X,
     ChevronRight,
     Download,
     FileText,
     Hash,
     Image as ImageIcon,
-    Info,
+    Columns2,
     Pin,
     Send,
     Smile,
-    Wallpaper,
 } from "lucide-react";
 
 export function Avatar({ item, online = false }) {
@@ -66,11 +64,23 @@ export default function ChatRow({
     onBack,
     onDetails,
     onBackground,
-    reactions,
+    onMessages, details, reactions,
     toggleReaction,
 }) {
     const chat = useMessages(room);
     const { messages } = chat;
+    const [search,find]=useState(null);
+    const [keysChanged,warn]=useState(false);
+    useEffect(()=>{
+        function changed(e){if(e.detail===room.id) warn(true);}
+        window.addEventListener("chat-keys-changed", changed);
+        return ()=>window.removeEventListener("chat-keys-changed", changed);
+    },[room.id]);
+    useEffect(()=>onMessages(room.id,messages),[room.id,messages,onMessages]);
+    const rows=messages.filter(m=> !m.poll && (!search ||
+        (m.text || m.file?.name || "").toLowerCase().includes(search.toLowerCase())));
+    const day=at=>new Date(at).toDateString();
+    const dateLabel=at=>day(at)===day(Date.now())?"Today":new Date(at).toLocaleDateString();
     const [polling, poll] = useState(false);
     const canPoll =
         room.group &&
@@ -109,25 +119,25 @@ export default function ChatRow({
                 <Avatar item={room} />
                 <div className="ch-room-title">
                     <h2>
-                        {room.name} {room.id === "squad" && <BadgeCheck />}
+                        {room.name}
                     </h2>
                     <small>
                         {room.group && room.members.length + " members · "}
-                        {chat.typing ? "Typing…" : room.summary}
+                        {chat.typing ? "Typing…" : "@"+room.handle+(room.online?" · Online":"")}
                     </small>
                 </div>
-                <button
-                    className="ch-background-btn"
-                    onClick={onBackground}
-                    aria-label="Change chat background"
-                >
-                    <Wallpaper />
-                    <span>Background</span>
-                </button>
-                <button className="ch-icon" aria-label="Toggle conversation details" onClick={onDetails}>
-                    <Info />
+                <button className="ch-icon" aria-label="Search this conversation" onClick={()=>find(search===null?"":null)}><Search/></button>
+                <button className="ch-icon" onClick={onBackground} aria-label="Change chat background"><ImageIcon/></button>
+                <button className="ch-icon ch-panel-button" data-open={details} aria-label="Toggle conversation details" onClick={onDetails}>
+                    <Columns2/>
                 </button>
             </header>
+            {search!==null && <label className="ch-search ch-local-search">
+                <Search/><input autoFocus aria-label="Find in loaded messages" value={search}
+                    placeholder="Search loaded messages" onChange={e=>find(e.target.value)}
+                    onKeyDown={e=>{if(e.key==="Escape")find(null);}}/>
+                <small>{rows.length}</small><button aria-label="Close message search" onClick={()=>find(null)}><X/></button>
+            </label>}
             {room.pin && (
                 <button className="ch-pin" onClick={jumpToPin}>
                     <Pin size={15} />
@@ -160,6 +170,9 @@ export default function ChatRow({
                             Earlier messages
                         </button>
                     )}
+                    <div className="ch-date"><span/>{dateLabel(rows[0]?.at || Date.now())}<span/></div>
+                    {chat.enabled && <div className="ch-privacy"><LockKeyhole size={12}/>End-to-end encrypted</div>}
+                    {keysChanged && <div role="status" className="ch-privacy">New device keys detected and checked against the room roster.</div>}
                     {!chat.enabled && (
                         <p className="ch-empty" role="status">
                             {room.me.state === "pending"
@@ -173,11 +186,13 @@ export default function ChatRow({
                         </p>
                     )}
                     {room.timerEvent && <small>{room.timerEvent}</small>}
-                    {messages
-                        .filter((m) => !m.poll)
-                        .map((m) => (
-                            <article
-                                key={m.id}
+                    {rows.map((m,index) => {
+                        const prev=rows[index-1];
+                        const newDay=prev && day(prev.at)!==day(m.at);
+                        const follow=prev && !newDay && prev.uid===m.uid && Date.parse(m.at)-Date.parse(prev.at)<300000;
+                        return <div key={m.id}>
+                            {newDay && <div className="ch-date"><span/>{dateLabel(m.at)}<span/></div>}
+                            <article data-follow={!!follow} title={m.time}
                                 data-pinned={m.id === "plan" ? "" : undefined}
                                 onAnimationEnd={() => setHighlight(false)}
                                 className={
@@ -236,7 +251,7 @@ export default function ChatRow({
                                     )}
                                 </div>
                             </article>
-                        ))}
+                        </div>;})}
                 </div>
             </div>
             {chat.error && <small role="alert">{chat.error}</small>}
@@ -303,9 +318,17 @@ export default function ChatRow({
                         aria-label="Attach PNG or text"
                         onClick={() => picker.current.click()}
                     >
-                        <FileText />
+                        <Paperclip />
                     </button>
                 )}
+                <button className="ch-icon ch-code" type="button" aria-label="Insert code fence"
+                    onClick={()=>{
+                        const field=input.current;
+                        const start=field.selectionStart, end=field.selectionEnd;
+                        if(draft.length>3994) return;
+                        setDraft(draft.slice(0,start)+"```"+draft.slice(start,end)+"```"+draft.slice(end));
+                        requestAnimationFrame(()=>{field.focus();field.setSelectionRange(start+3,end+3);});
+                    }}><CodeXml/></button>
                 <input
                     hidden
                     style={{ display: "none" }}

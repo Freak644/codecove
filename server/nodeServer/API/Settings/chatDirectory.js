@@ -15,7 +15,7 @@ export async function chatDirectory(req, res) {
     if (!me) return res.sendStatus(403);
     const revision = await redis.get("chat:revision:" + uid);
     const [blocks] = await database.execute(
-        "SELECT blocked_id AS id FROM chat_blocks WHERE user_id=? UNION SELECT user_id FROM chat_blocks WHERE blocked_id=? LIMIT 2001",
+        "SELECT b.blocked_id AS id, u.username AS own FROM chat_blocks b JOIN users u ON u.user_id=b.blocked_id WHERE b.user_id=? UNION ALL SELECT user_id,NULL FROM chat_blocks WHERE blocked_id=? LIMIT 2001",
         [uid, uid],
     );
     if (blocks.length > 2000) return res.sendStatus(503);
@@ -42,6 +42,7 @@ export async function chatDirectory(req, res) {
         JSON.stringify({
             me, revision,
             blocked: blocks.map((b) => b.id),
+            blocked_by_me: Object.fromEntries(blocks.filter(b=>b.own).map(b=>[b.id,b.own])),
             peer: recipient ? rows[0] : null,
             direct: Boolean(recipient && rows[0].requires_request === 0),
         }),
@@ -60,7 +61,7 @@ export async function chatProfiles(req, res) {
     const ticket = req.get("X-Chat-Profiles");
     if (!/^[a-f0-9]{32}$/.test(ticket || "")) return res.sendStatus(400);
     const ids = JSON.parse(await redis.getDel("chat:profiles:" + sid + ":" + ticket));
-    if (!Array.isArray(ids) || !ids.length || ids.length > 42) return res.sendStatus(403);
+    if (!Array.isArray(ids) || !ids.length || ids.length > 120) return res.sendStatus(403);
     const slots = ids.map(() => "?").join(",");
     const [users] = await database.execute(
         `SELECT u.user_id,u.username,u.name,u.avatar,c.name_color,c.bubble_color

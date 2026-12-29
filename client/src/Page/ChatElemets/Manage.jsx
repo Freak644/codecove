@@ -154,34 +154,9 @@ export function Manage({ room, me, run }) {
                 <button onClick={() => run("reject")}>Reject request</button>
             </div>
         );
+    if (!room.group) return null;
     return (
         <div className="ch-controls">
-            {!room.group && <a href="/Settings?tab=privacy">Manage blocked users</a>}
-            <button onClick={() => run("tab", me.tab === "Primary" ? "General" : "Primary")}>
-                Move to {me.tab === "Primary" ? "General" : "Primary"}
-            </button>
-            {(owner || !room.group) && (
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        run("timer", Number(e.currentTarget.elements.hours.value));
-                    }}
-                >
-                    <label>
-                        Disappear after hours (0 = Off)
-                        <input
-                            key={room.timer}
-                            name="hours"
-                            type="number"
-                            required
-                            min="0"
-                            max="168"
-                            defaultValue={room.timer}
-                        />
-                    </label>
-                    <button>Set timer</button>
-                </form>
-            )}
             {owner && room.group && (
                 <>
                     <GroupPhoto room={room} run={run}/>

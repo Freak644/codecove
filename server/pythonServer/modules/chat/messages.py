@@ -10,6 +10,7 @@ from redis.exceptions import RedisError
 
 from src.security.chat_auth import limit_message
 
+from . import inbox
 from .devices import binary, device, stage
 from .envelopes import permitted, persist, visible
 from .policy import Input, require
@@ -175,6 +176,7 @@ async def submit(app, db, who, rid, body):
         count=body.count,
     )
     await hint(app, rid)
+    await inbox.changed(app, db, rid, activity=True)
     if body.count:
         await db.parts.delete_many(query)
     return {"seq": seq, "client_id": body.client_id}
@@ -264,6 +266,8 @@ async def receipt(request: Request, rid: str, body: Receipt, auth=ACCESS):
     )
     if result.modified_count or result.upserted_id:
         await hint(request.app, rid)
+        if body.read:
+            await inbox.notify(request.app, [who.user_id], rid)
     return {"ok": True}
 
 

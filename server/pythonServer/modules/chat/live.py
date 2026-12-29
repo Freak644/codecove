@@ -1,4 +1,4 @@
-"""Coalesced cache invalidations. No membership or message data on the wire."""
+"""Coalesced invalidations and authorized inbox activity metadata."""
 
 import asyncio
 import json
@@ -6,6 +6,7 @@ import re
 import time
 
 from fastapi import HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
@@ -13,6 +14,8 @@ from redis.exceptions import RedisError
 from src.security.chat_auth import identify, verify_session
 from src.security.enforcement import digest
 
+from .inbox import activity_fields, revision
+from .store import now
 from .devices import device
 from .messages import Send, submit
 from .routes import membership, router, social
@@ -53,6 +56,30 @@ async def recheck(state):
                         signal.set_result(1013)
 
 
+async def update_inbox(app, uid, previous):
+    cache, db = app.state.auth_redis, app.state.chat_db
+    stamp, hint = await cache.mget("chat:inbox:" + uid, "chat:activity:" + uid)
+    result = {"v": 1, "type": "inbox", "uid": uid, "revision": stamp or await revision(cache, uid)}
+    if not hint or not hint.startswith(f"{stamp}:{previous}:"):
+        return result
+    rid = hint.rsplit(":", 1)[1]
+    try:
+        await social(app, uid, rid)
+        member = await membership(db, uid, rid)
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return result
+        raise
+    room, receipt = await asyncio.gather(
+        db.conversations.find_one({"_id": rid}, {"latest": 1}),
+        db.receipts.find_one({"room": rid, "uid": uid}, {"read": 1}),
+    )
+    fields = activity_fields((room or {}).get("latest"), member, (receipt or {}).get("read", 0), now())
+    if fields:
+        result.update(previous=previous, activity=jsonable_encoder(dict(id=rid, **fields)))
+    return result
+
+
 @router.websocket("/live")
 async def live(ws: WebSocket):
     state = ws.app.state
@@ -83,7 +110,10 @@ async def live(ws: WebSocket):
             }:
                 await ws.close(1008)
                 return
-        if not re.fullmatch("[0-9a-f]{32}", rid):
+        inbox = not secure and rid == "inbox"
+        if inbox:
+            rid = "inbox:" + who.user_id
+        elif not re.fullmatch("[0-9a-f]{32}", rid):
             await ws.close(1008)
             return
         listeners = state.sessions.setdefault(who.session_id, set())
@@ -92,14 +122,17 @@ async def live(ws: WebSocket):
         rooms = state.room_events.setdefault(rid, set())
         rooms.add(event)
         await verify_session(ws.app, who)
-        # Even metadata-only invalidations reveal when a room is active.
-        await social(ws.app, who.user_id, rid)
-        actor = await membership(state.chat_db, who.user_id, rid)
-        if actor["state"] != "active":
-            await ws.close(1008)
-            return
-        # Only tell clients to resync once their subscription is authorized and registered.
-        await asyncio.wait_for(ws.send_json({"type": "ready", "v": 1}), 3)
+        if inbox:
+            ready = {"type": "inbox", "v": 1, "uid": who.user_id,
+                     "revision": await revision(state.auth_redis, who.user_id)}
+        else:
+            await social(ws.app, who.user_id, rid)
+            actor = await membership(state.chat_db, who.user_id, rid)
+            if actor["state"] != "active":
+                await ws.close(1008)
+                return
+            ready = {"type": "ready", "v": 1}
+        await asyncio.wait_for(ws.send_json(ready), 3)
         incoming = asyncio.create_task(ws.receive())
         pending.add(incoming)
         while True:
@@ -107,7 +140,7 @@ async def live(ws: WebSocket):
             pending.add(changed)
             done, _ = await asyncio.wait(
                 [incoming, changed, signal],
-                timeout=max(0, who.exp - time.time()),
+                timeout=min(55, max(0, who.exp - time.time())) if inbox else max(0, who.exp - time.time()),
                 return_when=asyncio.FIRST_COMPLETED,
             )
             if signal.done() or time.time() >= who.exp:
@@ -120,7 +153,9 @@ async def live(ws: WebSocket):
             # A timer can wake slightly before the JWT deadline on uvloop.
             # An empty wait result isn't a room notification.
             if not done:
-                continue
+                # Recover missed pub/sub hints without polling MongoDB or the directory.
+                if not inbox or await revision(state.auth_redis, who.user_id) == ready["revision"]:
+                    continue
             if incoming in done:
                 if incoming.result()["type"] == "websocket.disconnect":
                     return
@@ -151,6 +186,11 @@ async def live(ws: WebSocket):
             action = "invalidate" if event.policy else "sync"
             event.policy = False
             await verify_session(ws.app, who)
+            if inbox:
+                ready = await update_inbox(ws.app, who.user_id, ready["revision"])
+                await asyncio.wait_for(ws.send_json(ready), 3)
+                await asyncio.sleep(1)
+                continue
             await social(ws.app, who.user_id, rid)
             if secure:
                 await device(state.chat_db, who)

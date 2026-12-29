@@ -45,12 +45,16 @@ try {
     }});
     const {default:app} = await import("../nodeServer/Controllers/src/myApp.js");
     const {OAuthLogin} = await import("../nodeServer/API/AdditionalAuth/handleOAuth.js");
+    const {createRecoveryToken} = await import("../nodeServer/API/Secure/recoveryTokens.js");
+    const {disableAccount} = await import("../nodeServer/API/Login/disableAccount.js");
     hooks.deregister();
     const {blocks} = await import("../nodeServer/Controllers/src/limits/runtime.js");
     await blocks.start();
     const {blockKeys,digest} = await import("../nodeServer/Controllers/src/limits/identity.js");
     const identity = digest("user","alice");
     await exerciseBrowser({app,password,db,redis,OAuthLogin,email:()=>email,
+        resetToken:()=>createRecoveryToken(db,{user_id:"alice",username:"alice",email:"alice@gmail.com"}),
+        disableAccount,
         attemptsKey:"enx:totp:{"+identity+"}:attempts",blockKey:blockKeys(identity)[0],
         generate:(secret,offset=0)=>generateSync({secret,epoch:Math.floor(Date.now()/1000)+offset})});
 } finally {

@@ -1,40 +1,45 @@
 import { useThemeStore } from "../lib/toggleTheme";
 
 const getColor = () => {
-    let crntTheme = useThemeStore(state=>state.theme);
-        switch (crntTheme) {
-            case "dark-white" : return "from-yellow-500 via-pink-500 to-orange-400";
-            case "dark-yellow" : return "from-purple-500 via-yellow-500 to-blue-600";
-            default: return "from-fuchsia-500  via-rose-400 to-purple-500";
-        }
+    let crntTheme = useThemeStore(state => state.theme);
+
+    switch (crntTheme) {
+        case "dark-white":
+            return "from-[#f8fafc] via-[#c4b5fd] to-[#7dd3fc]";
+
+        case "dark-yellow":
+            return "from-[#fef08a] via-[#facc15] to-[#fb7185]";
+
+        default:
+            return "from-[#bef264] via-[#34d399] to-[#22d3ee]";
     }
-
-
-const getGradientColors = () => {
-  const crntTheme = useThemeStore(state => state.theme);
-
-  switch (crntTheme) {
-  case "dark-white":
-    return [
-      "#ffffff", // white
-      "#60a5fa", // soft blue
-      "#c084fc", // soft purple
-    ];
-
-  case "dark-yellow":
-    return [
-      "#fff700", // theme yellow
-      "#f59e0b", // amber
-      "#ff7bff", // orange
-    ];
-
-  default:
-    return [
-      "#00ff00", // neon green
-      "#22c55e", // emerald
-      "#06b6d4", // cyan
-    ];
-}
 };
 
-export {getColor, getGradientColors}
+const getGradientColors = () => {
+    const crntTheme = useThemeStore(state => state.theme);
+
+    switch (crntTheme) {
+        case "dark-white":
+            return [
+                "#f8fafc", // Pearl white
+                "#c4b5fd", // Lavender
+                "#7dd3fc", // Ice blue
+            ];
+
+        case "dark-yellow":
+            return [
+                "#fef08a", // Lemon
+                "#facc15", // Gold
+                "#fb7185", // Coral
+            ];
+
+        default:
+            return [
+                "#bef264", // Lime
+                "#34d399", // Mint
+                "#22d3ee", // Electric cyan
+            ];
+    }
+};
+
+export { getColor, getGradientColors };

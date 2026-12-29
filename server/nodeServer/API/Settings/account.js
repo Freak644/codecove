@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import redis from "../../Controllers/src/config/redis.js";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../Controllers/withTransaction.js";
@@ -90,5 +91,11 @@ export async function block(req,res) {
         ? "INSERT IGNORE INTO chat_blocks (user_id,blocked_id) VALUES (?,?)"
         : "DELETE FROM chat_blocks WHERE user_id=? AND blocked_id=?", [id,target.user_id]);
     await invalidate();
+    const changes = redis.multi();
+    for (const uid of [id, target.user_id]) {
+        changes.set("chat:inbox:" + uid, randomUUID(), {EX:86400});
+        changes.publish("chat:changed", "inbox:" + uid);
+    }
+    await changes.exec();
     res.json({saved:true});
 }

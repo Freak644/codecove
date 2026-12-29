@@ -108,7 +108,6 @@ async def persist(
                 == 2
             )
         seq = room.get("seq", 0) + 1
-        await db.conversations.update_one({"_id": rid}, {"$inc": {"seq": 1}}, session=s)
         record = dict(
             **ident,
             **binding,
@@ -143,6 +142,12 @@ async def persist(
                 await db.envelopes.update_one(
                     {"_id": parent["_id"]}, {"$set": {"closed": True}}, session=s
                 )
+        latest = {"seq": seq, "epoch": epoch, "uid": uid, "at": at, "expires": record.get("expires_at")}
+        await db.conversations.update_one(
+            {"_id": rid}, {"$inc": {"seq": 1}, "$set": {"latest": latest}}, session=s
+        )
+        await db.memberships.update_many({"room": rid, "state": "active"},
+                                         {"$set": {"touched": at}}, session=s)
         await db.envelopes.insert_one(record, session=s)
         return seq
 

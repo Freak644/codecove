@@ -43,7 +43,7 @@ export const LoginAPI = async (rkv,rspo) => {
         }
         const user = isUser[0];
         if (user.factorEnabled) {
-            await challenge(rspo,user,clientInfo.timeZone);
+            await challenge(rkv,rspo,user,clientInfo.timeZone);
             return rspo.status(202).json({twoFactorRequired:true});
         }
         return await completeLogin(rkv,rspo,user,{stamp:credentialStamp(user)},clientInfo.timeZone);
@@ -55,8 +55,8 @@ export const LoginAPI = async (rkv,rspo) => {
 }
 
 export const completeFactorLogin = endpoint(async (req,res) => {
-    const {user,stamp,previous,timeZone} = await verifyLogin(req,res);
-    return completeLogin(req,res,user,{verified:true,stamp,previous},timeZone);
+    const {user,stamp,previous,device,timeZone} = await verifyLogin(req,res);
+    return completeLogin(req,res,user,{verified:true,stamp,previous,device},timeZone);
 });
 
 async function completeLogin(rkv,rspo,{user_id,username,email},proof,timeZone) {

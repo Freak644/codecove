@@ -41,6 +41,7 @@ async def indexes(db):
     await db.conversations.create_index([("visibility", 1), ("handle", 1)])
     await db.memberships.create_index([("room", 1), ("uid", 1)], unique=True)
     await db.memberships.create_index([("uid", 1), ("tab", 1), ("room", 1)])
+    await db.memberships.create_index([("uid", 1), ("tab", 1), ("touched", -1), ("room", -1)])
     await db.memberships.create_index([("room", 1), ("state", 1), ("uid", 1)])
     await db.policy_changes.create_index([("room", 1), ("version", -1)], unique=True)
     await db.policy_changes.create_index([("room", 1), ("action", 1), ("version", -1)])
@@ -75,6 +76,7 @@ def member(room, user, role="member", state="active", tab="General"):
         "role": role,
         "powers": [],
         "tab": tab,
+        "touched": now(),
         "tag_name": "",
     }
 

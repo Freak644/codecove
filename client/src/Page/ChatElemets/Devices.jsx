@@ -1,4 +1,5 @@
 import { useState } from "react";
+import {Monitor,Shield,ChevronRight} from "lucide-react";
 import { chat } from "./chatApi";
 
 export default function Devices({ room, channel = room.channel }) {
@@ -27,15 +28,20 @@ export default function Devices({ room, channel = room.channel }) {
     }
     return (
         <details
-            className="ch-detail-section"
+            className="ch-detail-section ch-devices"
             style={{ overflowWrap: "anywhere" }}
             onToggle={(e) => {
                 if (e.currentTarget.open) reviewDevices();
             }}
         >
-            <summary>{room ? "Encryption devices" : "My encryption devices"} · {local?.state || "Connecting"}</summary>
+            <summary className="ch-action">
+                {room ? <Monitor/> : <Shield/>}
+                <span>{room ? "Encryption devices" : "My devices"}</span>
+                <span className="ch-state" data-active={local?.state==="active"}>{local?.state || "Connecting"}</span>
+                <ChevronRight/>
+            </summary>
             <p>
-                Compare these fingerprints in person or over a trusted call. Clearing site data loses keys.
+                Chat checks device keys automatically. Clearing site data loses previous keys.
                 Each site address has separate keys.
             </p>
             {error && <p role="alert">{error}</p>}
@@ -72,20 +78,6 @@ export default function Devices({ room, channel = room.channel }) {
                     {room.names[m.uid] || m.uid} · {m.thumb}
                 </p>
             ))}
-            {room && ready && local?.state === "active" && (
-                <button
-                    onClick={async () => {
-                        try {
-                            await local.trust(room.id, members, true);
-                            location.reload();
-                        } catch {
-                            fail("Couldn’t save verified devices. Try again.");
-                        }
-                    }}
-                >
-                    I compared these fingerprints
-                </button>
-            )}
         </details>
     );
 }

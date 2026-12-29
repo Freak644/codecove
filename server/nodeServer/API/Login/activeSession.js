@@ -1,6 +1,6 @@
 import { credentialStamp } from "../TwoFactor/crypto.js";
 import { clearFactorCookies, readReturn, remember, sendReturn } from "../TwoFactor/browser.js";
-import { browserDevice } from "./browserDevice.js";
+import { browserDevice, knownDevice } from "./browserDevice.js";
 import { engine } from "../../Controllers/src/limits/runtime.js";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../Controllers/withTransaction.js";
@@ -17,7 +17,8 @@ function setAccess(res, access) {
 }
 
 export async function issueSession(req, res, userId, sessionId, proof) {
-    const device = await browserDevice(req, res);
+    const device = proof?.verified ? await knownDevice(req) : await browserDevice(req, res);
+    if (proof?.verified && (!device || proof.device !== device)) throw new Error("Browser authorization expired");
     const refresh = await newRefresh(sessionId);
     const expires = nowSeconds() + sessionSeconds;
     const {access, grant} = await withTransaction(database, async db => {
@@ -29,7 +30,8 @@ export async function issueSession(req, res, userId, sessionId, proof) {
         if (session.factorEnabled && (!proof?.verified || !proof.stamp)) throw new Error("Authenticator required");
         if (proof?.previous) {
             const current = await readReturn(db, req, true);
-            if (!current || current.session_id !== proof.previous.session_id || current.device_id !== device)
+            if (!current || current.user_id !== userId || current.session_id !== proof.previous.session_id ||
+                current.device_id !== device || current.expires_at !== proof.previous.expires_at)
                 throw new Error("Browser authorization expired");
         }
         await db.execute("INSERT INTO session_credentials(session_id,device_id,refresh_token_hash,expires_at) VALUES (?,?,?,?)",

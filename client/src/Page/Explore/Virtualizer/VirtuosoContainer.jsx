@@ -8,12 +8,18 @@ import { useCursorPages } from "../../DashboardLayout/useCursorPages";
 import { univPostStore } from "../../../lib/basicUserinfo";
 import { ExploreSkeletonCards } from "../skelton";
 
-export default function ExploreFeed({ scroller, list, type, sort, range, q, tag, onTag, onReset }) {
+export default function ExploreFeed({ cache, query, scroller, list, type, sort, range, q, tag, onTag, onReset }) {
     const location = useLocation();
     const filtered = Boolean(q || tag || type !== "all" || range !== "all");
-    const [posts, setPosts] = useState([]);
+    // Only the first page is reused. The cache belongs to this mounted
+    // Explore and is discarded on viewer updates or post mutations.
+    const [seed] = useState(() => {
+        const hit = cache.get(query);
+        return hit?.until > Date.now() ? hit : null;
+    });
+    const [posts, setPosts] = useState(seed?.posts || []);
     const [expired, setExpired] = useState(false);
-    const seen = useRef(new Set());
+    const seen = useRef(new Set(seed?.posts.map(post => post.post_id)));
     const [width, setWidth] = useState(scroller.clientWidth);
     useEffect(() => {
         const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
@@ -34,10 +40,14 @@ export default function ExploreFeed({ scroller, list, type, sort, range, q, tag,
             seen.current.add(post.post_id);
             return true;
         });
+        if (cursor == null && fresh.length) {
+            if (cache.size >= 6) cache.delete(cache.keys().next().value);
+            cache.set(query, {posts:fresh, next:data.nextCursor, until:Date.now()+20000});
+        }
         setPosts(previous => previous.concat(fresh));
         return data.nextCursor;
-    }, [type, sort, range, q, tag]);
-    const { status, error, retry, loadMore } = useCursorPages(readPage);
+    }, [type, sort, range, q, tag, cache, query]);
+    const { status, error, retry, loadMore } = useCursorPages(readPage, seed);
     const rows = useMemo(() => {
         const result = [];
         for (let i = 0; i < posts.length; i += columns) result.push(posts.slice(i, i + columns));
@@ -55,17 +65,19 @@ export default function ExploreFeed({ scroller, list, type, sort, range, q, tag,
             }
             if (Object.keys(fields).length) changes.set(id, fields);
         }
+        if (current.postsById !== previous.postsById) cache.clear();
         if (changes.size) setPosts(items => items.map(post => changes.has(post.post_id)
             ? { ...post, ...changes.get(post.post_id) } : post));
-    }), []);
+    }), [cache]);
 
     function updatePost(id, changes) {
+        cache.clear();
         setPosts(previous => changes === null ? previous.filter(post => post.post_id !== id)
             : previous.map(post => post.post_id === id ? { ...post, ...changes } : post));
     }
     return <div className={'ex-feed' + (list ? ' ex-list' : '')}>
-        {status === "initial" && <ExploreSkeletonCards />}
-        {rows.length > 0 && <Virtuoso customScrollParent={scroller} data={rows} increaseViewportBy={350}
+        {status === "initial" && <ExploreSkeletonCards columns={columns}/>}
+        {rows.length > 0 && <Virtuoso customScrollParent={scroller} data={rows} initialItemCount={Math.min(rows.length,3)} increaseViewportBy={350}
             endReached={loadMore} computeItemKey={(_, row) => row[0].post_id}
             itemContent={(_, row) => <div className="ex-row" style={{gridTemplateColumns: 'repeat(' + columns + ', minmax(0,1fr))'}}>
                 {row.map(post => <PostPreview key={post.post_id} post={post} onTag={onTag} onUpdate={updatePost} />)}

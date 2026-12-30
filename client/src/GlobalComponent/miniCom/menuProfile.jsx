@@ -1,3 +1,4 @@
+import ReadyImage from "../../components/loading/ReadyImage";
 import { avatarSrc } from "../../utils/avatar";
 import { sessionFetch } from "../../lib/session.js";
 import socket from "../../utils/socket";
@@ -10,7 +11,8 @@ const countFormat = new Intl.NumberFormat(undefined, { notation: "compact" });
 export default function MenuProfile({ userInfo }) {
     const { username, name, bio } = userInfo;
     const avatar = avatarSrc(userInfo.avatar);
-    const [stats, setStats] = useState(null);
+    const [stats, setStats] = useState(() => userInfo.follower_count != null &&
+        userInfo.following_count != null ? userInfo : null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -37,7 +39,7 @@ export default function MenuProfile({ userInfo }) {
             setStats(current => ({ ...current, following_count: data.viewerFollowingCount }));
         });
         socket.on("profileFollowers", handleCount);
-        loadStats();
+        if (userInfo.follower_count == null || userInfo.following_count == null) loadStats();
         return () => {
             controller.abort();
             socket.off("profileFollowers", handleCount);
@@ -50,7 +52,7 @@ export default function MenuProfile({ userInfo }) {
             className="block rounded-lg border border-cyan-500/10 bg-indigo-600/10 p-2 text-skin-text hover:bg-indigo-600/20 max-[1025px]:p-1">
             <div className="flex items-center gap-2 max-[1025px]:justify-center">
                 {avatar ?
-                    <img src={avatar} alt="" className="size-8 shrink-0 rounded-full object-cover" /> :
+                    <ReadyImage src={avatar} alt="" className="size-8 shrink-0 rounded-full object-cover" /> :
                     <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-600 text-white">
                         {(name || username || "?").slice(0,1)}
                     </span>}

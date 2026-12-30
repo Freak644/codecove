@@ -1,112 +1,81 @@
 import { useLocation } from "react-router-dom";
-import ErrorBoundary from "./ErrorBoundary";
-import { lazy, Suspense } from "react";
-
-const LoginEL = lazy(()=> import("../Page/Auth/baseFIle"))
-const MenuEL = lazy(()=> import("../GlobalComponent/menu"));
-
-const Header = lazy(()=> import("../GlobalComponent/header"));
+import { lazy, Suspense, useLayoutEffect } from "react";
 import LoaderEL from "../assets/animations/loadingBar";
-const CropperEL = lazy(() => import("./cropperEL"));
-const AbsoluteMenu = lazy(()=> import("../GlobalComponent/absoluteMenu"))
-
-const AnimateRoute = lazy(() => import('./Routes/AnimateRoute'));
-const NoAnimRoutes = lazy(() => import('./Routes/noAnimationRoute'));
-
 import { Loader } from "../lib/loader";
 import { mngCrop, useThemeStore } from "../lib/toggleTheme";
 import { UnivuUserInfo } from "../lib/basicUserinfo";
-
 import socket from "../utils/socket";
-
-// 🔥 new hooks
 import useViewportFix from "../hooks/viewPort";
 import useSocketManager from "../hooks/useSocket";
 import useAuthCheck from "../hooks/useAuthCheck";
 import { handleLogoutGlobal } from "../hooks/useLogout";
 import useRouteCheck from "../hooks/useRouteCheck";
+import "../assets/style/paseTwo.css";
+import "../assets/style/trdStyle.css";
+import "../assets/style/4thStyle.css";
+import "./loading/loading.css";
 
-import '../assets/style/paseTwo.css';
-import '../assets/style/trdStyle.css';
-import '../assets/style/4thStyle.css';
+const Login = lazy(() => import("../Page/Auth/baseFIle"));
+const Shell = lazy(() => import("./SignedShell"));
+const PublicRoutes = lazy(() => import("./Routes/noAnimationRoute"));
+const Cropper = lazy(() => import("./cropperEL"));
 
-import MenuSkeleton from "../GlobalComponent/menuSkel";
-import LoginSkeleton from "../Page/Auth/loginSkel";
-import HomeSkeleton from "../Page/DashboardLayout/skeletonForHome";
+function SessionChange() {
+    // During startup the original HTML loader still owns the screen.
+    if (document.getElementById("mainAppLoader")) return null;
+    return <div className="grid min-h-dvh w-full place-items-center bg-skin-bg text-skin-text"
+        role="status" aria-busy="true" aria-label="Opening EchoNexy">
+        <div className="grid justify-items-center gap-3">
+            <img width="42" height="38" src="/Icon/icon-42x38.webp" alt=""/>
+            <strong className="text-xl">EchoNexy</strong>
+            <span aria-hidden="true" className="wait-shape"/>
+        </div>
+    </div>;
+}
+
+function Handoff() {
+    useLayoutEffect(() => {
+        document.getElementById("mainAppLoader")?.remove();
+    }, []);
+    return null;
+}
 
 export default function MyApp() {
-  useViewportFix();
+    useViewportFix();
+    const toggleTheme = useThemeStore(state => state.toggleTheme);
+    const { status, notice, retryAuth } = useAuthCheck(toggleTheme, localStorage.getItem("theme") || "dark-white");
+    const location = useLocation();
+    const special = useRouteCheck(location.pathname);
+    const userId = UnivuUserInfo(state => state.userInfo?.user_id);
+    const allowed = status === "signedIn" && !!userId;
+    useSocketManager(socket, allowed ? userId : null);
+    const { fileURL, cropLoading, setURL } = mngCrop();
+    const busy = Loader(state => state.isTrue);
+    const unavailable = status === "unavailable";
 
-  const { toggleTheme } = useThemeStore();
-  const currentTheme = localStorage.getItem("theme") || "dark-white";
-
-  const { isLogin, isAuth, unavailable, notice, retryAuth } = useAuthCheck(toggleTheme, currentTheme);
-
-  const { isTrue, toggleLoader } = Loader();
-
-  const location = useLocation();
-  const isChecking = useRouteCheck(location.pathname, toggleLoader);
-
-  const uID = UnivuUserInfo((stat) => stat.userInfo?.user_id);
-  useSocketManager(socket, uID);
-
-  const { fileURL, cropLoading, setURL } = mngCrop();
-
-  return (
-    <>
-      {(isTrue || cropLoading) && <LoaderEL />}
-      {isLogin && isAuth && !unavailable && !isChecking && (
-        <div className="grid min-h-dvh place-items-center text-skin-text" role="status">
-          Checking your session…
-        </div>
-      )}
-
-      {!isLogin && !isChecking && <Suspense fallback={<div className="h-[7dvh] lg:h-[50px]"/>}>
-            <Header/>
-        </Suspense>}
-      {!isLogin && !isChecking && <Suspense fallback={<MenuSkeleton/>}>
-            <MenuEL />
-        </Suspense>}
-
-      {fileURL && (
-        <Suspense fallback={
-          <div className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/80 backdrop-blur-md">
-            <span role="status" className="miniLoader"><span className="sr-only">Loading cropper…</span></span>
-            <button type="button" className="text-skin-text" onClick={() => setURL(null)}>Cancel</button>
-          </div>
-        }>
-          <CropperEL key={fileURL} prevImg={fileURL} />
+    if (!special && status === "checking") return <SessionChange/>;
+    return <>
+        {(busy || cropLoading) && <LoaderEL/>}
+        <Suspense fallback={<SessionChange/>}>
+            {special ? <PublicRoutes/> : allowed ? <Shell key={userId} location={location}/> :
+                status === "signedOut" && <div className="loginContainer flex items-center content-center h-screen w-screen">
+                    <Login/>
+                </div>}
+            <Handoff/>
         </Suspense>
-      )}
-
-      {!isLogin && !isChecking && <Suspense fallback={null}>
-        <AbsoluteMenu />
-      </Suspense>}
-
-      {notice && !isChecking && (
-        <div className={unavailable ? "grid min-h-dvh place-items-center text-skin-text" : "fixed inset-x-0 bottom-2 z-50 text-center text-skin-text"} role="status">
-          <span className="rounded-lg bg-black/80 p-3">{notice}
-            <button type="button" className="ml-3 underline" onClick={retryAuth}>Retry</button>
-            {unavailable && <button type="button" className="ml-3 underline" onClick={handleLogoutGlobal}>Log out</button>}
-          </span>
-        </div>
-      )}
-
-      {isLogin && !isAuth && !isChecking && (
-            <div className="loginContainer flex items-center content-center h-screen w-screen">
-                <Suspense fallback={<LoginSkeleton/>}>
-                    <LoginEL />
-                </Suspense>
+        {(allowed || status === "signedOut") && fileURL && <Suspense fallback={
+            <div className="fixed inset-0 z-30 flex items-center justify-center bg-skin-bg text-skin-text">
+                <span role="status">Loading cropper…</span>
+                <button type="button" className="ml-4" onClick={() => setURL(null)}>Cancel</button>
             </div>
-        )}
-
-      {(!isLogin || isChecking) && (
-        <ErrorBoundary resetKey={location.pathname}>
-          <Suspense fallback={<HomeSkeleton/>}>
-              {isChecking ? <NoAnimRoutes /> : <AnimateRoute location={location} />}
-          </Suspense>
-        </ErrorBoundary>
-      )}
-    </>
-  );
+        }><Cropper key={fileURL} prevImg={fileURL}/></Suspense>}
+        {notice && !special && <div className={unavailable
+            ? "grid min-h-dvh w-full place-items-center bg-skin-bg text-skin-text"
+            : "fixed inset-x-0 bottom-4 z-50 text-center text-skin-text"} role="alert">
+            <div className="rounded-xl bg-skin-bg p-4 shadow-xl">{notice}
+                <button type="button" className="ml-3 underline" onClick={retryAuth}>Retry</button>
+                {unavailable && userId && <button type="button" className="ml-3 underline" onClick={handleLogoutGlobal}>Log out</button>}
+            </div>
+        </div>}
+    </>;
 }

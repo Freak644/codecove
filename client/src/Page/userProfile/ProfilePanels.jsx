@@ -1,3 +1,5 @@
+import ReadyImage from "../../components/loading/ReadyImage";
+import { Rows } from "../../components/loading/Shapes";
 import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -36,10 +38,10 @@ function Achievements({ username, own }) {
     return <section className="lab-card lab-awards">
         <h2><Link to={to}>Achievements <ArrowRight size={16}/></Link></h2>
         {error ? <button onClick={debounceClick("achievements:retry:" + username, retry)}>Retry loading achievements</button> :
-            !data ? <p role="status">Loading…</p> : earned.length ?
+            !data ? <Rows label="Loading achievements" count={1}/> : earned.length ?
                 <Link to={to} className="lab-badges">{earned.slice(0,3).map(badge =>
                     <span key={badge.code} title={badge.description}>
-                        <img src={badge.badge_url} alt=""/>{designs[badge.code].name}
+                        <ReadyImage src={badge.badge_url} alt=""/>{designs[badge.code].name}
                     </span>)}</Link> :
                 <p className="lab-empty">No achievements earned yet.</p>}
     </section>;
@@ -63,20 +65,20 @@ function Projects({ overview, own, open }) {
 
 function PostCard({ post, article, close }) {
     const location = useLocation();
-    const [failed, setFailed] = useState(false);
+    const [failed, setFailed] = useState(null);
     const Icon = article ? FileText : Image;
     const title = post.title || (article ? "Article" : "Moment");
     return <Link className={article ? "lab-article" : "lab-moment"} to={(article ? "/Articles/" : "/post/") + post.id}
         onClick={event => { if (!event.ctrlKey && !event.metaKey) close?.(); }} state={{ background:location }} aria-label={title} title={title}>
-        <span className="lab-cover">{post.cover && !failed ?
-            <img src={post.cover} alt="" loading="lazy" onError={() => setFailed(true)}/> : <Icon size={28}/>}</span>
+        <span className="lab-cover">{post.cover && failed !== post.cover ?
+            <ReadyImage src={post.cover} alt="" loading="lazy" onError={() => setFailed(post.cover)}/> : <Icon size={28}/>}</span>
         {article && (
             <span>
                 <strong className="lab-post-title">{title}</strong>
                 <small><FileText size={15}/> {post.minutes} min read</small>
             </span>
         )}
-        {!article && (!post.cover || failed) && <span className="lab-post-title">{title}</span>}
+        {!article && (!post.cover || failed === post.cover) && <span className="lab-post-title">{title}</span>}
     </Link>;
 }
 
@@ -142,7 +144,7 @@ function Library({ type, username, overview, close, reload }) {
                         {post.title}</label> : <PostCard close={close} post={post} key={post.id} article={type === "article"}/>)}
                 {!busy && !error && !page.items.length && <p>Nothing published yet.</p>}
             </div>
-            {busy && <p role="status">Loading…</p>}
+            {busy && <Rows label="Loading posts" count={2}/>}
             {error && <p role="alert">{error}</p>}
             {!busy && (page.next || (error && !page.items.length)) &&
                 <button className="lab-link" onClick={debounceClick("profile:load:" + username + ":" + type, () => load(page.next))}>Load more</button>}

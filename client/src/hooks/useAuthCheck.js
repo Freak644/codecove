@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { UnivuUserInfo, univPostStore } from "../lib/basicUserinfo";
 import { session, retryDelay } from "../lib/session";
 import socket from "../utils/socket";
@@ -25,11 +25,11 @@ export default function useAuthCheck(toggleTheme, currentTheme) {
             if (checking || stopped || paused) return;
             checking = true;
             try {
-                await session.sync();
+                await session.start();
             } catch (error) {
                 if (stopped) return;
                 // Keep the open page and any unsaved work during a temporary outage.
-                if (!UnivuUserInfo.getState().userInfo?.user_id) setStatus("unavailable");
+                if (!UnivuUserInfo.getState().userInfo?.user_id || error.status === 403 || error.code === "ACCOUNT_TEMPORARILY_BLOCKED") setStatus("unavailable");
                 const delay = retryDelay(error, ++failures);
                 paused = !Number.isFinite(delay);
                 const reason = error.status === 403 ? "Session check denied."
@@ -45,15 +45,27 @@ export default function useAuthCheck(toggleTheme, currentTheme) {
         const unsubscribe = session.subscribe(user => {
             const { userInfo, setInfo } = UnivuUserInfo.getState();
             if (userInfo?.user_id && user && userInfo.user_id !== user.user_id) {
+                setStatus("checking");
+                setInfo({});
+                univPostStore.getState().clearPosts();
                 window.location.reload();
                 return;
             }
             failures = 0;
             paused = false;
-            setNotice("");
             setInfo(user || {});
-            if (!user) univPostStore.getState().clearPosts();
-            setStatus(user ? "signedIn" : "signedOut");
+            if (user) {
+                // Keep the pending login or a retry notice mounted until the
+                // destination shell can replace it in the same commit.
+                startTransition(() => {
+                    setNotice("");
+                    setStatus("signedIn");
+                });
+            } else {
+                setNotice("");
+                univPostStore.getState().clearPosts();
+                setStatus("signedOut");
+            }
             schedule(session.remaining());
             // The server binds each socket to the expiry of its handshake cookie.
             if (user && userInfo?.user_id) socket.disconnect().connect();
@@ -82,5 +94,5 @@ export default function useAuthCheck(toggleTheme, currentTheme) {
         };
     }, [attempt]);
 
-    return { isLogin: status !== "signedIn", isAuth: status !== "signedOut", unavailable: status === "unavailable", notice, retryAuth: () => setAttempt(n => n + 1) };
+    return { status, notice, retryAuth: () => setAttempt(n => n + 1) };
 }

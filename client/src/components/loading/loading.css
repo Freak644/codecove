@@ -1,0 +1,146 @@
+.wait {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.wait-shape {
+    display: block;
+    height: .82rem;
+    width: 100%;
+    flex: none;
+    background: color-mix(in srgb, var(--color-skin-text) 8%, #969bb715);
+    border-radius: .48rem;
+}
+
+.wait-row {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    width: 100%;
+    min-width: 0;
+}
+
+.wait-lines {
+    display: grid;
+    align-content: center;
+    gap: .6em;
+    flex: 1;
+    min-width: 0;
+}
+
+.wait-rows {
+    display: grid;
+    gap: 1.55rem;
+    padding: 1rem .75rem;
+    width: 100%;
+    align-content: start;
+}
+
+.wait :is(.ar-side, .lab-card, .cc-card) > .wait-shape {
+    margin-top: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .wait-shape,
+    .media-wait {
+        animation: wait-breathe 1.6s ease-in-out infinite alternate;
+    }
+}
+
+@keyframes wait-breathe {
+    from { opacity: .58; }
+    to { opacity: 1; }
+}
+
+.wait-posts {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.wait-posts > div {
+    flex: none;
+    display: grid;
+    gap: .7rem;
+    width: min(30rem, calc(100% - 1.5rem));
+}
+
+.wait-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 1.4rem;
+    flex: 1;
+    padding: 1.25rem;
+}
+
+.wait-book {
+    color: var(--print);
+}
+
+.wait-book .wait-shape {
+    background: currentColor;
+    opacity: .14;
+    animation: none;
+}
+
+.wait-book .wait-lines {
+    gap: .75em;
+}
+
+.wait-book .wait-lines span {
+    height: .5em;
+}
+
+@container (max-width: 840px) or (aspect-ratio < 1/1) {
+    .wait-book .bk-sheet[data-side="right"] {
+        display: none;
+    }
+}
+
+.wait .ar-thumbnail {
+    height: auto;
+}
+
+.wait-heat {
+    mask-image: radial-gradient(circle, currentColor 55%, transparent 60%);
+    mask-size: 1rem 1rem;
+}
+
+img:is(.media-wait, .media-failed) {
+    color: transparent;
+    background: color-mix(in srgb, var(--color-skin-text) 10%, transparent);
+}
+
+img.media-failed {
+    opacity: 0;
+}
+
+.media-retry {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: fit-content;
+    height: fit-content;
+    z-index: 1;
+    border: 1px solid currentColor;
+    border-radius: .6rem;
+    color: var(--color-skin-text);
+    background: var(--color-skin-bg);
+    padding: .45rem .85rem;
+}
+
+.ch-row > .ch-empty {
+    margin: auto;
+    padding-inline: 1rem;
+    text-align: center;
+}
+
+.wait .cc-identity .wait-lines {
+    min-width: 6rem;
+}
+
+.wait .ar-card > div {
+    flex: 1;
+}

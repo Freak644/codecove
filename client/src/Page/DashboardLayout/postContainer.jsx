@@ -1,3 +1,4 @@
+import ReadyImage from "../../components/loading/ReadyImage";
 import { BadgeCheck, Code2 } from "lucide-react";
 import { avatarSrc } from "../../utils/avatar.js";
 import { debounceClick } from "../../utils/debounceFun.js";
@@ -62,7 +63,7 @@ function PostsCon({posts, watchSource, onUpdate, feed = false}) {
                     <div className="singlePost text-skin-text rounded-xl w-full flex items-center flex-col gap-2 p-4">
                         <div className="ownerInfo h-12 flex items-center justify-center gap-2.5 w-full">
                             <div className="imgDiv rounded-full h-10 w-10 ">
-                                <img loading="lazy" decoding="async" src={avatarSrc(avatar)} className="rounded-full" alt="DP" />
+                                <ReadyImage loading="lazy" decoding="async" src={avatarSrc(avatar)} className="rounded-full" alt="DP" />
                             </div>
                             <Link to={"/Lab/"+username} state={{ surface, sourcePostId: post_id }} className="nameCat w-4/6 text-sm font-medium gap-1 flex items-start flex-col">
                                 <p className="tracking-wide hover:underline underline-offset-1">{ownerName || (projectCard && username)}{Boolean(Number(posts.verified)) && <BadgeCheck className="inline ml-1 text-sky-400" size={15} aria-label="Verified" />}</p>

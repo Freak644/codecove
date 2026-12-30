@@ -1,3 +1,5 @@
+import { Shape, Wait } from "../../components/loading/Shapes";
+import ReadyImage from "../../components/loading/ReadyImage";
 import { GroupPicture } from "./GroupPhoto";
 import useMessages from "./useMessages";
 import { Poll, PollForm } from "./Poll";
@@ -25,7 +27,7 @@ export function Avatar({ item, online = false }) {
             {item.group && /^[A-Za-z0-9+/]{7744}$/.test(item.avatar_pixels) ? (
                 <GroupPicture pixels={item.avatar_pixels}/>
             ) : image ? (
-                <img src={image} onError={() => setFailed(item.avatar)} alt="" />
+                <ReadyImage src={image} onError={() => setFailed(item.avatar)} alt="" />
             ) : item.group ? (
                 <Hash />
             ) : (
@@ -43,7 +45,7 @@ export function fileHref(file) {
 function FileCard({ file }) {
     return (
         <a className={"ch-file" + (file.url ? " ch-picture" : "")} href={fileHref(file)} download={file.name}>
-            {file.url && <img src={file.url} alt="Shared PNG" />}
+            {file.url && <ReadyImage src={file.url} alt="Shared PNG" />}
             <span className="ch-file-line">
                 <span className="ch-doc">{file.url ? <ImageIcon /> : <FileText />}</span>
                 <span>
@@ -159,6 +161,9 @@ export default function ChatRow({
                     aria-label="Messages"
                     aria-live="polite"
                 >
+                    {chat.loading && <Wait label="Loading messages" className="wait-thread">
+                        <Shape w="42%" h={40}/><Shape w="57%" h={54} className="self-end"/>
+                    </Wait>}
                     {chat.more && (
                         <button
                             onClick={() => {

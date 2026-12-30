@@ -280,8 +280,14 @@ select{
     }
   }
 }
-.rightHome{
-  flex: 0 0 1;
+.underTaker > .leftHome {
+  min-width: 0;
+}
+
+.underTaker > .rightHome {
+  flex: 0 0 clamp(16rem, 26%, 21rem);
+  min-width: 0;
+  overflow: hidden;
   padding: 4px;
 }
 

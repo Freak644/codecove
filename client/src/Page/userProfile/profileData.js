@@ -33,8 +33,13 @@ export function languagesByShare(languages) {
 
 export async function request(path, options = {}) {
     const response = await sessionFetch("/myServer/" + path, options);
-    const data = await response.json();
-    if (!response.ok || data.err) throw new Error(data.err || data.message || "Could not complete the request.");
+    const data = await response.json().catch(() => null);
+    if (!data) throw Object.assign(new Error("Unexpected server response."), {status:response.status});
+    if (!response.ok || data.err) {
+        const error = new Error(data.err || data.message || "Could not complete the request.");
+        error.status = response.status;
+        throw error;
+    }
     return data;
 }
 

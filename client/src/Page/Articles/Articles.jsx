@@ -1,3 +1,5 @@
+import { ThumbnailLink } from "../../components/loading/ReadyImage";
+import { ArticleRows, ArticleSide, tabs } from "../../components/loading/ArticleWait";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { univPostStore } from "../../lib/basicUserinfo";
@@ -9,7 +11,7 @@ import { Author, Actions } from "./ArticleMeta";
 import "./articles.css";
 import "./feed.css";
 
-const tabs = {personal:"For you", following:"Following", latest:"Latest", top:"Top"};
+
 function Writer({person, followed}) {
     const [busy, setBusy] = useState(false);
     return <div className="ar-person">
@@ -118,17 +120,16 @@ function Feed({tab, tag, filter}) {
                             </div>
                             <Actions post={post} onChange={update}/>
                         </div>
-                        {post.cover && <Link to={href} state={{background:location}} tabIndex={-1} aria-label={post.title} className="ar-thumbnail">
-                            <img src={post.cover} loading="lazy" alt=""/>
-                        </Link>}
+                        {post.cover && <ThumbnailLink to={href} state={{background:location}} tabIndex={-1} aria-label={post.title} className="ar-thumbnail" src={post.cover}/>}
                     </article>;
                 })}
-                {busy ? <p className="ar-notice" role="status">Loading articles…</p> :
+                {busy ? <ArticleRows count={data.items.length ? 1 : 3}/> :
                     error ? <p className="ar-notice" role="alert">{error} <button onClick={() => load({...request})}>Retry</button></p> :
                     !data.items.length ? <p className="ar-notice">{tab==="saved" ? "Save an article to read it here." :
                         tab==="following" ? "No articles from writers you follow yet." : "No articles here yet."}</p> :
                     data.next && <button className="ar-more ar-outline" onClick={() => load({cursor:data.next})}>Load more</button>}
             </section>
+            {busy && !data.side && <ArticleSide/>}
             {data.side && <aside className="ar-side">
                 {topics.length>0 && <section><h2>Popular topics</h2>{chips}</section>}
                 <section><h2><button onClick={() => filter("saved","")}>Reading list</button></h2>

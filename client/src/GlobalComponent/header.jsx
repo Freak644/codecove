@@ -1,3 +1,4 @@
+import ReadyImage from "../components/loading/ReadyImage";
 import {useEffect, useRef, useState} from "react";
 import {Link, useLocation, useMatch} from "react-router-dom";
 import {Bell, ChevronDown, CodeXml, Ghost, LogOut, Menu, MessageSquare, OctagonAlert,
@@ -71,7 +72,7 @@ export default function Header() {
             <button className="en-wide" aria-label="Report an issue" {...toggle("report")}><OctagonAlert/></button>
             <Link to="/Notifications" className="en-bell" aria-label="Notifications"><Bell/>{unread>0 && <i/>}</Link>
             <button className="en-account" aria-label="Account options" {...toggle("account")}>
-                <img src={avatarSrc(user?.avatar) || "/Icon/icon-42x38.webp"} alt=""/><ChevronDown size={16}/>
+                <ReadyImage src={avatarSrc(user?.avatar) || "/Icon/icon-42x38.webp"} alt=""/><ChevronDown size={16}/>
             </button>
         </div>
         {menu==="create" && <div className={`en-pop en-new `} >

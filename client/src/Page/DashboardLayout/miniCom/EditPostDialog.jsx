@@ -1,3 +1,4 @@
+import { Rows } from "../../../components/loading/Shapes";
 import { mentions, mentionLimit, mentionError } from "../../../../../server/shared/mentions";
 import MentionHint from "../../Promulgation/MentionHint";
 import { debounceSubmit } from "../../../utils/debounceFun.js";
@@ -71,7 +72,7 @@ export default function EditPostDialog({ post, close, onEdit }) {
                 <h2 id="edit-post-title">Edit {project ? "project" : article ? "article" : "moment"}</h2>
                 <button className="post-action-close" type="button" aria-label="Close" disabled={busy} onClick={close}><X size={19} /></button>
             </header>
-            {!draft && !error && <p role="status">Loading post…</p>}
+            {!draft && !error && <Rows count={3} label="Loading post"/>}
             {draft && (project ? <>
                 {field("title", "Project title", 140, 2)}
                 {field("summary", "Short description", 160, 3)}

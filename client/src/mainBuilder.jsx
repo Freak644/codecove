@@ -34,9 +34,3 @@ createRoot(document.getElementById('rootContainer')).render(
         />
     </StrictMode>
 )
-
-const loader = document.getElementById("mainAppLoader");
-if (loader) loader.remove();
-
-
-//merge 3 apis

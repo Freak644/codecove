@@ -1,3 +1,5 @@
+import ReadyImage from "../../components/loading/ReadyImage";
+import { ProfileBodyWait, ProfilePanelsWait } from "../../components/loading/PageWait";
 import { avatarSrc, profileAvatarSize } from "../../utils/avatar.js";
 import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -51,7 +53,7 @@ function Avatar({ user, own, patch }) {
         }).catch(err => toast.error(err.message)).finally(() => setUploading(false));
     }, [finalIMG, own, patch, setIMG]);
     return <div className="lab-avatar" ref={container}>
-        <img alt={user.username} src={size ? avatarSrc(user.avatar, size) : undefined}/>
+        <ReadyImage alt={user.username} src={size ? avatarSrc(user.avatar, size) : undefined}/>
         {own && <><input hidden type="file" ref={input} accept="image/jpeg,image/png,image/webp,image/avif" onChange={choose}/>
             <button disabled={uploading} aria-label="Change profile photo" onClick={() => input.current.click()}><Camera size={18}/></button></>}
     </div>;
@@ -61,7 +63,7 @@ function Profile({ username, viewer }) {
     const { user, overview, error, reload, patch, source } = useProfile(username, viewer);
     const [busy, setBusy] = useState(false);
     const retry = <p role="alert">{error} <button className="lab-link" onClick={debounceClick("profile:retry:" + username, reload)}>Retry</button></p>;
-    if (!user) return error ? retry : <p role="status">Loading profile…</p>;
+    if (!user) return error ? retry : <ProfileBodyWait/>;
     const own = user.user_id === viewer;
     async function follow() {
         setBusy(true);
@@ -101,13 +103,15 @@ function Profile({ username, viewer }) {
                 <section className="lab-card"><UserPlus/><strong title={String(user.following_count)}>{formatCount(user.following_count)}</strong>Following</section>
             </div>
         </div>
-        {error ? retry : overview ? <ProfilePanels own={own} username={user.username} overview={overview} reload={reload}/> :
-                <p role="status">Loading contributions…</p>}
+        {error && retry}
+        {overview ? <ProfilePanels own={own} username={user.username} overview={overview} reload={reload}/> :
+                !error && <div role="status" aria-label="Loading contributions" aria-busy="true" className="contents"><ProfilePanelsWait/></div>}
     </div>;
 }
 
 export default function ProfilePage() {
-    const { username } = useParams();
+    const ownName = UnivuUserInfo(state => state.userInfo?.username);
+    const username = useParams().username || ownName;
     const viewer = UnivuUserInfo(state => state.userInfo?.user_id);
     return <main key={username} className="lab-page my-scroll text-skin-text">
         <Profile key={viewer} username={username} viewer={viewer}/>

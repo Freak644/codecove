@@ -1,10 +1,11 @@
+import ReadyImage from "../../components/loading/ReadyImage";
 import { avatarSrc } from "../../utils/avatar.js";
 import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 const NewsComp = lazy(()=> import("./miniCom/newsTech"));
 import { UnivuUserInfo } from '../../lib/basicUserinfo';
 const ChartsEL = lazy(()=>import("./miniCom/miniCharts"))
 import { toggleSlider } from '../../lib/tabToggle';
-import CompAnim from '../../assets/animations/compAnimation'; 
+import { Rows } from "../../components/loading/Shapes"; 
 import PostFeedMGMT from "./postFeed";
 import { useCursorPages } from "./useCursorPages";
 import PostSkeleton from "./skeleton/postSkeleton";
@@ -48,7 +49,7 @@ export default function HomePage({ trackWatches }) {
     return (
       <div className="underTaker no-copy">
         <div className="leftHome h-full w-full flex-1 lg:flex-2 flex items-center justify-center flex-wrap">
-          {paging.status === "initial" ? <PostSkeleton /> :
+          {paging.status === "initial" ? <PostSkeleton count={3}/> :
             <PostFeedMGMT posts={posts} onUpdate={updatePost} paging={paging} trackWatches={trackWatches} />}
         </div>
 
@@ -58,7 +59,7 @@ export default function HomePage({ trackWatches }) {
                 shadow-[0_0_10px_rgba(0,255,255,0.1)] backdrop-blur-md">
             <div className="h-1/10 w-full p-3 flex items-center justify-start flex-row gap-2.5 text-skin-text overflow-hidden">
                 <div className="h-10 w-10 border rounded-full flex items-center justify-center overflow-hidden">
-                  <img src={Object.keys(userInfo).length > 0 ? avatarSrc(userInfo.avatar) : null} alt="" />  
+                  <ReadyImage src={Object.keys(userInfo).length > 0 ? avatarSrc(userInfo.avatar) : null} alt="" />  
                 </div>            
                 <p>{userInfo.username || "username"}</p>
                 <div
@@ -71,26 +72,19 @@ export default function HomePage({ trackWatches }) {
                 </div>
                 </div>
             </div>
-            <CompAnim
-            className="flex items-center justify-center h-9/10 w-full p-1 flex-wrap"
-            key={
-              crntTab.news ? "news" :
-              crntTab.charts ? "charts" :
-              crntTab.message ? "msg" : 
-              crntTab.noti ? "noti" : "none"
-            } >
+            <div className="h-9/10 w-full min-h-0 overflow-hidden p-1">
               {crntTab.noti && <Suspense fallback={<NotificationSkeleton/>}>
                     <NotificaitonMini/>
                 </Suspense>}
-              {crntTab.news && <Suspense fallback={null}>
+              {crntTab.news && <Suspense fallback={<Rows/>}>
                   <NewsComp/>
                 </Suspense>}
-              {crntTab.charts && <Suspense fallback={null}>
+              {crntTab.charts && <Suspense fallback={<Rows/>}>
                     <ChartsEL/>
                 </Suspense>}
               {crntTab.message && <Link to="/Chat">Open messages</Link>}
 
-            </CompAnim>
+            </div>
         </div>
       </div>
     );

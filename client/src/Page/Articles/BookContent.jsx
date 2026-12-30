@@ -1,3 +1,4 @@
+import ReadyImage from "../../components/loading/ReadyImage";
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { toast } from "react-toastify";
@@ -30,8 +31,8 @@ function CodeSample({runs, measuring}) {
 export function BookBlock({block, images, measuring = false}) {
     const {type, runs, index, alt, ordinal, continued} = block;
     if (type === "image") {
-        return <figure className="bk-picture">
-            {!measuring && <img src={images[index]} alt={alt}/>}
+        return <figure className="bk-picture relative">
+            {!measuring && <ReadyImage retry src={images[index]} alt={alt}/>}
         </figure>;
     }
     if (type === "pre") return <CodeSample runs={runs} measuring={measuring}/>;
@@ -50,14 +51,14 @@ export function BookBlock({block, images, measuring = false}) {
 }
 
 export function Opening({doc, post}) {
-    const [failed, setFailed] = useState(false);
+
     const cover = doc.has_cover ? post.images_url?.[0] : null;
     return <div className="bk-opening">
         <h1 data-long={doc.title.length > 60}>{doc.title}</h1>
         <div className="bk-author">
             <Author post={post}/><span>·</span><span>{doc.minutes || 1} min read</span>
         </div>
-        {cover && !failed && <img className="ar-hero" src={cover} alt="" onError={() => setFailed(true)}/>}
+        {cover && <div className="relative"><ReadyImage retry className="ar-hero" src={cover} alt=""/></div>}
         {doc.description && <p>{doc.description}</p>}
     </div>;
 }

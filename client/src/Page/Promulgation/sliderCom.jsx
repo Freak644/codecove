@@ -1,3 +1,4 @@
+import ReadyImage from "../../components/loading/ReadyImage";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { UnivuUserInfo } from "../../lib/basicUserinfo";
@@ -38,6 +39,7 @@ export default function ImageSlider({
   const items = imgArray ?? [];
   const count = items.length;
 
+  const [decoded, setDecoded] = useState(null);
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(0);
   const [ratios, setRatios] = useState({}); // src -> width / height
@@ -61,23 +63,6 @@ export default function ImageSlider({
     const r = img.naturalWidth / img.naturalHeight;
     setRatios((prev) => (prev[src] === r ? prev : { ...prev, [src]: r }));
   };
-
-  // Read every image's real ratio up front so the frame doesn't jump while swiping.
-  useEffect(() => {
-    let cancelled = false;
-    items.forEach((item) => {
-      const src = getSrc(item);
-      if (!src) return;
-      const img = new Image();
-      img.onload = () => {
-        if (!cancelled) recordRatio(src, img);
-      };
-      img.src = optimizeImage(src);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [imgArray]);
 
   const go = (dir) => {
     const target = index + dir;
@@ -112,7 +97,7 @@ export default function ImageSlider({
         style={fill ? undefined : { aspectRatio: ratio, maxHeight }}
       >
         {/* Blurred backdrop fills the letterbox space for mismatched ratios */}
-        {currentSrc && (
+        {currentSrc && decoded === currentSrc && (
           <img
             src={optimizeImage(currentSrc)}
             alt=""
@@ -147,14 +132,14 @@ export default function ImageSlider({
               />
             )}
 
-            <img
+            <ReadyImage retry
               src={optimizeImage(currentSrc)}
               alt={`Post image ${index + 1}`}
               title={current?.file?.name}
               draggable={false}
               loading={index === 0 ? "eager" : "lazy"}
               decoding="async"
-              onLoad={(e) => recordRatio(currentSrc, e.currentTarget)}
+              onReady={img => { setDecoded(currentSrc); recordRatio(currentSrc, img); }}
               className="h-full w-full object-contain pointer-events-none rounded-2xl"
             />
           </motion.div>

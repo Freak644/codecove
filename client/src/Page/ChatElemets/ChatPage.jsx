@@ -1,3 +1,5 @@
+import { ThreadWait, chatHint } from "../../components/loading/PageWait";
+import { Rows } from "../../components/loading/Shapes";
 import { useCallback } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { chat, directory, useRoom } from "./chatApi";
@@ -100,8 +102,8 @@ function Conversations({ to, group, visible, viewer }) {
             cache: "no-store",
         })
             .then((r) => (r.ok ? r.json() : null))
-            .then((result) => show(result?.userInfo))
-            .catch(() => show(null));
+            .then(result => { if (!controller.signal.aborted) show(result?.userInfo); })
+            .catch(() => { if (!controller.signal.aborted) show(null); });
         return () => controller.abort();
     }, [peer]);
     const current = peer && presence?.username === peer ? presence : null;
@@ -263,7 +265,7 @@ function Conversations({ to, group, visible, viewer }) {
                 className={
                     "ch-layout" +
                     (mobileThread ? " ch-show-thread" : "") +
-                    (!room || details === false ? " ch-hide-info" : details === true ? " ch-show-info" : "")
+                    ((!room && (blocked || !selected || problem)) || details === false ? " ch-hide-info" : details === true ? " ch-show-info" : "")
                 }
             >
                 <section className="ch-inbox ch-glass" aria-label="Conversations">
@@ -370,7 +372,7 @@ function Conversations({ to, group, visible, viewer }) {
                     )}
                     {query ? (
                         <div className="ch-room-list my-scroll-visible">
-                            <Results key={query + filter} query={query} filter={filter} choose={choose} />
+                            <Results Avatar={Avatar} key={query + filter} query={query} filter={filter} choose={choose} />
                         </div>
                     ) : (
                         <>
@@ -378,9 +380,10 @@ function Conversations({ to, group, visible, viewer }) {
                                 className="ch-room-list my-scroll-visible"
                                 style={{ flex: 1 }}
                                 data={filtered}
+                                initialItemCount={Math.min(filtered.length, 8)}
                                 components={{
                                     EmptyPlaceholder: () =>
-                                        inboxError ? null : inbox.loading ? <p className="ch-empty">Loading…</p> : (
+                                        inboxError ? null : inbox.loading ? <Rows label="Loading conversations" count={7}/> : (
                                             <p className="ch-empty">
                                                 <MessageCircle />
                                                 No conversations here.
@@ -413,7 +416,7 @@ function Conversations({ to, group, visible, viewer }) {
                     {channel.device && <div className="ch-device-list my-scroll-visible"><Devices channel={channel}/></div>}
                 </section>
                 {blocked ? <section className="ch-row ch-glass ch-blocked">
-                    <button onClick={closeRoom}>Back to conversations</button>
+                    <button className="ch-back" onClick={closeRoom}>Back to conversations</button>
                     <h2>You blocked @{blocked.handle}</h2>
                     <BlockUser handle={blocked.handle} blocked refresh={()=>{inbox.reload();refresh();}}/>
                 </section> : room ? (
@@ -445,15 +448,13 @@ function Conversations({ to, group, visible, viewer }) {
                             />
                         </div>
                     </>
-                ) : (
+                ) : selected && !problem ? <ThreadWait onBack={closeRoom}/> : (
                     <section className="ch-row ch-glass">
-                        <button onClick={closeRoom}>
+                        <button className="ch-back" onClick={closeRoom}>
                             Back to conversations
                         </button>
                         <p className="ch-empty" role={problem ? "alert" : "status"}>
-                            {selected
-                                ? problem || "Opening conversation…"
-                                : "Choose a conversation or search for a user or group."}
+                            {selected ? problem : chatHint}
                             {selected && problem && (
                                 <button type="button" onClick={refresh}>
                                     Retry conversation

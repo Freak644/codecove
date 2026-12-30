@@ -1,3 +1,4 @@
+import { Rows } from "../../components/loading/Shapes";
 import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, FileCode2, Folder, FolderOpen, ChevronRight, ArrowUp } from "lucide-react";
@@ -72,7 +73,7 @@ function FileViewer({ project, file, branch, onSaved, navigate, dirty }) {
     }
     return <section className="pj-file">
         {(error || loaded.error) && <p role="alert">{error || loaded.error} <button type="button" onClick={debounceClick("project:reload:" + project.post_id + ":" + file.path, () => { setDraft(null); setError(""); setRetry(n => n + 1); })}>Reload file</button></p>}
-        {loaded.text === undefined && !loaded.error && <p>Loading file…</p>}
+        {loaded.text === undefined && !loaded.error && <Rows count={3} label="Loading file"/>}
         {loaded.text !== undefined && <><div className="pj-toolbar">
             {isMarkdown && <button type="button" onClick={() => setRaw(!raw)}>{raw ? "Preview Markdown" : "View source"}</button>}
             {repo && <a href={branch ? "https://github.com/" + repo + "/edit/" + encodeURIComponent(branch) + "/" + encodePath(file.path) : file.url} target="_blank" rel="noreferrer">{branch ? "Edit on GitHub" : "Open on GitHub"}</a>}
@@ -150,7 +151,7 @@ export default function ProjectFiles({ project, branch, onSaved, place, onNaviga
                 <small>Files with matching paths will be replaced.</small><SourcePicker onChoose={addFiles} />{uploading && <p role="status">Adding files…</p>}
                 {uploadError && <p role="alert">{uploadError}</p>}<ZipExample key={uploadError} open={Boolean(uploadError)} /></fieldset></details>}</div>
             {current?.error && <p role="alert">{current.error} <button type="button" onClick={debounceClick("project:folder:" + project.post_id + ":" + folder, () => { setRemote(null); setRetry(n => n + 1); })}>Retry</button></p>}
-            {!entries && !current?.error && <p>Loading files…</p>}
+            {!entries && !current?.error && <Rows count={3} label="Loading files"/>}
             {entries && (kind === "blob" ? selected ? <FileViewer key={path} {...{ project, branch, onSaved, navigate, dirty }} file={selected} /> : <p>File unavailable.</p> :
                 <>
                     <div className="pj-list-head"><span>Name</span><span className="pj-entry-type">Type</span><span>Size</span></div>

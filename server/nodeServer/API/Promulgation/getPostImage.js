@@ -35,12 +35,18 @@ export async function getPostImage(req, res) {
         const image = await fetch(url, { redirect: "error", signal });
         const type = image.headers.get("content-type")?.split(";")[0];
         if (image.status !== 200 || !formats.has(type) || !image.body) {
+            console.warn("Post media upstream rejected", {
+                legacy, status:image.status, supported:formats.has(type), body:Boolean(image.body),
+            });
             await image.body?.cancel();
             return res.status(502).json({ err: "Image temporarily unavailable." });
         }
         res.type(type);
         await pipeline(Readable.fromWeb(image.body), res, { signal });
-    } catch {
+    } catch (error) {
+        if (!res.destroyed) console.warn("Post media upstream failure", {
+            legacy, timeout:error.name === "TimeoutError", streaming:res.headersSent,
+        });
         if (!res.headersSent && !res.destroyed) res.status(502).json({ err: "Image temporarily unavailable." });
         else res.destroy();
     }

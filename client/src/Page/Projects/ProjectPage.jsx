@@ -1,3 +1,5 @@
+import ReadyImage from "../../components/loading/ReadyImage";
+import { Rows } from "../../components/loading/Shapes";
 import { Caption } from "../DashboardLayout/showCaption";
 import { avatarSrc } from "../../utils/avatar.js";
 import { debounceClick } from "../../utils/debounceFun.js";
@@ -83,11 +85,11 @@ function ProjectDetail({ id, trackWatches }) {
             <Link to="/Explore?type=project">Projects</Link><ChevronRight size={13} /><span>{project?.title || "Project"}</span>
             <Link className="pd-create" to="/projects/new"><Plus size={15} />Create project</Link></nav>
             {(error || postError) && <p role="alert">{error || postError} <button onClick={debounceClick("project:retry:" + id, () => { refresh(); retryPost(); })}>Retry</button></p>}
-            {(!project || !post) && !error && !postError && <p role="status">Loading project…</p>}
+            {(!project || !post) && !error && !postError && <Rows count={3} label="Loading project"/>}
             {detail && <div className="pd-layout"><article className="pd-main">
                 <header className="pd-post"><div className="pd-byline">
                     <Link className="pd-author" to={"/Lab/" + project.username} state={{ sourcePostId: id, surface: "detail" }}>
-                        <span className="pd-avatar">{post.avatar ? <img src={avatarSrc(post.avatar)} alt="" /> : project.username.slice(0, 2)}</span>
+                        <span className="pd-avatar">{post.avatar ? <ReadyImage src={avatarSrc(post.avatar)} alt="" /> : project.username.slice(0, 2)}</span>
                         <span><strong>{post.ownerName || project.username}{Boolean(Number(project.verified)) && <BadgeCheck size={15} />}</strong>
                             <small>@{project.username}{project.published_at && <> · <time dateTime={project.published_at}>{new Date(project.published_at).toLocaleDateString()}</time></>}</small></span>
                     </Link><span className="pd-type"><Code2 size={14} />Project</span>

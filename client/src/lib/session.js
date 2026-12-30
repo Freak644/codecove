@@ -1,16 +1,19 @@
 // Both cookies stay HttpOnly. The client only needs the time until the next check.
 export function createSessionClient({ send, locks, now = Date.now, random = Math.random }) {
+    let generation = 0;
     let pending;
+    let initial;
     let current;
     let due = 0;
     let pause;
     const listeners = new Set();
 
-    async function call(path, method) {
+    async function call(path, method, epoch) {
+        if (epoch !== generation) return null;
         const response = await send("/myServer/auth/" + path, {
             method, credentials: "include", cache: "no-store", signal: AbortSignal.timeout(12000),
         });
-        if (response.status === 401) return null;
+        if (epoch !== generation || response.status === 401) return null;
         if (!response.ok) {
             const body = await response.json().catch(() => ({}));
             const error = new Error(response.status === 403 ? "Session check denied."
@@ -19,34 +22,38 @@ export function createSessionClient({ send, locks, now = Date.now, random = Math
             error.status = response.status;
             error.code = body.code;
             error.retryAfter = Math.max(0, Number(response.headers.get("retry-after") || body.retryAfter) || 0);
-            if (response.status === 429 || response.status === 503) {
+            if (epoch === generation && (response.status === 429 || response.status === 503)) {
                 const until = now() + Math.max(1, error.retryAfter) * 1000;
                 pause = { error, until };
                 due = until;
             }
             throw error;
         }
-        return response.json();
+        const data = await response.json();
+        if (!data || !Number.isFinite(data.expiresIn) ||
+            !(path === "checkAuth" ? data.userInfo?.user_id : data.user_id)) {
+            throw new Error("Invalid session response");
+        }
+        return data;
     }
 
-    async function check() {
+    async function check(epoch) {
         // Read inside the lock so a waiting tab sees the winner's rotated cookies.
-        let state = await call("checkAuth", "GET");
+        let state = await call("checkAuth", "GET", epoch);
         if (!state || (state.renewable && state.expiresIn <= 90)) {
-            const fresh = await call("refresh", "POST");
+            const fresh = await call("refresh", "POST", epoch);
             if (fresh && state?.userInfo?.user_id === fresh.user_id) {
                 state = { ...state, ...fresh };
             } else if (fresh || !locks) {
                 // Without Web Locks, a stale refresh can lose to a concurrent tab.
-                state = await call("checkAuth", "GET");
+                state = await call("checkAuth", "GET", epoch);
                 if (!fresh && state?.renewable && state.expiresIn <= 90) state = null;
             } else {
                 state = null;
             }
         }
-        if (state && (!state.userInfo?.user_id || !Number.isFinite(state.expiresIn))) {
-            throw new Error("Invalid session response");
-        }
+        if (epoch !== generation) return null;
+        if (state && state.expiresIn <= 0) state = null;
         const margin = state?.renewable ? 60 + Math.floor(random() * 30) : 0;
         due = state ? now() + Math.max(1, state.expiresIn - margin) * 1000 : Infinity;
         current = state?.userInfo ?? null;
@@ -61,10 +68,23 @@ export function createSessionClient({ send, locks, now = Date.now, random = Math
         }
         pause = undefined;
         if (!pending) {
-            const task = locks ? locks.request("echonexy-session", check) : check();
-            pending = task.finally(() => { pending = undefined; });
+            const epoch = generation;
+            const run = () => check(epoch);
+            const task = locks ? locks.request("echonexy-session", {signal:AbortSignal.timeout(12000)}, run) : run();
+            pending = task.catch(error => {
+                if (epoch === generation) throw error;
+                return null;
+            }).finally(() => {
+                if (epoch === generation) pending = undefined;
+            });
         }
         return pending;
+    }
+
+    function invalidate() {
+        generation++;
+        current = pending = pause = initial = undefined;
+        due = 0;
     }
 
     const viewerId = () => current?.user_id;
@@ -86,9 +106,31 @@ export function createSessionClient({ send, locks, now = Date.now, random = Math
     }
 
     return {
-        sync, request, recover, viewerId, remaining: () => due - now(),
+        sync, request, recover, viewerId,
+        prime() {
+            initial = sync();
+            return initial;
+        },
+        start() {
+            const task = initial;
+            if (task) queueMicrotask(() => {
+                if (initial === task) initial = undefined;
+            });
+            return task || sync();
+        },
+        async signedIn() {
+            invalidate();
+            if (!await sync()) throw new Error("Sign-in could not be confirmed. Please try again.");
+        },
+        signedOut() {
+            invalidate();
+            due = Infinity;
+            for (const listener of listeners) listener(null);
+        },
+        remaining: () => due - now(),
         subscribe(listener) {
             listeners.add(listener);
+            if (initial && current !== undefined) listener(current);
             return () => listeners.delete(listener);
         },
     };

@@ -1,3 +1,4 @@
+import { Rows } from "../../../components/loading/Shapes";
 import { useEffect, useId, useState } from "react";
 import { Settings } from "lucide-react";
 import BrowserNotifications from "./BrowserNotifications";
@@ -14,7 +15,8 @@ const tabs = [
 ];
 
 export default function NotificationFeed() {
-    const { uid, items, busy, error, unread, next, updates } = useNotifications();
+    const state = useNotifications();
+    const { uid, unread } = state;
     const [settings, setSettings] = useState(false);
     const settingsId = useId();
     const standalone = useLocation().pathname.toLowerCase() === "/notifications";
@@ -22,6 +24,8 @@ export default function NotificationFeed() {
     const [previewTab, setPreviewTab] = useState("");
     const type = standalone ? params.get("type") : previewTab;
     const active = tabs.find(tab => tab.type === type) || tabs[0];
+    const {items, busy, error, next, updates} = uid && state.type === active.type
+        ? state : {items:[], busy:true};
     useEffect(() => viewNotifications(active.type), [active.type]);
 
     function selectTab(next) {
@@ -61,7 +65,7 @@ export default function NotificationFeed() {
                 <NotificationMgmt data={items} />
                 {error && <p role="alert" className="p-3 text-center">{error} <button type="button"
                     className="underline" onClick={loadLatest}>Retry</button></p>}
-                {busy && !items.length && <p role="status" className="p-4 text-center">Loading notifications…</p>}
+                {busy && !items.length && <Rows label="Loading notifications" count={10}/>}
                 {!busy && !error && !items.length && <p className="p-4 text-center text-skin-ptext">No notifications here yet.</p>}
                 {next && <button type="button" className="w-full p-3 text-violet-400"
                     disabled={busy} onClick={loadOlder}>Load earlier activity</button>}

@@ -48,7 +48,7 @@ export default function useInbox(viewer) {
     const [page,set] = useState(null);
     const [error,fail] = useState("");
     const [attempt,retry] = useState(0);
-    const [loading,busy] = useState(false);
+    const [loading,busy] = useState(true);
     const latest = useRef(null);
     const load = useRef(null);
     useEffect(()=>{
@@ -57,6 +57,8 @@ export default function useInbox(viewer) {
         let socket, reconnect, start, attempts=0, working=false, queued=false, wanted;
         latest.current=null;
         set(null);
+        busy(true);
+        fail("");
         async function fetchPage(tab="All", after="") {
             if (signal.aborted) return;
             if (working) {queued=true;return;}
@@ -114,6 +116,7 @@ export default function useInbox(viewer) {
                         checkChatResponse("inbox",saved);
                         latest.current=saved;
                         set(saved);
+                        busy(false);
                         return;
                     } catch { /* Discard incompatible snapshots. */ }
                 }

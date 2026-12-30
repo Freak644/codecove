@@ -1,3 +1,4 @@
+import ReadyImage, { ThumbnailLink } from "../../../components/loading/ReadyImage";
 import { avatarSrc } from "../../../utils/avatar.js";
 import { debounceClick } from "../../../utils/debounceFun.js";
 import { PostActionButton } from "../../DashboardLayout/miniCom/PostActions";
@@ -23,7 +24,7 @@ export default function PostPreview({ post, onTag, onUpdate }) {
     const { post_id: id, ownerName, username, created_at, cover } = post;
     const location = useLocation();
     const target = post.post_moment === "article" ? { to: "/Articles/" + id, state: { background:location } } : post.post_moment === "project" ? { to: "/project/" + id } : { to: "/post/" + id, state: { background: location } };
-    const [failedCover, setFailedCover] = useState(false);
+
     const [busy, setBusy] = useState({});
     const menu = useRef(null);
     const type = ["project", "article"].includes(post.post_moment) ? post.post_moment : "moment";
@@ -57,7 +58,7 @@ export default function PostPreview({ post, onTag, onUpdate }) {
     return <article className={'ex-card ex-' + type}>
         <div className="ex-byline">
             <Link to={'/Lab/' + encodeURIComponent(username)} state={{ surface: "explore", sourcePostId: id }} className="ex-author">
-                <span className="ex-avatar">{ownerName?.[0]}{post.avatar && <img src={avatarSrc(post.avatar)} alt="" loading="lazy" onError={event => {event.currentTarget.hidden = true;}} />}</span>
+                <span className="ex-avatar">{ownerName?.[0]}{post.avatar && <ReadyImage src={avatarSrc(post.avatar)} alt="" loading="lazy" onError={event => {event.currentTarget.hidden = true;}} />}</span>
                 <span><strong>{ownerName}{Boolean(post.verified) && <BadgeCheck size={14} aria-label="Verified" />}</strong>
                     <small>@{username} · <time dateTime={created_at}>{age(created_at)}</time></small>
                 </span>
@@ -75,9 +76,8 @@ export default function PostPreview({ post, onTag, onUpdate }) {
                 </div>
             </details>
         </div>
-        <Link {...target} className="ex-preview" aria-label={'Read ' + title}>
-            {cover && !failedCover ? <img src={cover} alt="" loading="lazy" decoding="async" onError={() => setFailedCover(true)} /> : <Icon aria-hidden="true" />}
-        </Link>
+        {cover ? <ThumbnailLink {...target} className="ex-preview" src={cover} aria-label={'Read ' + title}/>
+            : <Link {...target} className="ex-preview" aria-label={'Read ' + title}><Icon aria-hidden="true"/></Link>}
         <div className="ex-copy"><Link {...target}><h2>{title}</h2>{rest.length > 0 && <p>{rest.join(" ")}</p>}</Link>
             <div className="ex-tags">{post.tags.slice(0, 3).map(t => <button key={t.tag_id} onClick={() => onTag(t.tag_name)}>#{t.tag_name}</button>)}</div>
         </div>

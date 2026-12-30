@@ -62,7 +62,7 @@ export function connectNotifications(socket, uid) {
     account = uid;
     lastUnread = undefined;
     liveChange = false;
-    useNotifications.setState({ ...empty, uid });
+    useNotifications.setState({ ...empty, uid, busy:useNotifications.getState().type !== "summary" });
     function changed() {
         liveChange = document.hidden && alertsEnabled(uid);
         refreshNotifications();
@@ -74,7 +74,8 @@ export function connectNotifications(socket, uid) {
     socket.on("connect", refreshNotifications);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", refreshNotifications);
-    refreshNotifications();
+    if (useNotifications.getState().type === "summary") refreshNotifications();
+    else void load();
     return () => {
         socket.off("notificationsChanged", changed);
         socket.off("connect", refreshNotifications);
@@ -90,7 +91,7 @@ export function connectNotifications(socket, uid) {
 }
 
 export function viewNotifications(type) {
-    useNotifications.setState({ type, items: [], next: null, browsingOlder: false, updates: false });
+    useNotifications.setState({ type, items: [], busy:true, error:"", next: null, browsingOlder: false, updates: false });
     void load();
     return () => {
         pending?.abort();

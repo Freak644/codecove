@@ -1,3 +1,4 @@
+import ReadyImage from "../components/loading/ReadyImage";
 import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Bell, Compass, House, Plus, UserRound } from "lucide-react";
@@ -37,12 +38,14 @@ export default function MiniMenu({ avatar, username }) {
             to: username ? "/Lab/" + encodeURIComponent(username) : null,
             icon: <span className="dock-photo">
                 {photo && photo !== failedPhoto
-                    ? <img src={photo} alt="" onError={() => setFailedPhoto(photo)} />
+                    ? <ReadyImage src={photo} alt="" onError={() => setFailedPhoto(photo)} />
                     : <UserRound />}
             </span>,
         },
     ];
-    const activeIndex = items.findIndex(item => item.to === location.pathname);
+    const path = /^\/Lab\/?$/i.test(location.pathname) && username
+        ? "/Lab/" + encodeURIComponent(username) : location.pathname;
+    const activeIndex = items.findIndex(item => item.to === path);
 
     return (
         <>

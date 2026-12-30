@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { SquareTerminal, MousePointer2 } from "lucide-react";
 import { motion as Motion, useReducedMotion, useSpring } from "framer-motion";
-import { ParticleText } from "canvas-text-particle";
+
 
 const lines = {
     login:["Let your ideas", "echo.", "Share your work, discover new perspectives, and connect with developers who think like you."],
@@ -21,22 +21,39 @@ function ParticleWord({word, reduced}) {
         const canvas = ref.current;
         if (reduced || !canvas?.getContext("2d")) return;
         let animation;
-        const observer = new ResizeObserver(() => {
+        let Particle;
+        let requested = false;
+        let active = true;
+        function render() {
             animation?.destroy();
             const width = canvas.clientWidth;
-            if (!width) return;
+            if (!active || !width) return;
+            if (!requested) {
+                requested = true;
+                import("canvas-text-particle").then(({ParticleText}) => {
+                    if (!active) return;
+                    Particle = ParticleText;
+                    render();
+                }).catch(() => { /* Keep the static word. */ });
+            }
+            if (!Particle) return;
             canvas.width = width;
             canvas.height = canvas.clientHeight;
             const size = Math.floor(width / (word === "Belong." ? 3.85 : 2.95));
-            animation = new ParticleText(canvas, {
+            animation = new Particle(canvas, {
                 text:word, color:getComputedStyle(canvas).color, fontSize:size,
                 gap:3, repelRadius:size*.35, spread:.65,
                 friction:.86, returnSpeed:.085
             }).mount();
             canvas.dataset.ready = "true";
-        });
+        }
+        const observer = new ResizeObserver(render);
         observer.observe(canvas);
-        return () => { observer.disconnect(); animation?.destroy(); };
+        return () => {
+            active = false;
+            observer.disconnect();
+            animation?.destroy();
+        };
     },[word,reduced]);
     return <span className="auth-particles" onPointerMove={moveTrail} onPointerLeave={()=>drift.set(0)}>
         {!reduced && <canvas ref={ref} aria-hidden="true"/>}
@@ -55,7 +72,7 @@ export default function Tagline({stage}) {
     const reduced = useReducedMotion();
     return <aside className="auth-hero">
         <div className="auth-brand"><SquareTerminal/>EchoNexy</div>
-        <Motion.div className="auth-story" key={stage} initial={reduced ? false : {opacity:0,y:12}}
+        <Motion.div className="auth-story" key={stage} initial={false}
             animate={{opacity:1,y:0}} transition={{duration:.4}}>
             <p className="auth-headline">{headline} <ParticleWord word={word} reduced={reduced}/></p>
             <p>{copy}</p>

@@ -1,3 +1,4 @@
+import ReadyImage from "../../components/loading/ReadyImage";
 import { useEffect, useRef, useState } from "react";
 import { Rotate3D } from "lucide-react";
 import { designs } from "./catalog";
@@ -102,7 +103,7 @@ export default function BadgeViewer({ badge }) {
 
     const live = ready && !failed;
     return <div className="ach-viewer">
-        {!live && <img src={badge.badge_url} alt={designs[badge.code].name} />}
+        {!live && <ReadyImage src={badge.badge_url} alt={designs[badge.code].name} />}
         <canvas ref={canvas} hidden={!live} tabIndex={live ? 0 : -1}
             aria-label={designs[badge.code].name + " 3D badge. Drag or use left and right arrows to rotate. Home resets."} />
         {live && <small><Rotate3D size={16} /> Drag to rotate</small>}

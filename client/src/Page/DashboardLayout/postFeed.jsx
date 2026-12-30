@@ -2,9 +2,10 @@ import { debounceClick } from "../../utils/debounceFun.js";
 import { Virtuoso } from "react-virtuoso";
 import PostsCon from "./postContainer";
 
-function FeedFooter({ context: { status, error, retry } }) {
+function FeedFooter({ context: { status, error, retry, loadMore } }) {
   return (
     <div className="h-20 w-full flex justify-center items-center">
+      {status === "ready" && <button className="text-skin-text" onClick={loadMore}>Load more posts</button>}
       {status === "more" && <div role="status" aria-label="Loading more posts" className="miniLoader" />}
       {status === "error" && <button className="text-skin-text" onClick={debounceClick("feed:retry", retry)}>{error} · Retry</button>}
       {status === "end" && (
@@ -27,12 +28,14 @@ const renderPost = (_, post, context) => (
 
 export default function PostFeedMGMT({ posts, paging, trackWatches, onUpdate }) {
   if (!posts.length && paging.status === "ready") return <button className="text-skin-text" onClick={debounceClick("feed:more", paging.loadMore)}>Load more posts</button>;
+  if (!posts.length && paging.status === "end") return <p role="status" className="text-skin-text">No posts yet.</p>;
   if (!posts.length) return <FeedFooter context={paging} />;
   return (
     <Virtuoso
       style={{ height: "100%", width: "100%" }}
       className="my-scroll"
       data={posts}
+      initialItemCount={Math.min(2,posts.length)}
       computeItemKey={postKey}
       itemContent={renderPost}
       endReached={paging.loadMore}

@@ -1,3 +1,4 @@
+import { session } from "../../lib/session";
 import { useState } from "react";
 import { Submit } from "./AuthFields";
 import { motion as Motion, useReducedMotion } from "framer-motion";
@@ -23,7 +24,7 @@ export default function FactorLogin({mode,onBack}) {
             });
             const result = await authResult(response);
             if (!response.ok || result.pass !== "Login") throw new Error(result.err || "Sign in again.");
-            location.reload();
+            await session.signedIn();
         } catch (err) {
             setError(err.message);
             setCode("");

@@ -8,14 +8,11 @@ import socket from "../../utils/socket";
 import { request } from "./profileData";
 
 async function recordVisit(body) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-            const res = await sessionFetch("/myServer/writeUser/profileOpen", {
-                method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-            });
-            if (res.status < 500) return;
-        } catch { /* Reuse the same visit ID on retry. */ }
-    }
+    try {
+        await sessionFetch("/myServer/writeUser/profileOpen", {
+            method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        });
+    } catch { /* Optional visit telemetry must not block the profile. */ }
 }
 
 export function useProfile(username, viewer) {
@@ -29,7 +26,7 @@ export function useProfile(username, viewer) {
     const reload = useCallback(() => refresh(n => n+1), []);
     const id = user?.user_id;
     const patch = useCallback(changes => {
-        setUser(prev => ({ ...prev, ...changes }));
+        setUser(prev => prev && ({ ...prev, ...changes }));
         if (changes.avatar && id === viewer) {
             const { userInfo, setInfo } = UnivuUserInfo.getState();
             if (userInfo.user_id === id && userInfo.avatar !== changes.avatar) {
@@ -42,26 +39,32 @@ export function useProfile(username, viewer) {
         const controller = new AbortController();
         const { signal } = controller;
         const query = "?username=" + encodeURIComponent(username);
-        async function load() {
-            try {
-                setError("");
-                const { userInfo: profile } = await request("readUser/getUserInfo" + query, { signal });
+        setError("");
+        function failed(err) {
+            if (signal.aborted) return;
+            if ([401,403,404].includes(err.status)) {
+                controller.abort();
+                setOverview(null);
+                setUser(null);
+                setError(err.status === 404 ? "Profile not found." : "This profile is unavailable.");
+            } else {
+                setError(err.message);
+            }
+        }
+        request("readUser/getUserInfo" + query, { signal })
+            .then(({userInfo:profile}) => {
                 if (signal.aborted) return;
+                if (!profile?.user_id) throw new Error("Profile unavailable.");
                 setUser(profile);
                 const own = profile.user_id === viewer;
                 if (!own && !visited.current) {
                     visited.current = true;
                     void recordVisit({ user_id: profile.user_id, visitId: interactionRequestId(), sourcePostId, sourceCommentId, surface });
                 }
-                const result = await request("readUser/profileOverview" + query, { signal });
-                if (!signal.aborted) setOverview(result);
-            } catch (err) {
-                if (signal.aborted) return;
-                setOverview(null);
-                setError(err.message);
-            }
-        }
-        load();
+            }).catch(failed);
+        request("readUser/profileOverview" + query, { signal })
+            .then(result => { if (!signal.aborted) setOverview(result); })
+            .catch(failed);
         return () => controller.abort();
     }, [username, viewer, attempt, sourcePostId, sourceCommentId, surface]);
 

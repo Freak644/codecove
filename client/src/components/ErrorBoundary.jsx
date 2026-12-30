@@ -9,6 +9,10 @@ export default class ErrorBoundary extends Component {
         return { failed: true };
     }
 
+    componentDidCatch() {
+        document.getElementById("mainAppLoader")?.remove();
+    }
+
     componentDidUpdate(previous) {
         if (this.state.failed && previous.resetKey !== this.props.resetKey) {
             this.setState({ failed: false });
@@ -19,7 +23,7 @@ export default class ErrorBoundary extends Component {
         if (!this.state.failed) return this.props.children;
         const { resetKey } = this.props;
         return (
-            <main className={resetKey ? "routeContainer" : "grid min-h-dvh place-items-center"}>
+            <main className={this.props.inline ? "grid h-full w-full place-items-center" : resetKey ? "routeContainer" : "grid min-h-dvh place-items-center"}>
                 <section role="alert" className="max-w-md p-6 text-center text-skin-text">
                     <h2 className="text-lg font-semibold">
                         {resetKey?.toLowerCase() === "/chat"
@@ -27,6 +31,7 @@ export default class ErrorBoundary extends Component {
                             : "This page couldn’t load"}
                     </h2>
                     <p className="my-3">Check your connection and try loading the page again.</p>
+                    {this.props.onRetry && <button type="button" className="mr-5 underline" onClick={this.props.onRetry}>Retry</button>}
                     <button type="button" className="underline" onClick={() => window.location.reload()}>
                         Reload page
                     </button>

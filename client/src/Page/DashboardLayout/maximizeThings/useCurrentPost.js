@@ -15,6 +15,7 @@ export function useCurrentPost(postID) {
             params: { post_id: postID },
             signal: controller.signal,
         }).then(({ data }) => {
+            if (data.pass?.post_id !== postID) throw new Error("Post unavailable.");
             if (!controller.signal.aborted) univPostStore.getState().setUnivPost({ [postID]: data.pass });
         }).catch(cause => {
             if (!controller.signal.aborted) setError(cause.response?.data?.err || cause.message);

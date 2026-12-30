@@ -1,3 +1,4 @@
+import ReadyImage from "../../components/loading/ReadyImage";
 import { Link, useLocation } from "react-router-dom";
 import { useState } from "react";
 import { BadgeCheck, Bookmark, Heart, MessageCircle } from "lucide-react";
@@ -9,9 +10,9 @@ import { univPostStore } from "../../lib/basicUserinfo";
 export function Author({post, subtitle}) {
     const name = post.ownerName || post.name || post.username;
     const src = avatarSrc(post.avatar);
-    const [failed, setFailed] = useState(false);
+    const [failed, setFailed] = useState(null);
     return <Link className="ar-author" to={"/Lab/" + post.username}>
-        {src && !failed ? <img src={src} alt="" onError={() => setFailed(true)}/>
+        {src && failed !== src ? <ReadyImage src={src} alt="" onError={() => setFailed(src)}/>
             : <span className="ar-initial">{name.slice(0, 1)}</span>}
         <span><strong>{name}{!!Number(post.verified) && <BadgeCheck size={16}/>}</strong>
             <small>{subtitle || (post.created_at && new Date(post.created_at).toLocaleDateString(undefined,

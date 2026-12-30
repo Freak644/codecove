@@ -1,3 +1,5 @@
+import ReadyImage from "../../components/loading/ReadyImage";
+import { AchievementWait } from "../../components/loading/PageWait";
 import { debounceClick } from "../../utils/debounceFun.js";
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -31,8 +33,9 @@ export default function Achievements() {
     const { data, error, retry } = useCollection(username);
     const [selected, select] = useState(null);
     const stage = useRef(null);
+    if (!data && !error) return <AchievementWait/>;
     if (!data) return <main className="ach-page ach-wait text-skin-text" role="status">
-        {error ? <><p>{error}</p><button onClick={debounceClick("achievements:retry:" + username, retry)}>Try again</button></> : "Loading achievements…"}
+        <><p>{error}</p><button onClick={debounceClick("achievements:retry:" + username, retry)}>Try again</button></>
     </main>;
 
     const { badges, progress, own } = data;
@@ -87,7 +90,7 @@ export default function Achievements() {
                             if (stage.current.getBoundingClientRect().top < stage.current.closest(".ach-page").getBoundingClientRect().top) stage.current.scrollIntoView({ block:"start" });
                         }}>
                         <StateIcon className={unlocked ? "ach-done" : ""} size={15} />
-                        <img src={badge.badge_url} alt="" />
+                        <ReadyImage src={badge.badge_url} alt="" />
                         <strong>{name}</strong>
                         <span>{badge.difficulty}</span>
                     </button>;

@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { chat, directory } from "./chatApi";
-import { Avatar } from "./ChatRow";
+import { Rows } from "../../components/loading/Shapes";
 
-export function Results({ query, filter, choose, explore = false }) {
+export function Results({ query, filter, choose, Avatar, explore = false }) {
     const [rows, set] = useState([]);
     const [cursor, page] = useState({ users: "", groups: "" });
     const [next, more] = useState(null);
+    const [attempt,retry] = useState(0);
     const [status, report] = useState("Searching…");
     const q = query.trim().replace(/^@/, "").toLowerCase();
     useEffect(() => {
@@ -61,15 +62,17 @@ export function Results({ query, filter, choose, explore = false }) {
                 if (!signal.aborted) report(navigator.onLine ? e.message : "You’re offline.");
             }
         }
-        const timer = setTimeout(search, 300);
+        const timer = setTimeout(search, explore ? 0 : 300);
         return () => {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [q, filter, cursor, explore]);
+    }, [q, filter, cursor, explore, attempt]);
     return (
         <>
-            {status && <p role="status">{status}</p>}
+            {status.startsWith("Searching") ? <Rows count={explore ? 2 : 4} label={status}/> :
+                status && <p role="status">{status} {explore && status !== "No matching results." &&
+                    <button onClick={() => { report("Searching…"); retry(n=>n+1); }}>Retry</button>}</p>}
             {rows.slice(0, explore ? 4 : 80).map((r) =>
                 explore ? (
                     <Link key={r.id} className="block py-2" to={"/Chat?group=" + r.handle}>

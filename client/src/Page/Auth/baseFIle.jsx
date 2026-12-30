@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react"
 import FaceToggle, { toggleMini } from "../../lib/tabToggle";
 import verifyZu from "../../lib/verifyZu";
 const SginUp = lazy(() => import("./SginUP/sginUp"));
-const LoginCon = lazy(() => import("./loginEl"));
+import LoginCon from "./loginEl";
 const ForgotEl = lazy(() => import("./forgotPass"));
 import { motion as Motion, useReducedMotion } from "framer-motion";
 import Tagline from "./Tagline";
@@ -15,6 +15,10 @@ export default function LoginEL() {
     let [searchParams] = useSearchParams();
     const [err] = useState(decodeURIComponent(searchParams.get("err")))
     const {currentTab: face, setTab} = FaceToggle();
+    const [visited, setVisited] = useState(() => new Set([face]));
+    useEffect(() => {
+        if (!visited.has(face)) setVisited(previous => new Set([...previous, face]));
+    }, [face, visited]);
     const isVerifying = verifyZu(state => Boolean(state.pending));
     useEffect(()=>{
         if (err.length > 5) {
@@ -39,7 +43,7 @@ export default function LoginEL() {
                     {Object.entries({front:<LoginCon/>,right:<SginUp/>,left:<ForgotEl/>}).map(([side,panel]) =>
                         <div key={side} aria-hidden={face !== side} inert={face !== side} className={`face ${side}`}
                             style={{transform:`rotateY(${angles[side]}deg) translateZ(50cqw)`}}>
-                            <Suspense fallback={<LoginSkeleton/>}>{panel}</Suspense>
+                            {(face === side || visited.has(side)) && <Suspense fallback={<LoginSkeleton signup={side === "right"}/>}>{panel}</Suspense>}
                         </div>
                     )}
                 </Motion.div>

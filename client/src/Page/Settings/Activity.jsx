@@ -1,3 +1,4 @@
+import { Rows } from "../../components/loading/Shapes";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bookmark, ArrowUpRight, Heart, MessageSquare, FolderGit2, FileText, MessageCircleHeart } from "lucide-react";
@@ -34,7 +35,7 @@ function Feed({type}) {
             {item.post_moment==="project"?<FolderGit2/>:<FileText/>}
             <span><strong>{item.comment || item.title || item.caption || "View post"}</strong><small>@{item.username} · {item.post_moment}</small></span><ArrowUpRight/>
         </Link>)}
-        {status && <p role="status">{status}</p>}
+        {status==="Loading…" ? <Rows label="Loading activity" count={items.length ? 1 : 5}/> : status && <p role="alert">{status}</p>}
         {status && status!=="Loading…" && <button onClick={()=>load({...query})}>Retry</button>}
         {!status && !items.length && <p>Nothing here yet.</p>}
         {next && !status && <button onClick={()=>load({before:next})}>Load more</button>}

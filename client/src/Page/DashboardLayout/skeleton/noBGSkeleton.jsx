@@ -1,4 +1,5 @@
 import { useLocation } from "react-router-dom";
+import { Rows } from "../../../components/loading/Shapes";
 import PostSkeleton from "./postSkeleton";
 import { CommentListSkeleton } from "../maximizeThings/commentSkeL";
 
@@ -18,9 +19,9 @@ export default function PostRouteSkeleton() {
         );
     }
     return (
-        <div className="underTaker gap-4">
-            <div className="ImageCon bg-gray-700 animate-pulse w-2/4 h-full" />
-            <div className="bg-gray-700 w-2/4 animate-pulse h-full" />
+        <div className="underTaker gap-4 overflow-hidden">
+            <PostSkeleton/>
+            <div className="hidden md:block w-2/4"><Rows label="Loading details"/></div>
         </div>
     );
 }

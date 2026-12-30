@@ -22,6 +22,7 @@ async function wire(room, local, kind, content, poll) {
 }
 export default function useMessages(room) {
     const { identity: local, tick, revision } = room.channel;
+    const [received, markReceived] = useState(false);
     const [messages, set] = useState([]),
         [more, page] = useState(false),
         [busy, pending] = useState(false);
@@ -95,6 +96,7 @@ export default function useMessages(room) {
                             ...rows.map((x) => x.seq),
                             result.cursor || 0,
                         );
+                    markReceived(true);
                     if (batch.length) set((prev) => (older ? [...batch, ...prev] : [...prev, ...batch]));
                     again = !older && after && result.more;
                 } while (again);
@@ -166,6 +168,7 @@ export default function useMessages(room) {
     }
     return {
         enabled,
+        loading: Boolean(active && !received && !error),
         messages,
         more,
         older: () => sync(true),

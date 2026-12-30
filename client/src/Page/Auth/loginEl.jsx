@@ -4,7 +4,8 @@ import { debounceClick, debounceSubmit } from "../../utils/debounceFun.js";
 import { useEffect, useRef, useState } from "react";
 import FaceToggle from "../../lib/tabToggle";
 import { toast } from "react-toastify";
-import { Loader} from "../../lib/loader";
+import { session } from "../../lib/session";
+import { checkBrowser, releaseBrowserCheck } from "../../lib/browserMode";
 import { UserRound } from "lucide-react";
 import { GitHubIcon, GoogleSvg } from "../../utils/SVG/SVG";
 import { PasswordField, Submit } from "./AuthFields";
@@ -12,14 +13,16 @@ import { getDeviceId } from "../../utils/deviceId";
 
 export default function LoginCon() {
     const [mode,setMode] = useState("checking");
-    useEffect(()=>{
-        const controller = new AbortController();
-        fetch("/myServer/auth/twoFactor",{cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(6000)])})
-            .then(response=>response.ok ? response.json() : null)
-            .then(data=>{if(!controller.signal.aborted) setMode(data?.mode || null);})
-            .catch(()=>{if(!controller.signal.aborted) setMode(null);});
-        return ()=>controller.abort();
-    },[]);
+    const [attempt, retry] = useState(0);
+    const [busy, setBusy] = useState(false);
+    useEffect(() => {
+        let active = true;
+        const task = checkBrowser();
+        task.then(value => { if (active) setMode(value); },
+            () => { if (active) setMode("failed"); })
+            .finally(() => releaseBrowserCheck(task));
+        return () => { active = false; };
+    }, [attempt]);
 
     const isCalled = useRef(false);
     const {setTab} = FaceToggle();
@@ -28,11 +31,11 @@ export default function LoginCon() {
         passwordVal:"",
     });
 
-    const {isTrue,toggleLoader} = Loader();
+    const isTrue = busy || mode === "checking" || mode === "failed";
     const handleSubmit = async (evnt) => {
     
-        if (isCalled.current) return;
-        toggleLoader(true)
+        if (isTrue || isCalled.current) return;
+        setBusy(true)
         isCalled.current = true
         let formData = new FormData(evnt.target);
         let {Email,Password} = Object.fromEntries(formData);
@@ -58,14 +61,15 @@ export default function LoginCon() {
             if (result.twoFactorRequired) {
                 setType({passwordVal:"",pwdType:"password"});
                 setMode("challenge");
+                setBusy(false);
+                isCalled.current = false;
                 return;
             }
             if (!rkv.ok || result.pass !== "Login") throw new Error("Sign in failed.");
-            location.reload();
+            await session.signedIn();
         } catch (error) {
             toast.error(error.message)
-        } finally{
-            toggleLoader(false);
+            setBusy(false);
             isCalled.current = false
         }
     }
@@ -78,28 +82,28 @@ export default function LoginCon() {
     }
     
 
-    if (mode === "checking") return <p role="status">Checking this browser…</p>;
-    if (mode) return <FactorLogin mode={mode} onBack={()=>setMode(null)}/>;
-    return <form className="auth-form" onSubmit={debounceSubmit("auth:login", handleSubmit)}>
+    if (mode && !isTrue) return <FactorLogin mode={mode} onBack={()=>setMode(null)}/>;
+    return <form className="auth-form" aria-busy={isTrue} onSubmit={debounceSubmit("auth:login", handleSubmit)}>
         <header><h1>Welcome back</h1><p>Log in to EchoNexy</p></header>
-        div
         <div>
             <label htmlFor="Email">Username</label>
             <div className="auth-input"><UserRound/>
-                <input name="Email" id="Email" required autoComplete="username" placeholder="Enter your username"/>
+                <input name="Email" id="Email" disabled={isTrue} required autoComplete="username" placeholder="Enter your username"/>
             </div>
         </div>
-        <PasswordField id="Paswrd" name="Password" autoComplete="current-password"
+        <PasswordField id="Paswrd" disabled={isTrue} name="Password" autoComplete="current-password"
             type={mgmtPass.pwdType} value={mgmtPass.passwordVal}
             onChange={e=>setType({...mgmtPass,passwordVal:e.target.value})}
             toggle={()=>setType({...mgmtPass,pwdType:mgmtPass.pwdType==="password"?"text":"password"})}
-            forgot={()=>setTab("left")}/>
-        <Submit disabled={isTrue} busy={isTrue && "Logging in…"}>Log in</Submit>
+            forgot={()=>{ if (!isTrue) setTab("left"); }}/>
+        {mode === "failed" ? <button type="button" className="btn auth-primary"
+            onClick={() => {setMode("checking"); retry(n => n+1);}}>Browser check failed · Retry</button> :
+            <Submit disabled={isTrue} busy={isTrue && <span role="status">{busy ? "Logging in…" : "Checking this browser…"}</span>}>Log in</Submit>}
         <div className="auth-divider">or continue with</div>
         <div className="auth-social">
             <button type="button" disabled={isTrue} onClick={debounceClick("auth:oauth",loginWithGithub)}><GitHubIcon/>GitHub</button>
             <button type="button" disabled={isTrue} onClick={debounceClick("auth:oauth",loginWithGoogle)}><GoogleSvg/>Google</button>
         </div>
-        <p>New to EchoNexy? <button onClick={()=>setTab("right")} type="button" className="auth-link">Create an account</button></p>
+        <p>New to EchoNexy? <button disabled={isTrue} onClick={()=>setTab("right")} type="button" className="auth-link">Create an account</button></p>
     </form>;
 }

@@ -1,3 +1,4 @@
+import { ReaderToolsWait, BookWait } from "../../components/loading/ArticleWait";
 import { ArrowLeft, Maximize, Minimize, Minus, Moon, Plus, Share2, Sun } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -136,11 +137,12 @@ export default function Reader() {
                     }
                 }}><ArrowLeft/><span>{state?.background && state.background.pathname.toLowerCase() !== "/articles"
                     ? "Back" : "Back to articles"}</span></Link>
+                {!active && !post && !error && <ReaderToolsWait/>}
                 {active && <ReaderTools {...{post,doc,root,dark,setDark,size,setSize}}/>}
             </div>
             {active ? <Book {...{doc,post,size,watch}}/> :
                 error ? <button role="alert" onClick={retry}>{error} · Retry</button> :
-                <p role="status">{post ? "Article unavailable." : "Opening article…"}</p>}
+                post ? <p role="status">Article unavailable.</p> : <BookWait/>}
         </div>
         {active && <div className="bk-discussion" ref={discussion} id="comments">
             <Actions post={post} comments={showComments}/>

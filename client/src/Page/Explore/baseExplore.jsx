@@ -1,29 +1,16 @@
+import { Rows } from "../../components/loading/Shapes";
 import { Suggestions } from "../ChatElemets/Directory";
 import { debounceClick } from "../../utils/debounceFun.js";
-import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { CalendarDays, Check, ChevronDown, Code2, Compass, FileText, Flame, Funnel, Image, LayoutGrid, List, Search, TrendingUp, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { CalendarDays, Check, Flame, Funnel, Search, X } from "lucide-react";
 import axios from "axios";
 import ExploreFeed from "./Virtualizer/VirtuosoContainer";
 import { formatCount } from "../../utils/formatCount";
 import "./explore.css";
 
-const types = [
-    ["all", "All", LayoutGrid], ["project", "Projects", Code2],
-    ["moment", "Moments", Image], ["article", "Articles", FileText],
-];
-const sorts = [["trending", "Trending"], ["latest", "Latest"]];
-const ranges = [["week", "This Week"], ["day", "Today"], ["month", "This Month"], ["all", "All Time"]];
-
-function Select({ label, icon: Icon, value, options, onChange }) {
-    return <label className="ex-select">
-        <Icon aria-hidden="true" size={17} />
-        <select aria-label={label} value={value} onChange={event => onChange(event.target.value)}>
-            {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
-        </select>
-        <ChevronDown className="ex-arrow" size={14} />
-    </label>;
-}
+import {Controls, ExploreSkeletonCards, Select, types, sorts, ranges} from "./skelton";
+import {UnivuUserInfo} from "../../lib/basicUserinfo";
 
 function TagFilters({ tag, setTag, trends }) {
     const [input, setInput] = useState("");
@@ -65,6 +52,10 @@ export default function BaseExplore() {
     const range = params.get("range") || "all";
     const tag = params.get("tag") || "";
     const q = params.get("q") || "";
+    const viewer = UnivuUserInfo(state => state.userInfo);
+    const cache = useMemo(() => new Map(), [viewer.user_id]);
+    useEffect(() => { cache.clear(); }, [cache, viewer]);
+    const query = JSON.stringify([type,sort,range,tag,q]);
     const [input, setInput] = useState(q);
     const [list, setList] = useState(false);
     const [filtersOpen, setFiltersOpen] = useState(false);
@@ -101,25 +92,9 @@ export default function BaseExplore() {
 
     return <div className="ex-page text-skin-text">
         <main className="ex-main my-scroll-visible" ref={setScroller}>
-            <header className="ex-heading"><Compass aria-hidden="true" /><div>
-                <h1>Explore</h1><p>Discover projects, moments, articles and more from the community.</p>
-            </div>{type === "project" && <Link className="ml-auto shrink-0 rounded-lg bg-violet-700 px-3 py-2 text-sm text-skin-text" to="/projects/new">+ Create project</Link>}</header>
-            <div className="ex-tabs" role="group" aria-label="Content type">
-                {types.map(([id, label, Icon]) => <button key={id} aria-pressed={type === id} onClick={() => change("type", id)}>
-                    <Icon size={20} />{label}</button>)}
-            </div>
-            <div className="ex-toolbar">
-                <label className="ex-search"><Search size={19} /><input type="search" aria-label="Search Explore posts"
-                    maxLength={100} value={input} placeholder="Search in explore..." onChange={event => setInput(event.target.value)} /></label>
-                <Select label="Sort posts" icon={TrendingUp} value={sort} options={sorts} onChange={value => change("sort", value)} />
-                <div className="ex-view" role="group" aria-label="Post layout">{[[false, LayoutGrid, "Grid"], [true, List, "List"]].map(([value, Icon, label]) =>
-                    <button key={label} aria-label={label + " view"} aria-pressed={list === value} onClick={() => setList(value)}><Icon size={20} /></button>
-                )}</div>
-                <button className="ex-mobile-filter" aria-expanded={filtersOpen} aria-controls="ex-filters" onClick={() => setFiltersOpen(true)}><Funnel size={17} /> Filters</button>
-            </div>
-            {tag && <button className="ex-selected-tag" onClick={() => change("tag", "")} aria-label={"Remove tag " + tag}>#{tag} <X size={14} /></button>}
-            {scroller && <ExploreFeed key={JSON.stringify([type, sort, range, tag, q])} {...{ scroller, list, type, sort, range, tag, q }}
-                onTag={name => change("tag", name)} onReset={() => { setInput(""); setParams({}, { replace: true }); }} />}
+            <Controls {...{type,tag,sort,input,list,filtersOpen,change,setInput,setList,setFiltersOpen}}/>
+            {scroller ? <ExploreFeed key={query} cache={cache} query={query} {...{ scroller, list, type, sort, range, tag, q }}
+                onTag={name => change("tag", name)} onReset={() => { setInput(""); setParams({}, { replace: true }); }} /> : <ExploreSkeletonCards list={list}/>}
         </main>
         <aside id="ex-filters" aria-label="Explore filters and trends" className={'ex-aside my-scroll-visible' + (filtersOpen ? ' ex-open' : '')}>
             <section className="ex-panel">
@@ -137,7 +112,7 @@ export default function BaseExplore() {
             </section>
             <Suggestions/>
             <section className="ex-panel ex-trends"><h2><Flame size={19} /> Trending This Week</h2>
-                {trendStatus === "loading" && <p role="status">Loading trends…</p>}
+                {trendStatus === "loading" && <Rows count={3} label="Loading trends"/>}
                 {trendStatus === "error" && <button onClick={debounceClick("explore:trends", () => setAttempt(n => n + 1))}>Retry loading trends</button>}
                 {trendStatus === "ready" && !trends.length && <p>No tagged posts this week.</p>}
                 <ol>{trends.slice(0, 3).map(({ tag_name, posts }, i) => <li key={tag_name}><button onClick={() => {

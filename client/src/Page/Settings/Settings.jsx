@@ -1,3 +1,5 @@
+import ReadyImage from "../../components/loading/ReadyImage";
+import { SettingsBodyWait, settingsTabs as tabs } from "../../components/loading/PageWait";
 import Consent from "../ChatElemets/Consent";
 import { useEffect, useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -13,8 +15,7 @@ import Skyline from "./Skyline";
 import "./settings.css";
 import TwoFactor from "./TwoFactor";
 
-const tabs = {profile:["Profile",UserRound],security:["Security",LockKeyhole],sessions:["Sessions",MonitorSmartphone],activity:["Your activity",History],
-    privacy:["Privacy",ShieldCheck],chat:["Chat style",Palette]};
+
 
 function preferences(user) {
     return {audience:user.audience || "everyone", ghost:!!user.ghost, online:!!(user.show_online ?? true), seen:!!user.show_seen,
@@ -56,8 +57,8 @@ export default function Settings() {
             <nav aria-label="Settings">{Object.entries(tabs).map(([id,[title,Icon]])=>
                 <Link key={id} to={"?tab="+id} aria-current={tab===id?"page":undefined}><Icon/>{title}</Link>)}</nav>
             {error && <p role="alert">{error} <button onClick={()=>reload(v=>v+1)}>Retry</button></p>}
-            {!user && !error && <p role="status">Loading settings…</p>}
-            {user && <div key={tab+version}>
+            {!user && !error && <SettingsBodyWait tab={tab}/>}
+            {user && <div key={tab}>
                 {tab==="profile" && <Profile data={data} confirm={confirm}/>}
                 {tab==="security" && <TwoFactor user={user} onChange={enabled=>{
                     setData(previous=>({...previous,devices:previous.devices.filter(device=>device.current),
@@ -74,7 +75,7 @@ export default function Settings() {
 }
 
 function Portrait({user}) {
-    return <span className="cc-face">{user.avatar ? <img alt="" src={avatarSrc(user.avatar,114)}/> : user.username[0].toUpperCase()}</span>;
+    return <span className="cc-face">{user.avatar ? <ReadyImage alt="" src={avatarSrc(user.avatar,114)}/> : user.username[0].toUpperCase()}</span>;
 }
 
 function Profile({data:{user,devices},confirm}) {

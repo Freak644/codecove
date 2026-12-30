@@ -1,6 +1,6 @@
 import {create} from 'zustand';
 export const Loader = create((set)=>({
-    isTrue:true,
+    isTrue:false,
     toggleLoader: (val)=>
         set({isTrue:val})
 }))

@@ -1,3 +1,4 @@
+import { Rows } from "../../../components/loading/Shapes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, LockKeyhole, RefreshCw, UserRoundPlus, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
@@ -126,7 +127,7 @@ export default function FollowRequests({ privateAccount, updateProfile }) {
                 </div>
             </li>)}
         </ul>
-        {loading && !rows.length && <p role="status">Loading requests…</p>}
+        {loading && !rows.length && <Rows count={3} label="Loading requests"/>}
         {next && <button className="lab-more" disabled={loading} onClick={() => load(next)}>Load more</button>}
     </section>;
 }

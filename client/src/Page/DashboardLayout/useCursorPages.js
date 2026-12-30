@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 // The caller scopes this hook to one list (the comment sheet is keyed by post).
-export function useCursorPages(readPage) {
+export function useCursorPages(readPage, seed = null) {
     const request = useRef(null);
     const cursor = useRef(null);
-    const [status, setStatus] = useState("initial");
+    const [status, setStatus] = useState(seed ? (seed.next == null ? "end" : "ready") : "initial");
     const [error, setError] = useState("");
 
     const load = useCallback(async () => {
@@ -29,13 +29,13 @@ export function useCursorPages(readPage) {
     }, [readPage]);
 
     useEffect(() => {
-        cursor.current = null;
-        load();
+        cursor.current = seed ? seed.next ?? undefined : null;
+        if (!seed) load();
         return () => {
             request.current?.abort();
             request.current = null;
         };
-    }, [load]);
+    }, [load, seed]);
 
     const loadMore = useCallback(() => {
         if (status === "ready") load();

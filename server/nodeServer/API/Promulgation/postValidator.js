@@ -1,8 +1,10 @@
 import { mentions, mentionLimit, mentionError } from "../../../shared/mentions.js";
 import { sanitize } from "../../utils/sanitize.js";
+import { legacyArticle, parseArticle } from "./article.js";
+import { bodyLimit, lengthOf } from "../../../shared/articles.js";
 
 const MOMENT_CATEGORIES = new Set(["memes", "miniblog", "wip", "til", "bugs", "Bugs", "bug"]);
-const CAPTION_LIMITS = new Map([["moment", 500], ["project", 5000], ["article", 15000]]);
+const CAPTION_LIMITS = new Map([["moment", 500], ["project", 5000], ["article", bodyLimit]]);
 const MAX_TAGS = 10;
 const MAX_TAG_ID = 18446744073709551615n;
 
@@ -41,11 +43,12 @@ function parseTagIds(raw = []) {
 export function validateCaption(caption, postType) {
   const captionLimit = CAPTION_LIMITS.get(postType);
   if (!captionLimit) throw new ValidationError("Invalid post type");
-  if (typeof caption !== "string" || !caption.trim() || caption.length > captionLimit) {
+  if (typeof caption !== "string" || !caption.isWellFormed() || !caption.trim() ||
+      (postType === "article" ? lengthOf(caption) : caption.length) > captionLimit) {
     throw new ValidationError(`Enter post text up to ${captionLimit} characters`);
   }
   const cleaned = sanitize(caption.trim()).trim();
-  if (!cleaned || Buffer.byteLength(cleaned) > 65_535) {
+  if (!cleaned || Buffer.byteLength(cleaned) > 65_535 || (postType === "article" && lengthOf(cleaned) > bodyLimit)) {
     throw new ValidationError("Enter post text within the storage limit");
   }
   if (mentions(cleaned).length > mentionLimit) throw new ValidationError(mentionError);
@@ -54,13 +57,20 @@ export function validateCaption(caption, postType) {
 
 export function validatePost(body, fileCount) {
   const fields = ["postType", "caption", "post_moment", "tags", "canComment", "canSave", "likeCount", "moderationLevel"];
+  if (body.postType === "article") fields.push("article");
   if (Object.keys(body).some(key => !fields.includes(key))) throw new ValidationError("Unexpected post field");
   const {
     postType = "moment", caption, post_moment, tags, canComment, canSave,
     likeCount = true, moderationLevel = 0,
   } = body;
 
-  const cleaned = validateCaption(caption, postType);
+  let article = body.article === undefined ? null : parseArticle(body.article, fileCount, ValidationError);
+  if (article && caption !== undefined) throw new ValidationError("Use the article title and description.");
+  if (postType === "article" && !article && fileCount > 2) {
+    throw new ValidationError("Use up to 5,000 characters and two images.");
+  }
+  const cleaned = validateCaption(article ? article.title + "\n" + article.description : caption, postType);
+  if (postType === "article" && !article) article = legacyArticle(cleaned, fileCount > 0);
   if (fileCount > 5 || (postType === "moment" && fileCount === 0)) {
     throw new ValidationError(postType === "moment" ? "Attach 1 to 5 images" : "Attach at most 5 images");
   }
@@ -72,6 +82,7 @@ export function validatePost(body, fileCount) {
   }
 
   return {
+    ...(article && {article}),
     postType,
     caption: cleaned,
     post_moment: postType === "moment" ? post_moment : postType,

@@ -1,0 +1,381 @@
+.bk-view {
+    container-type: size;
+    display: grid;
+    place-items: center;
+    overflow: clip;
+}
+
+.bk-cover {
+    --leaves: 2;
+    --paper: #fff5e6;
+    --print: #221f21;
+    --edge: #c8ae8f;
+    --shadow: #6d411e;
+    --light: #fffdf7;
+    --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.74' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' opacity='.22' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
+    width: min(90cqw, 190cqh, 1650px);
+    height: min(96cqh, 62cqw);
+    padding: .65cqh min(3.2cqw, 6cqh) 4.3cqh;
+    border-radius: 2.5% 2.5% 2% 2% / 3.8%;
+    background: var(--noise), repeating-linear-gradient(48deg, #ffffff08 0 1px, transparent 1px 3px),
+        linear-gradient(90deg, #543960, #291d38 47%, #1b1224 50%, #322340 53%, #553661);
+    box-shadow: 0 1.2cqh 2cqh #02040caa, inset 0 0 2px #f1bfff, inset 0 -5px 4px #110b20;
+    color: var(--print);
+    color-scheme: light;
+    font: calc(clamp(16px, min(1.66cqw, 3.12cqh), 27px) * var(--scale) / 10)/1.19 Georgia, "Times New Roman", serif;
+    user-select: text;
+}
+
+.ar-reader[data-dark="true"] .bk-cover {
+    --paper: #242432;
+    --print: #f0e8db;
+    --edge: #434052;
+    --light: #54505e;
+    --shadow: #05050d;
+    color-scheme: dark;
+}
+
+.bk-surface {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    perspective: 2000px;
+}
+
+.bk-surface::before {
+    content: "";
+    position: absolute;
+    inset: 2.1cqh -3.5cqh -2.1cqh;
+    border-radius: 1.5% / 2.5%;
+    background: linear-gradient(90deg, transparent 45%, #22110599 50%, transparent 55%),
+        repeating-linear-gradient(90deg, var(--edge) 0 1px, var(--paper) 2px 3px);
+    box-shadow: 0 .6cqh 1cqh #150e1a;
+}
+
+.bk-sheet {
+    --gutter: to left;
+    --stack: -1cqh;
+    position: relative;
+    width: calc(100% / var(--leaves));
+    height: 100%;
+    display: grid;
+    grid-template: 1.32em minmax(0, 1fr) .88em / minmax(0, 1fr);
+    row-gap: .85em;
+    padding: 3.6cqh min(3.75cqw, 7cqh);
+    border-radius: 4% 32% 37% 3% / 2% 3% 3% 1%;
+    background: var(--noise), linear-gradient(var(--gutter), color-mix(in srgb, var(--shadow) 28%, transparent),
+        transparent 7%, transparent 94%, color-mix(in srgb, var(--shadow) 7%, transparent)), var(--paper);
+    box-shadow: inset 0 0 4px var(--edge),
+        0 1px 2px var(--shadow),
+        calc(var(--stack) * .4) .35cqh var(--paper),
+        calc(var(--stack) * .5) .5cqh var(--edge),
+        calc(var(--stack) * .8) .8cqh var(--paper),
+        var(--stack) 1cqh var(--edge),
+        calc(var(--stack) * 1.3) 1.26cqh var(--paper),
+        calc(var(--stack) * 1.5) 1.55cqh var(--edge),
+        calc(var(--stack) * 1.8) 1.8cqh var(--paper),
+        calc(var(--stack) * 2) 2.1cqh var(--edge),
+        calc(var(--stack) * 2) 2.5cqh .5cqh #23120699;
+}
+
+.bk-sheet[data-side="right"] {
+    --gutter: to right;
+    --stack: 1cqh;
+    border-radius: 32% 4% 3% 37% / 3% 2% 1% 3%;
+}
+
+.bk-surface,
+.bk-turn,
+.bk-sheet,
+.bk-sheet * {
+    font-family: inherit;
+}
+
+.bk-running,
+.bk-number {
+    font-size: .61em;
+    font-weight: bold;
+    letter-spacing: .08em;
+}
+
+.bk-running {
+    border-bottom: 1px solid currentColor;
+    padding-inline: .4em;
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    align-content: center;
+}
+
+.bk-number {
+    display: flex;
+    align-items: center;
+    gap: 1.6em;
+    margin-inline: 1em;
+    font-size: .7em;
+}
+
+.bk-number::before,
+.bk-number::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid;
+    opacity: .55;
+}
+
+.bk-end {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: .5em;
+    font-weight: bold;
+}
+
+.bk-ruler {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.bk-text {
+    grid-row: 2;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .63em;
+    overflow: auto;
+    scrollbar-width: thin;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.bk-ruler .bk-text {
+    overflow: hidden;
+}
+
+.bk-text > * {
+    margin: 0;
+    flex: none;
+    min-width: 0;
+}
+
+.bk-opening h1,
+.bk-text :is(h2, h3) {
+    font-weight: bold;
+    font-size: 1.47em;
+    letter-spacing: -.028em;
+    line-height: 1.06;
+    text-wrap: pretty;
+}
+
+.bk-text h3 {
+    font-size: 1.22em;
+}
+
+.bk-opening h1 {
+    font-size: 2.14em;
+    margin-top: .18em;
+}
+
+.bk-opening h1[data-long="true"] {
+    font-size: 1.55em;
+}
+
+.bk-author {
+    display: flex;
+    font-size: .86em;
+    align-items: center;
+    gap: .7em;
+    margin-block: 1em;
+    font-weight: bold;
+}
+
+.bk-author > span {
+    flex-shrink: 0;
+}
+
+.bk-author small {
+    display: none;
+}
+
+.bk-author .ar-initial {
+    color: #362249;
+    background: #d6c4fa;
+    text-transform: uppercase;
+}
+
+.bk-author .ar-author img,
+.bk-author .ar-initial {
+    width: 2.85em;
+    height: 2.85em;
+    flex: none;
+}
+
+.bk-opening .ar-hero {
+    object-fit: cover;
+    width: 100%;
+    height: min(11em, 28cqh);
+    margin: 0 0 .7em;
+    border-radius: .7em;
+}
+
+.bk-picture {
+    height: min(12em, 39cqh);
+}
+
+.bk-picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.bk-text blockquote {
+    border-left: .18em solid #9074cf;
+    padding: .1em 0 .1em .78em;
+    font-weight: bold;
+    font-style: italic;
+}
+
+.bk-item {
+    padding-left: 1.8em;
+    position: relative;
+}
+
+.bk-item::before {
+    content: attr(data-marker);
+    position: absolute;
+    left: 0;
+}
+
+.bk-text .bk-inline {
+    font: .85em monospace;
+    background: #8b85aa33;
+    border-radius: .18em;
+}
+
+.bk-text .bk-code {
+    border-radius: .8em;
+    overflow: hidden;
+    font: .69em/1.32 ui-monospace, monospace;
+    background: linear-gradient(125deg, #181d30, #0c0f1b);
+    color: #f7f3fb;
+    color-scheme: dark;
+}
+
+.bk-code > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .4em 1em;
+    border-bottom: 1px solid #41455b;
+}
+
+.bk-code > div span {
+    padding-inline: .6em;
+    border-radius: .45em;
+    background: #ffffff0c;
+}
+
+.bk-code :is(pre, code, pre *) {
+    font: inherit !important;
+    white-space: pre !important;
+    tab-size: 2 !important;
+    background: transparent !important;
+    margin: 0 !important;
+}
+
+.bk-code pre {
+    overflow: auto;
+    max-height: min(15em, 42cqh);
+    padding: .65em 1.2em !important;
+}
+
+.bk-turn {
+    position: absolute;
+    inset-block: 0;
+    width: calc(100% / var(--leaves));
+    z-index: 3;
+    transform-style: preserve-3d;
+    pointer-events: none;
+    right: 0;
+    transform-origin: left center;
+}
+
+.bk-turn[data-direction="-1"] {
+    left: 0;
+    transform-origin: right center;
+}
+
+.bk-turn > .bk-sheet {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    backface-visibility: hidden;
+    box-shadow: 0 .6em 1.8em #140d2055;
+}
+
+.bk-turn > .bk-sheet + .bk-sheet {
+    transform: rotateY(180deg);
+}
+
+.bk-surface .bk-corner {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: min(9%, 15cqh);
+    aspect-ratio: 1;
+    z-index: 4;
+    touch-action: none;
+    cursor: grab;
+    clip-path: polygon(100% 0, 100% 100%, 0 100%, 32% 48%);
+    transition: scale .2s;
+    transform-origin: right bottom;
+}
+
+button.bk-corner svg {
+    width: 100%;
+    height: 100%;
+}
+
+.bk-corner[data-direction="-1"] {
+    left: 0;
+    transform: scaleX(-1);
+    transform-origin: center;
+}
+
+.bk-corner:is(:hover, :focus-visible) {
+    scale: 1.22;
+}
+
+.bk-surface:has(.bk-turn) .bk-corner {
+    opacity: 0;
+}
+
+@container (max-width: 840px) or (aspect-ratio < 1/1) {
+    .bk-cover {
+        --leaves: 1;
+        width: min(94cqw, 83cqh);
+        height: min(97cqh, 165cqw);
+        padding: 1cqh min(4cqw, 3cqh) 3cqh;
+        font-size: calc(clamp(16px, 4.9cqw, 22px) * var(--scale) / 10);
+        line-height: 1.3;
+    }
+
+    .bk-surface::before {
+        inset: 1cqh -1.5cqw -1cqh;
+    }
+
+    .bk-sheet {
+        --stack: .6cqw;
+        padding: 2.8cqh 5cqw;
+        border-radius: 2% 4% 4% 2% / 1% 2% 2% 1%;
+    }
+
+    .bk-surface .bk-corner {
+        width: min(18%, 12cqh);
+    }
+}

@@ -7,6 +7,7 @@ import { useCurrentPost } from "./useCurrentPost";
 function StandalonePost({ postID, trackWatches }) {
     const { post, error, retry } = useCurrentPost(postID);
     if (post?.post_moment === "project") return <Navigate replace to={"/project/" + postID} />;
+    if (post?.post_moment === "article") return <Navigate replace to={"/Articles/" + postID} />;
     return (
         <div className="underTaker p-10!">
             {post ? <PostsCon posts={post} watchSource={trackWatches ? "detail" : null} /> : error ?

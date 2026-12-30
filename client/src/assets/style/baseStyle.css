@@ -36,7 +36,8 @@
         "wdth" 112.5; */
 }
 body{
-    margin: 0px; padding: 0px;
+    margin: 0px;
+    padding: 0px;
     background-color: var(--bg-color);
     /* background-image: linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.8)), url('https://res.cloudinary.com/dcve50avm/image/upload/v1765534333/ms_3221/l1vutg0yckc7fzddt0ev.jpg'); */
     background-position: center;
@@ -88,7 +89,8 @@ body{
     }
 }
 @keyframes dropDwn {
-    from{transform: translateY(-15px);
+    from {
+        transform: translateY(-15px);
         opacity: 0;
         visibility: hidden;
     }
@@ -114,7 +116,9 @@ body{
     0%,100%{
         background-position: 200%,100%;
     }
-    50%{background-position: 50%,0%;}
+    50% {
+        background-position: 50%,0%;
+    }
 }
 @media (max-width:1025px) {
     
@@ -175,7 +179,8 @@ body{
     }
 
     ul{
-        height: 100%; width: 100%;
+        height: 100%;
+        width: 100%;
         display: flex;
         align-items: center;
         flex-direction: column;
@@ -200,7 +205,8 @@ body{
             .dotdot{
                 position: absolute;
                 right: 10px;
-                height: 6px; width: 6px;
+                height: 6px;
+                width: 6px;
                 border-radius: 50%;
                 background-color: rgb(82, 0, 182);
             }
@@ -211,7 +217,8 @@ body{
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                height: 19px; width:  19px;
+                height: 19px;
+                width: 19px;
                 font-family: 'Courier New', Courier, monospace !important;
                 border-radius: 50%;
                 letter-spacing: 0px;
@@ -323,8 +330,12 @@ body{
     5% {
         transform: translateX(-2px);
     }
-    10%{transform: translateX(4px);}
-    20%{transform: translateX(1px);}
+    10% {
+        transform: translateX(4px);
+    }
+    20% {
+        transform: translateX(1px);
+    }
     30% {
         transform: translateX(-2px);
     }
@@ -377,7 +388,8 @@ body{
 
 .underTaker{
     position: relative;
-    height: 100%; width: 100%;
+    height: 100%;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -432,7 +444,8 @@ body{
 .my-scroll-visible::-webkit-scrollbar-thumb, .my-scroll-x::-webkit-scrollbar-thumb{
     background-color: #37415158;
     border-radius: 16px;
-    border: 1px solid rgba(128, 128, 128, 0.516);cursor:pointer;
+    border: 1px solid rgba(128, 128, 128, 0.516);
+    cursor: pointer;
     transition: background-color .4s ease;
 }
 
@@ -444,12 +457,14 @@ body{
     position: relative;
     transform: rotateY(0deg);
     padding: 10px;
-    height: 100%; width: 90%;
+    height: 100%;
+    width: 90%;
 }
 .face{
     padding: 2px;
     position: absolute;
-    height: 100%; width: 100%;
+    height: 100%;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -459,9 +474,15 @@ body{
     box-shadow: 0px 0px 25px 5px rgba(80, 90, 80, 0.2);
     border-radius: 15px;
 }
-.cube.-rotate-y-90 { transform: rotateY(-90deg); }
-.cube.-rotate-y-180 { transform: rotateY(-180deg); }
-.cube.rotate-y-90 { transform: rotateY(90deg); }
+.cube.-rotate-y-90 {
+    transform: rotateY(-90deg);
+}
+.cube.-rotate-y-180 {
+    transform: rotateY(-180deg);
+}
+.cube.rotate-y-90 {
+    transform: rotateY(90deg);
+}
 
 .cube.show-front .face.front,
 .cube.show-right .face.right,
@@ -472,9 +493,15 @@ body{
 .face {
   transform: translateZ(220px);
 }
-.face.back { transform: rotateY(180deg) translateZ(220px); }
-.face.right { transform: rotateY(90deg) translateZ(220px); }
-.face.left { transform: rotateY(-90deg) translateZ(220px); }
+.face.back {
+    transform: rotateY(180deg) translateZ(220px);
+}
+.face.right {
+    transform: rotateY(90deg) translateZ(220px);
+}
+.face.left {
+    transform: rotateY(-90deg) translateZ(220px);
+}
 
 .text-div {
   height: 1.8rem;
@@ -493,29 +520,59 @@ body{
 
 /* cursor blinking */
 @keyframes blink {
-  50% { border-color: transparent; }
+  50% {
+    border-color: transparent;
+  }
 }
 
 /* typing animation synced with line switch */
 @keyframes typing {
-  0%   { width: 0; }
-  60%  { width: 25ch; }  /* typing done */
-  95%  { width: 25ch; }  /* hold */
-  100% { width: 25ch; }     /* reset before next line */
+  0% {
+    width: 0;
+  }
+  60% {
+    width: 25ch;
+  }  /* typing done */
+  95% {
+    width: 25ch;
+  }  /* hold */
+  100% {
+    width: 25ch;
+  }     /* reset before next line */
 }
 
 /* move lines exactly after each typing cycle */
 @keyframes moverr {
-  0%, 9%     { transform: translateY(0%); }
-  10%, 19%   { transform: translateY(-100%); }
-  20%, 29%   { transform: translateY(-200%); }
-  30%, 39%   { transform: translateY(-300%); }
-  40%, 49%   { transform: translateY(-400%); }
-  50%, 59%   { transform: translateY(-500%); }
-  60%, 69%   { transform: translateY(-600%); }
-  70%, 79%   { transform: translateY(-700%); }
-  80%, 89%   { transform: translateY(-800%); }
-  90%, 100%  { transform: translateY(-900%); }
+  0%, 9% {
+    transform: translateY(0%);
+  }
+  10%, 19% {
+    transform: translateY(-100%);
+  }
+  20%, 29% {
+    transform: translateY(-200%);
+  }
+  30%, 39% {
+    transform: translateY(-300%);
+  }
+  40%, 49% {
+    transform: translateY(-400%);
+  }
+  50%, 59% {
+    transform: translateY(-500%);
+  }
+  60%, 69% {
+    transform: translateY(-600%);
+  }
+  70%, 79% {
+    transform: translateY(-700%);
+  }
+  80%, 89% {
+    transform: translateY(-800%);
+  }
+  90%, 100% {
+    transform: translateY(-900%);
+  }
 }
 
 .numinp::-webkit-inner-spin-button,
@@ -542,7 +599,8 @@ body{
         flex: 1 1 0;
         padding: 10px;
         display: flex;
-        height: 100%; width: 100%;
+        height: 100%;
+        width: 100%;
         align-items: center;
         flex-direction: column;
         
@@ -700,13 +758,27 @@ form>h1>span{
     }
 }
 @keyframes shake {
-  0%   { transform: translateX(0); }
-  10%  { transform: translateX(-6px); }
-  30%  { transform: translateX(6px); }
-  50%  { transform: translateX(-4px); }
-  70%  { transform: translateX(4px); }
-  90%  { transform: translateX(-2px); }
-  100% { transform: translateX(0); }
+  0% {
+    transform: translateX(0);
+  }
+  10% {
+    transform: translateX(-6px);
+  }
+  30% {
+    transform: translateX(6px);
+  }
+  50% {
+    transform: translateX(-4px);
+  }
+  70% {
+    transform: translateX(4px);
+  }
+  90% {
+    transform: translateX(-2px);
+  }
+  100% {
+    transform: translateX(0);
+  }
 }
 .twobtnInput{
     display: flex;
@@ -728,7 +800,8 @@ form>h1>span{
 }
 
 .miniLoader{
-    height: 25px; width: 25px;
+    height: 25px;
+    width: 25px;
     display: grid;
     animation: miniLoader 5s infinite;
     object-position: center;
@@ -749,7 +822,9 @@ form>h1>span{
     border-color: rgb(157, 0, 255) transparent transparent;
 }
 @keyframes miniLoader {
-    100%{transform: rotate(1turn);}
+    100% {
+        transform: rotate(1turn);
+    }
 }
 
 @media (max-width:1025px) {
@@ -761,7 +836,8 @@ form>h1>span{
         flex: 1 1 0;
 
         .container{
-            height: 500px !important; width: 400px !important;
+            height: 500px !important;
+            width: 400px !important;
         }
     }
 
@@ -850,7 +926,8 @@ form>h1>span{
     background: rgba(107, 108, 107, 0.3);
     backdrop-filter: blur(5px);
     -webkit-backdrop-filter: blur(5px);
-    height: 50px; width: 50px;
+    height: 50px;
+    width: 50px;
     position: absolute;
     left: 100%;
     border-radius: 50%;
@@ -875,7 +952,8 @@ form>h1>span{
     border: 1px solid;
     opacity: 1 !important;
     position: absolute;
-    top: -120px; left: 50%;
+    top: -120px;
+    left: 50%;
 
     animation: slideIn .7s ease-in forwards;
     
@@ -888,7 +966,8 @@ form>h1>span{
     }
 }
 .routeContainer{
-    height:93.5dvh; width: 84vw;
+    height:93.5dvh;
+    width: 84vw;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -939,7 +1018,8 @@ form>h1>span{
 } */
 
 .bat {
-  height: 60px; width: 100px;
+  height: 60px;
+  width: 100px;
 }
 
 #testing {

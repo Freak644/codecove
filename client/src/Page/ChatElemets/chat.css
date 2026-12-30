@@ -1048,11 +1048,15 @@
     font-size: 13px;
     flex: none;
 }
-.ch-device-list summary, .ch-details-body summary { cursor: pointer; }
+.ch-device-list summary, .ch-details-body summary {
+    cursor: pointer;
+}
 .ch-device-list button, .ch-details-body details button {
     margin: 4px;
     padding: 5px 9px;
     border-radius: 8px;
     background: var(--ch-selected);
 }
-.ch-out > .ch-avatar { order: 1; }
+.ch-out > .ch-avatar {
+    order: 1;
+}

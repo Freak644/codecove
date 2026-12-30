@@ -13,7 +13,7 @@ import "./absoluteMenu.css";
 const exploreLinks = [
     ["Trending", "/Explore?sort=trending", Flame],
     ["Moments", "/Explore?type=moment", Images],
-    ["Articles", "/Explore?type=article", FileText],
+    ["Articles", "/Articles", FileText],
 ];
 const themes = [
     ["dark-white", "White", "bg-white"],

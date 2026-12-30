@@ -142,6 +142,16 @@ async def membership(db, uid, rid):
     return m
 
 
+async def active_profiles(db, rid, actor):
+    if actor.get("peer"):
+        return {actor["uid"], actor["peer"]}
+    # Match the encrypted roster limit, independently of member-list pagination.
+    rows = await db.memberships.find(
+        {"room": rid, "state": "active"}, {"uid": 1, "_id": 0}
+    ).limit(64).to_list()
+    return {actor["uid"]} | {row["uid"] for row in rows}
+
+
 @router.get("/rooms/{rid}")
 async def details(request: Request, rid: str, after: Cursor = "", auth=DIRECTORY):
     db, ctx = auth
@@ -175,6 +185,11 @@ async def details(request: Request, rid: str, after: Cursor = "", auth=DIRECTORY
         .limit(40)
         .to_list()
     )
+    profiles = {m["uid"] for m in members} | {uid}
+    if actor.get("peer"):
+        profiles.add(actor["peer"])
+    elif after or len(members) == 40:
+        profiles.update(await active_profiles(db, rid, actor))
     event = await db.policy_changes.find_one(
         {"room": rid, "action": "timer"},
         {"_id": 0, "value": 1, "at": 1},
@@ -184,8 +199,7 @@ async def details(request: Request, rid: str, after: Cursor = "", auth=DIRECTORY
         "room": room,
         "me": actor,
         "members": members,
-        "profiles": await profile_grant(request, {m["uid"] for m in members} | {uid} |
-                                         ({actor["peer"]} if actor.get("peer") else set())),
+        "profiles": await profile_grant(request, profiles),
         "timer_event": event,
         "next": members[-1]["uid"] if len(members) == 40 else None,
     }

@@ -33,12 +33,24 @@
 
 
 @keyframes lookAround {
-  0% { transform: translate(-6px,-6px); }
-  20% { transform: translate(8px,-4px); }
-  40% { transform: translate(10px,6px); }
-  60% { transform: translate(-8px,8px); }
-  80% { transform: translate(-2px,2px); }
-  100% { transform: translate(-6px,-6px); }
+  0% {
+    transform: translate(-6px,-6px);
+  }
+  20% {
+    transform: translate(8px,-4px);
+  }
+  40% {
+    transform: translate(10px,6px);
+  }
+  60% {
+    transform: translate(-8px,8px);
+  }
+  80% {
+    transform: translate(-2px,2px);
+  }
+  100% {
+    transform: translate(-6px,-6px);
+  }
 }
 
 /* .faceWeye{
@@ -92,8 +104,12 @@
 }
 
 @keyframes floatText {
-  0%, 100% { transform: translateY(6px); }
-  50% { transform: translateY(-6px); }
+  0%, 100% {
+    transform: translateY(6px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
 }
 @media (max-width:800px) {
   .container{

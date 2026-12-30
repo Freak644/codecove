@@ -150,9 +150,10 @@ function Sessions({devices,confirm}) {
 
 function Apply({user,changes,confirm}) {
     const original=preferences(user);
-    const dirty=Object.keys(changes).some(key=>changes[key]!==original[key]);
+    const body=Object.fromEntries(Object.entries(changes).filter(([key,value])=>value!==original[key]));
+    const dirty=Object.keys(body).length>0;
     return <div className="cc-actions"><button disabled={!dirty} className="cc-primary"
-        onClick={()=>confirm({title:"Save chat preferences",path:"chatPreferences",body:{...original,...changes}})}><Check/>Save changes</button></div>;
+        onClick={()=>confirm({title:"Save chat preferences",path:"chatPreferences",body})}><Check/>Save changes</button></div>;
 }
 
 function Privacy({data:{user,blocked},confirm}) {

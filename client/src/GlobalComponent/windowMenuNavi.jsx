@@ -33,7 +33,7 @@ const discoverLiArray = [
     },
     {
         expPath:"Articles",
-        to:"/Explore?type=article",
+        to:"/Articles",
         pTxt:"Read & share knowledge",
         svgCom:FileSvg
     },

@@ -137,7 +137,10 @@ function Conversations({ to, group, visible, viewer }) {
                     : " · Group sharing off"
                 : ""),
     };
-    const people = Object.fromEntries((data?.members || []).map((m) => [m.uid, {...m, ...data.profiles?.[m.uid]}]));
+    const people = {...data?.profiles};
+    for (const member of data?.members || []) {
+        people[member.uid] = {...member, ...people[member.uid]};
+    }
     const filtered = rooms.filter((r) => r.tab === tab);
     useEffect(() => {
         if (!account || restored.current) return;

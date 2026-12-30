@@ -22,7 +22,7 @@ function age(date) {
 export default function PostPreview({ post, onTag, onUpdate }) {
     const { post_id: id, ownerName, username, created_at, cover } = post;
     const location = useLocation();
-    const target = post.post_moment === "project" ? { to: "/project/" + id } : { to: "/post/" + id, state: { background: location } };
+    const target = post.post_moment === "article" ? { to: "/Articles/" + id, state: { background:location } } : post.post_moment === "project" ? { to: "/project/" + id } : { to: "/post/" + id, state: { background: location } };
     const [failedCover, setFailedCover] = useState(false);
     const [busy, setBusy] = useState({});
     const menu = useRef(null);
@@ -82,7 +82,7 @@ export default function PostPreview({ post, onTag, onUpdate }) {
             <div className="ex-tags">{post.tags.slice(0, 3).map(t => <button key={t.tag_id} onClick={() => onTag(t.tag_name)}>#{t.tag_name}</button>)}</div>
         </div>
         <footer><Link {...target} aria-label={"View post, " + post.totalViews + " views"} title="Unique viewers"><Eye size={19}/>{formatCount(post.totalViews)}</Link>
-            <Link {...target} to={type === "project" ? target.to + "?tab=comments#project-files" : target.to} aria-label={post.totalComment + " comments"}><MessageSquare size={17}/>{formatCount(post.totalComment)}</Link>
+            <Link {...target} to={type === "project" ? target.to + "?tab=comments#project-files" : type === "article" ? target.to+"#comments" : target.to} aria-label={post.totalComment + " comments"}><MessageSquare size={17}/>{formatCount(post.totalComment)}</Link>
             <button aria-label="Like post" aria-pressed={Boolean(post.isLiked)} className="ex-like" disabled={busy.like} onClick={debounceClick("post:like:" + id, () => toggle("like"))}>
                 <Heart size={19}/>{Boolean(post.likeCount) && formatCount(post.totalLike)}</button>
             <button aria-label="Save post" aria-pressed={Boolean(post.isSaved)} disabled={!canSave || busy.save} className="ex-bookmark" onClick={debounceClick("post:save:" + id, () => toggle("save"))}><Bookmark size={19}/></button>

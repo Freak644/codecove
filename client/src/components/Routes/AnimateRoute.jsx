@@ -1,7 +1,7 @@
 import { UnivuUserInfo } from "../../lib/basicUserinfo";
 import ErrorBoundary from "../ErrorBoundary";
 import { PostActionProvider } from "../../Page/DashboardLayout/miniCom/PostActions";
-import {Routes,Route} from 'react-router-dom';
+import {Routes,Route,matchPath} from 'react-router-dom';
 import { useEffect, useState, lazy, Suspense } from "react";
 import PageTransition from '../../assets/animations/framerMotion';
 import HomeSkeleton from '../../Page/DashboardLayout/skeletonForHome';
@@ -9,6 +9,9 @@ import POSTSkeloten from '../../Page/DashboardLayout/skeleton/noBGSkeleton';
 import ExplorSkel from '../../Page/Explore/skelton';
 import BaseSuggestion from '../../Page/Explore/suggestionWML/baseSuggestion';
 import CreatePostContainer from '../../Page/Promulgation/mainCreateCom';
+const Articles = lazy(() => import("../../Page/Articles/Articles"));
+const ArticleWriter = lazy(() => import("../../Page/Articles/Writer"));
+const ArticleReader = lazy(() => import("../../Page/Articles/Reader"));
 const CreateProjectPage = lazy(() => import("../../Page/Projects/CreateProjectPage"));
 const ProjectPage = lazy(() => import("../../Page/Projects/ProjectPage"));
 const HomePage = lazy(() => import('../../Page/DashboardLayout/HomePage'));
@@ -21,8 +24,15 @@ const Notifications = lazy(() => import("../../Page/Notification/Components/noti
 const NotFound = lazy(() => import('../../GlobalComponent/404NotFound'));
 const MaximizeContainer = lazy(()=> import("../../Page/DashboardLayout/maximizeThings/baseContainer"))
 const Achievements = lazy(() => import("../../Page/Achievements/Achievements"));
+function readerId(location) {
+    const id = location && matchPath("/Articles/:id", location.pathname)?.params.id;
+    return id?.toLowerCase() === "new" ? undefined : id;
+}
+
 export default function AnimateRoute({location}) {
     const background = location.state?.background;
+    const reading = readerId(location);
+    const articleId = reading || readerId(background);
 
     const viewer = UnivuUserInfo(s=>s.userInfo?.user_id);
     const onChat = /^\/chat\/?$/i.test((background || location).pathname);
@@ -41,7 +51,7 @@ export default function AnimateRoute({location}) {
                     </ErrorBoundary>
                 </div>
             )}
-         {!onChat && <div className='routeContainer'>
+         {!onChat && (!articleId || (reading && background)) && <div className='routeContainer' inert={!!reading}>
                   <PageTransition location={background || location} key={(background || location).pathname} shouldAnimat={shouldAnimate} >
                     <Routes location={background || location}>
                         <Route path='/' element={<Suspense fallback={<HomeSkeleton/>}>
@@ -61,6 +71,8 @@ export default function AnimateRoute({location}) {
                             <PostANDComment trackWatches={!background} />
                         </Suspense>} />
 
+                        <Route path="/Articles" element={<Suspense fallback={null}><Articles /></Suspense>} />
+                        <Route path="/Articles/new" element={<Suspense fallback={null}><ArticleWriter /></Suspense>} />
                         <Route path="/projects/new" element={<Suspense fallback={<POSTSkeloten/>}>
                             <CreateProjectPage />
                         </Suspense>} />
@@ -86,7 +98,16 @@ export default function AnimateRoute({location}) {
                     </Routes>
                 </PageTransition>
             </div>}
-            {background && 
+            {articleId && <Routes location={reading ? location : background}>
+                <Route path="/Articles/:id" element={
+                    <ErrorBoundary resetKey={"/Articles/"+articleId}>
+                        <Suspense fallback={<p role="status" className="fixed inset-0 z-30 grid place-items-center bg-skin-bg text-skin-text">Opening article…</p>}>
+                            <ArticleReader key={articleId}/>
+                        </Suspense>
+                    </ErrorBoundary>
+                }/>
+            </Routes>}
+            {background && !reading &&
                 <div className='thornPrincess'>
                     <Routes >
                         <Route path='/post/:pID' element={<Suspense fallback={<POSTSkeloten/>}>

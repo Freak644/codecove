@@ -66,7 +66,7 @@ function PostCard({ post, article, close }) {
     const [failed, setFailed] = useState(false);
     const Icon = article ? FileText : Image;
     const title = post.title || (article ? "Article" : "Moment");
-    return <Link className={article ? "lab-article" : "lab-moment"} to={"/post/" + post.id}
+    return <Link className={article ? "lab-article" : "lab-moment"} to={(article ? "/Articles/" : "/post/") + post.id}
         onClick={event => { if (!event.ctrlKey && !event.metaKey) close?.(); }} state={{ background:location }} aria-label={title} title={title}>
         <span className="lab-cover">{post.cover && !failed ?
             <img src={post.cover} alt="" loading="lazy" onError={() => setFailed(true)}/> : <Icon size={28}/>}</span>

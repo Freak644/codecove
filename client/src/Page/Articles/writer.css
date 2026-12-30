@@ -1,0 +1,251 @@
+.ar-workspace {
+    width: min(90%, 82rem);
+    margin: auto;
+    padding: 1.6rem 0 5rem;
+}
+
+.ar-workspace .ar-bar {
+    position: sticky;
+    top: 0;
+    background: var(--color-skin-bg);
+    z-index: 3;
+    padding-block: .45rem;
+    flex-wrap: wrap;
+}
+
+.ar-workspace [role="alert"] {
+    position: sticky;
+    top: 4rem;
+    background: var(--color-skin-bg);
+    z-index: 2;
+    padding: .4rem;
+}
+
+.ar-form {
+    min-width: 0;
+    margin: 0;
+}
+
+.ar-form[hidden] {
+    display: none;
+}
+
+.ar-form > label,
+.ar-body-label,
+.ar-cover {
+    display: block;
+    margin-top: 1.4rem;
+}
+
+.ar-form > label > span,
+.ar-body-label,
+.ar-hint {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .8rem;
+    font: bold 1.35rem/1.45 Georgia, serif;
+    margin-bottom: .45rem;
+}
+
+.ar-form small {
+    font-family: ui-monospace, monospace;
+}
+
+.ar-form > label :is(input, textarea),
+.ar-editor {
+    display: block;
+    width: 100%;
+    color: inherit;
+    border: 1px solid color-mix(in srgb, var(--ar-ink) 48%, var(--color-skin-bg));
+    background: var(--ar-field);
+    border-radius: .6rem;
+}
+
+.ar-form > label :is(input, textarea) {
+    font-size: 1.09rem;
+    padding: .72rem 1.15rem;
+    resize: vertical;
+}
+
+.ar-cover,
+.ar-tools {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    flex-wrap: wrap;
+}
+
+.ar-cover img {
+    width: 8rem;
+    height: 4.5rem;
+    object-fit: cover;
+    border-radius: .5rem;
+}
+
+.ar-editor:focus-within {
+    border-color: var(--ar-accent);
+}
+
+.ar-tools {
+    position: sticky;
+    top: 3.55rem;
+    z-index: 1;
+    background: var(--ar-field);
+    border-radius: .6rem .6rem 0 0;
+    border-bottom: 1px solid var(--ar-line);
+    padding: .48rem 1rem;
+    gap: clamp(.15rem, 1cqw, 1.05rem);
+    min-width: 0;
+}
+
+.ar-tools select {
+    border: 1px solid var(--ar-line);
+    background-color: var(--ar-field);
+    padding: .25rem .5rem;
+    border-radius: .35rem;
+}
+
+.ar-tools button,
+.ar-insert button {
+    display: grid;
+    place-items: center;
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: .4rem;
+}
+
+.ar-tools button:hover,
+.ar-tools button[aria-pressed="true"] {
+    color: var(--ar-accent);
+    background: var(--ar-line);
+}
+
+.ar-tools i {
+    height: 1.45rem;
+    border-left: 1px solid var(--ar-line);
+}
+
+.ar-area {
+    position: relative;
+    font-size: 1.2rem;
+}
+
+.ar-editable {
+    min-height: 38vh;
+    padding: 1.05rem 1.3rem 3rem;
+    caret-color: var(--ar-accent);
+    user-select: text;
+}
+
+.ar-editable > * {
+    scroll-margin-top: 10rem;
+}
+
+.ar-editable > :first-child {
+    margin-top: 0;
+}
+
+.ar-placeholder {
+    position: absolute;
+    top: 1.05rem;
+    left: 1.3rem;
+    font: 1.2rem/1.75 Georgia, serif;
+    opacity: .48;
+    pointer-events: none;
+}
+
+.ar-insert {
+    position: relative;
+    border-block: 1px dashed var(--ar-line);
+    text-align: center;
+    padding: .55rem 2.4rem;
+    font: 1rem/1.6 system-ui, sans-serif;
+    color: var(--ar-soft);
+}
+
+.ar-insert img {
+    max-height: 22rem;
+    margin: .4rem auto;
+}
+
+.ar-insert input {
+    width: 100%;
+    padding: .4rem;
+    text-align: center;
+}
+
+.ar-insert button {
+    position: absolute;
+    right: 0;
+    top: .3rem;
+}
+
+.ar-hint {
+    flex-wrap: wrap;
+    margin-top: .6rem;
+}
+
+@container (min-width: 671px) and (max-width: 850px) {
+    .ar-tools {
+        justify-content: space-between;
+        padding-inline: .5rem;
+        gap: .15rem;
+    }
+
+    .ar-tools i {
+        display: none;
+    }
+}
+
+@container (max-width: 670px) {
+    .ar-tools {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        padding: .4rem;
+        gap: .15rem;
+    }
+
+    .ar-tools select {
+        grid-column: span 4;
+        min-width: 0;
+    }
+
+    .ar-tools button {
+        width: 100%;
+        height: 2.4rem;
+    }
+
+    .ar-tools i {
+        display: none;
+    }
+}
+
+@container (max-width: 620px) {
+    .ar-workspace {
+        width: 94%;
+        padding-top: .6rem;
+    }
+
+    .ar-workspace .ar-bar {
+        font-size: .9rem;
+    }
+
+    .ar-workspace .ar-bar button svg {
+        display: none;
+    }
+
+    .ar-tools {
+        top: 3.3rem;
+    }
+
+    .ar-editable {
+        padding-inline: .9rem;
+    }
+}
+
+@container (max-width: 350px) {
+    .ar-workspace .ar-bar button {
+        padding-inline: .45rem;
+    }
+}

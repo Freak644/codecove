@@ -16,6 +16,7 @@ import {
     DeletePost,
 } from "../../../API/usersPOSTAPIs/writeThings/reportAndDelete.js";
 import { GetPostForFeed, getPost } from "../../../API/usersPOSTAPIs/readThings/getPost.js";
+import { articles } from "../../../API/usersPOSTAPIs/readThings/getPostFeed/articles.js";
 import { getComment } from "../../../API/usersPOSTAPIs/readThings/getCrntPostComment.js";
 import { Chartdata } from "../../../API/usersPOSTAPIs/readThings/getChartData.js";
 import { GetPostForExport } from "../../../API/usersPOSTAPIs/readThings/getPostExplore.js";
@@ -47,6 +48,8 @@ writePost.post(
 
 writePost.patch("/editPost", ...commonStack, Auth, userWriteLimiter, jsonBody({
     post_id: postId, caption: optional(text), title: optional(text), summary: optional(text),
+    article: optional(value => value !== null && typeof value === "object" && !Array.isArray(value)),
+    revision: optional(value => Number.isSafeInteger(value) && value > 0),
 }), editPost);
 writePost.patch("/toggles", ...commonStack, Auth, userWriteLimiter, jsonBody({ post_id: identifier, setting: text }), miniToggleDy);
 writePost.post(["/watch", "/view"], ...commonStack, Auth, userWriteLimiter, watch, recordView);
@@ -63,6 +66,7 @@ writePost.patch("/pinMe", ...commonStack, Auth, userWriteLimiter, noBody, Commen
 writePost.post("/handleTag", ...commonStack, Auth, userWriteLimiter, jsonBody({ tagArray: Array.isArray }), AddTag);
 
 const readPost = Router();
+readPost.get("/articles", ...commonStack, Auth, userReadLimiter, articles);
 
 readPost.get("/getPost", ...commonStack, Auth, userReadLimiter, GetPostForFeed);
 readPost.get("/getComment", ...commonStack, Auth, userReadLimiter, getComment);

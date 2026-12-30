@@ -1,0 +1,252 @@
+.ar-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 25cqw, 21rem);
+    max-width: 100rem;
+    margin: auto;
+    min-height: 100%;
+}
+
+.ar-list,
+.ar-side {
+    min-width: 0;
+    padding: 1.5rem clamp(1.1rem, 2.3cqw, 2.4rem) 5rem;
+}
+
+.ar-list h1,
+.ar-tags,
+.ar-person,
+.ar-filters,
+.ar-clear,
+.ar-filters > button {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+}
+
+.ar-list h1 {
+    font-size: clamp(1.65rem, 3cqw, 2.3rem);
+    line-height: 1.2;
+    font-weight: 750;
+    letter-spacing: -.035em;
+}
+
+.ar-list h1 svg {
+    width: 1em;
+}
+
+.ar-tabs {
+    display: flex;
+    gap: 1rem;
+    border-bottom: 1px solid var(--ar-line);
+}
+
+.ar-tabs button {
+    padding: .35rem .9rem .9rem;
+    position: relative;
+    font-size: 1.08rem;
+}
+
+.ar-tabs button:last-child {
+    margin-left: auto;
+    padding-right: .35rem;
+}
+
+.ar-tabs button[aria-pressed="true"] {
+    font-weight: bold;
+}
+
+.ar-tabs button[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: .3rem;
+    border-radius: .5rem .5rem 0 0;
+    background: var(--ar-accent);
+}
+
+.ar-filters,
+.ar-clear {
+    padding: .85rem 0;
+    flex-wrap: wrap;
+}
+
+.ar-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.4rem;
+    padding: 1.35rem .15rem;
+    border-bottom: 1px solid var(--ar-line);
+}
+
+.ar-card > div {
+    min-width: 0;
+}
+
+.ar-card h2 {
+    font-size: clamp(1.25rem, 2.2cqw, 1.78rem);
+    font-weight: 740;
+    line-height: 1.18;
+    letter-spacing: -.025em;
+    margin-block: .45rem;
+}
+
+.ar-card p {
+    color: var(--ar-soft);
+    font-size: 1.05rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    line-height: 1.35;
+    margin-bottom: .8rem;
+}
+
+.ar-thumbnail {
+    flex: 0 0 33%;
+    aspect-ratio: 1.52;
+    overflow: hidden;
+    border-radius: .96rem;
+}
+
+.ar-thumbnail img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.ar-tags {
+    flex-wrap: wrap;
+    gap: .6rem;
+}
+
+.ar-tags button {
+    border-radius: 2rem;
+    font-size: .88rem;
+    padding: .17rem .8rem;
+    background: var(--ar-field);
+    border: 1px solid var(--ar-line);
+    max-width: 100%;
+}
+
+.ar-grid .ar-tags button:is(:hover,[aria-pressed="true"]) {
+    border-color: var(--ar-accent);
+    color: var(--ar-accent);
+}
+
+.ar-clear,
+.ar-tabs button:hover,
+.ar-card a:hover h2,
+.ar-book:hover,
+.ar-side h2 button:hover {
+    color: var(--ar-accent);
+}
+
+.ar-side {
+    border-left: 1px solid var(--ar-line);
+    padding-inline: 1.35rem;
+}
+
+.ar-side h2 {
+    font-weight: 700;
+    font-size: 1.35rem;
+    margin-bottom: 1rem;
+}
+
+.ar-side .ar-tags button {
+    padding: .35rem 1rem;
+    font-size: .96rem;
+}
+
+.ar-side section + section {
+    border-top: 1px solid var(--ar-line);
+    padding-top: 1.28rem;
+    margin-top: 1.8rem;
+}
+
+.ar-book {
+    display: flex;
+    align-items: start;
+    gap: .85rem;
+    font-size: 1.08rem;
+    line-height: 1.34;
+    font-weight: 550;
+}
+
+.ar-book small {
+    margin-top: .33rem;
+}
+
+.ar-book + .ar-book,
+.ar-person + .ar-person {
+    margin-top: 1.1rem;
+}
+
+.ar-person {
+    justify-content: space-between;
+}
+
+.ar-person .ar-outline {
+    padding: .3rem .85rem;
+    border-color: var(--ar-accent);
+    min-height: 2.1rem;
+}
+
+.ar-notice,
+.ar-page .ar-more {
+    margin-top: 2rem;
+    color: var(--ar-soft);
+}
+
+@container (max-width: 930px) {
+    .ar-grid {
+        display: block;
+    }
+
+    .ar-side {
+        border-left: 0;
+        border-top: 1px solid var(--ar-line);
+    }
+
+    .ar-list {
+        padding-bottom: 2rem;
+    }
+}
+
+@container (max-width: 620px) {
+    .ar-tabs {
+        gap: .3rem;
+        justify-content: space-between;
+    }
+
+    .ar-tabs button {
+        padding: .6rem .25rem;
+        font-size: .93rem;
+    }
+
+    .ar-tabs button:last-child {
+        margin-left: 0;
+    }
+
+    .ar-card {
+        position: relative;
+        gap: .5rem;
+    }
+
+    .ar-thumbnail {
+        position: absolute;
+        right: 0;
+        top: 1.2rem;
+        width: 4rem;
+        height: 3.3rem;
+        border-radius: .5rem;
+    }
+
+    .ar-card .ar-author {
+        max-width: calc(100cqw - 7.5rem);
+    }
+
+    .ar-list {
+        padding-inline: .9rem;
+    }
+}

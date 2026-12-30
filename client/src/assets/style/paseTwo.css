@@ -86,7 +86,8 @@ select{
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 35px; width: 35px;
+  height: 35px;
+  width: 35px;
   border-radius: 50%;
   overflow: hidden;
 
@@ -315,7 +316,8 @@ select{
 @media (max-width:751px) {
   .commentAndImage{
     padding-top: 20px;
-    height: 100% !important; width: 100% !important;
+    height: 100% !important;
+    width: 100% !important;
     .ImageCon{
       display: none !important;
     }
@@ -395,10 +397,18 @@ select{
   backface-visibility: hidden;
 }
 
-.miniFace:nth-child(1) { transform: rotateY(0deg) translateZ(100px); }
-.miniFace:nth-child(2) { transform: rotateY(90deg) translateZ(100px); }
-.miniFace:nth-child(3) { transform: rotateY(180deg) translateZ(100px); }
-.miniFace:nth-child(4) { transform: rotateY(-90deg) translateZ(100px); }
+.miniFace:nth-child(1) {
+  transform: rotateY(0deg) translateZ(100px);
+}
+.miniFace:nth-child(2) {
+  transform: rotateY(90deg) translateZ(100px);
+}
+.miniFace:nth-child(3) {
+  transform: rotateY(180deg) translateZ(100px);
+}
+.miniFace:nth-child(4) {
+  transform: rotateY(-90deg) translateZ(100px);
+}
 
 @keyframes rotateCube {
   0%,
@@ -610,9 +620,19 @@ select{
 }
 
 @keyframes jiggle {
-  0% { transform: rotate(0deg); }
-  25% { transform: rotate(-8deg); }
-  50% { transform: rotate(8deg); }
-  75% { transform: rotate(-4deg); }
-  100% { transform: rotate(0deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+  75% {
+    transform: rotate(-4deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
 }

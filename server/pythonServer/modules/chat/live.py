@@ -18,7 +18,19 @@ from .inbox import activity_fields, revision
 from .store import now
 from .devices import device
 from .messages import Send, submit
-from .routes import membership, router, social
+from .routes import active_profiles, membership, router, social
+
+
+def watch_profiles(events, listener, previous, current):
+    """Reuse room invalidations so clients fetch profiles through authorized grants."""
+    for uid in previous - current:
+        key = "style:" + uid
+        events[key].discard(listener)
+        if not events[key]:
+            del events[key]
+    for uid in current - previous:
+        events.setdefault("style:" + uid, set()).add(listener)
+    return current
 
 
 async def recheck(state):
@@ -92,6 +104,7 @@ async def live(ws: WebSocket):
     event = asyncio.Event()
     event.policy = False
     listeners = rooms = None
+    profiles = set()
     pending = set()
     try:
         who = await identify(ws)
@@ -131,6 +144,9 @@ async def live(ws: WebSocket):
             if actor["state"] != "active":
                 await ws.close(1008)
                 return
+            profiles = watch_profiles(
+                state.room_events, event, profiles, await active_profiles(state.chat_db, rid, actor)
+            )
             ready = {"type": "ready", "v": 1}
         await asyncio.wait_for(ws.send_json(ready), 3)
         incoming = asyncio.create_task(ws.receive())
@@ -194,8 +210,13 @@ async def live(ws: WebSocket):
             await social(ws.app, who.user_id, rid)
             if secure:
                 await device(state.chat_db, who)
-            if (await membership(state.chat_db, who.user_id, rid))["state"] != "active":
+            actor = await membership(state.chat_db, who.user_id, rid)
+            if actor["state"] != "active":
                 raise HTTPException(403)
+            if action == "invalidate":
+                profiles = watch_profiles(
+                    state.room_events, event, profiles, await active_profiles(state.chat_db, rid, actor)
+                )
             await asyncio.wait_for(ws.send_json({"type": action, "v": 1}), 3)
             await asyncio.sleep(0.5)
     except (ValueError, ValidationError):
@@ -216,6 +237,7 @@ async def live(ws: WebSocket):
             if not listeners:
                 state.sessions.pop(who.session_id, None)
         if rooms is not None:
+            watch_profiles(state.room_events, event, profiles, set())
             rooms.discard(event)
             if not rooms:
                 state.room_events.pop(rid, None)

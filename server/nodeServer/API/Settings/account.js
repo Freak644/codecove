@@ -66,17 +66,37 @@ export async function endSession(req, res) {
     res.json({ended:true});
 }
 
+const preferenceColumns = {
+    audience: "audience",
+    ghost: "ghost",
+    online: "show_online",
+    seen: "show_seen",
+    nameColor: "name_color",
+    bubbleColor: "bubble_color",
+};
+
 export async function preferences(req,res) {
-    const {audience,ghost,online,seen,nameColor,bubbleColor} = req.body;
-    if (!["everyone","requests","following","nobody"].includes(audience) || ![nameColor,bubbleColor].every(c => /^#[a-f0-9]{6}$/i.test(c))) {
+    const {audience,nameColor,bubbleColor} = req.body;
+    const fields = Object.keys(preferenceColumns).filter(key => Object.hasOwn(req.body, key));
+    const colors = [nameColor,bubbleColor].filter(value => value !== undefined);
+    if (!fields.length ||
+        (audience !== undefined && !["everyone","requests","following","nobody"].includes(audience)) ||
+        !colors.every(color => /^#[a-f0-9]{6}$/i.test(color))) {
         return res.status(400).json({err:"Check your chat settings."});
     }
     if (!await authorized(req,res)) return;
-    const values = [audience,ghost,online,seen,nameColor,bubbleColor];
+    // Privacy and style can be edited in separate tabs. Only write the changed columns.
+    const columns = fields.map(key => preferenceColumns[key]);
+    const values = fields.map(key => req.body[key]);
     await database.execute(
-        `INSERT INTO chat_preferences (user_id,audience,ghost,show_online,show_seen,name_color,bubble_color)
-         VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE audience=?,ghost=?,show_online=?,show_seen=?,name_color=?,bubble_color=?`,
+        `INSERT INTO chat_preferences (user_id,${columns.join(",")})
+         VALUES (?,${columns.map(() => "?").join(",")})
+         ON DUPLICATE KEY UPDATE ${columns.map(column => column + "=?").join(",")}`,
         [req.authData.user_id,...values,...values]);
+    if (colors.length) {
+        // The save is durable. A missed live update recovers on the next profile refresh.
+        await redis.publish("chat:changed", "style:" + req.authData.user_id).catch(() => {});
+    }
     res.json({saved:true});
 }
 

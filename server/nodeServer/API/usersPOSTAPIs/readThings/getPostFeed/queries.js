@@ -21,11 +21,11 @@ const postFields = `
     (SELECT JSON_ARRAYAGG(JSON_OBJECT('tag_id', t.tag_id, 'tag_name', t.tag_name))
      FROM post_tags pt JOIN tags t ON t.tag_id=pt.tag_id WHERE pt.post_id=p.post_id) AS tags`;
 
-const authorAndVotes = `
+export const authorAndVotes = `
     JOIN users u ON u.user_id=p.user_id
     LEFT JOIN post_reaction_pending r ON r.target_id=p.post_id AND r.user_id=?`;
 
-function formatPost(row) {
+export function formatPost(row) {
     row.images_url = postImages(row.post_id, row.images_url);
     row.tags = (typeof row.tags === "string" ? JSON.parse(row.tags) : row.tags) ?? [];
     if (row.projectLanguages) {
@@ -52,7 +52,8 @@ export async function readPosts(userId, cursor, pageSize) {
             SELECT /*+ JOIN_FIXED_ORDER() */ p.post_id, p.post_sr
             FROM posts p FORCE INDEX (post_sr)
             JOIN users u ON u.user_id=p.user_id
-            WHERE ${publicExplorePost} ${cursor === null ? "" : "AND p.post_sr < CAST(? AS SIGNED)"}
+            WHERE ${publicExplorePost} AND p.post_moment <> 'article'
+                ${cursor === null ? "" : "AND p.post_sr < CAST(? AS SIGNED)"}
             ORDER BY p.post_sr DESC LIMIT ?
         ) page
         JOIN posts p ON p.post_id=page.post_id
@@ -65,12 +66,26 @@ export async function readPosts(userId, cursor, pageSize) {
 
 export async function readPost(userId, postId) {
     const [[row]] = await database.query(`
-        SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${postFields}
+        SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${postFields}, p.created_at,
+            d.title, d.description, d.has_cover, d.minutes, d.is_legacy,
+            d.revision, d.updated_at, c.content AS blocks
         FROM posts p ${authorAndVotes}
+        LEFT JOIN article_documents d ON p.post_moment='article' AND d.post_id=p.post_id
+        LEFT JOIN article_content c ON c.post_id=d.post_id
         WHERE p.post_id=? AND ${publicExplorePost}`,
         [userId, userId, userId, userId, userId, userId, userId, postId]);
     if (!row) return null;
-    const post = formatPost(row);
+    const {title, description, has_cover, minutes, is_legacy, revision, updated_at, created_at, blocks, ...fields} = row;
+    const post = formatPost(fields);
+    if (post.post_moment === "article") {
+        if (blocks == null) throw new Error("Article storage is incomplete. Check the article migration.");
+        const content = typeof blocks === "string" ? JSON.parse(blocks) : blocks;
+        if (is_legacy) {
+            post.caption = content[0].runs[0][1];
+        } else {
+            post.article = {title, description, has_cover, minutes, revision, updated_at, created_at, blocks:content};
+        }
+    }
     for (const tag of post.tags) tag.post_id = post.post_id;
     return post;
 }

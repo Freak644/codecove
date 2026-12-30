@@ -48,9 +48,10 @@ export async function CreatePost(req, res) {
     }
 
     if (res.destroyed || res.headersSent) return;
-    const postData = { ...post, post_id, user_id, cloudLiks };
+    const { article, ...metadata } = post;
+    const postData = { ...metadata, post_id, user_id, cloudLiks };
     try {
-      await savePost(database, { ...postData, tagIds });
+      await savePost(database, { ...postData, tagIds, article });
     } catch (error) {
       if (requestKey && error.code === "ER_DUP_ENTRY") {
         const existing = await findPublishedPost(database, post_id, user_id);
@@ -61,11 +62,11 @@ export async function CreatePost(req, res) {
     }
     committed = true;
     if (!res.destroyed && !res.headersSent) {
+      if (article?.legacy) postData.caption = article.title;
       return res.status(201).json({ pass: "Post published", postData });
     }
   } catch (error) {
     // A lost COMMIT acknowledgement may still mean the post was published.
-    console.log(error.message);
     if (error instanceof PostCommitError) committed = true;
     if (!(error instanceof ValidationError)) {
       console.error("post_create_failed", { requestId: req.requestId, post_id, code: error.code, name: error.name });

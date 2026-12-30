@@ -1,0 +1,297 @@
+.routeContainer:has(.ar-page) {
+    right: 0;
+    width: auto;
+    height: calc(100dvh - 50px);
+    transition: none;
+}
+
+@media (min-width: 601px) and (max-width: 1025px) {
+    .routeContainer:has(.ar-page) {
+        width: calc(100vw - 50px) !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .routeContainer:has(.ar-page) {
+        height: 93dvh;
+    }
+}
+
+.ar-page {
+    --ar-ink: var(--color-skin-text);
+    --ar-accent: color-mix(in srgb, #a78bfa 86%, var(--ar-ink));
+    --ar-soft: color-mix(in srgb, var(--ar-ink) 72%, #7783a1);
+    --ar-line: color-mix(in srgb, var(--ar-ink) 24%, var(--color-skin-bg));
+    --ar-field: color-mix(in srgb, var(--color-skin-bg) 95%, #a8abc9);
+    height: 100%;
+    width: 100%;
+    overflow: auto;
+    color-scheme: dark;
+    font: 16px/1.45 "Outfit Variable", system-ui, sans-serif;
+    overflow-wrap: anywhere;
+    container-type: inline-size;
+}
+
+.ar-page :is(button, select, .ar-outline) {
+    cursor: pointer;
+}
+
+.ar-page :where(.ar-grid, .ar-bar, .ar-copy, .ar-byline) * {
+    font-family: inherit;
+}
+
+.ar-page button:disabled {
+    cursor: default;
+    opacity: .45;
+}
+
+.ar-page :focus-visible,
+.ar-cover label:focus-within {
+    outline: 2px solid var(--ar-accent);
+    outline-offset: 3px;
+}
+
+.ar-page :is(.ar-editable, .ar-document):focus {
+    outline: none;
+}
+
+.ar-page svg {
+    width: 1.22em;
+    height: 1.22em;
+    flex: none;
+    stroke-width: 1.8;
+}
+
+.ar-page small {
+    display: flex;
+    align-items: center;
+    gap: .42rem;
+    color: var(--ar-soft);
+    font-size: .9rem;
+    font-weight: 400;
+}
+
+.ar-page [role="alert"],
+.ar-page [data-over="true"] {
+    color: #fda4af;
+}
+
+.ar-bar,
+.ar-pages,
+.ar-actions,
+.ar-byline {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.ar-bar {
+    margin-bottom: 1.25rem;
+}
+
+.ar-bar > :first-child {
+    margin-right: auto;
+}
+
+.ar-bar a,
+.ar-page .ar-primary,
+.ar-page .ar-outline,
+.ar-author,
+.ar-actions > *,
+.ar-pages button {
+    display: inline-flex;
+    gap: .6rem;
+    align-items: center;
+}
+
+.ar-bar a:hover,
+.ar-pages button:hover,
+.ar-author:hover strong,
+.ar-actions > :hover {
+    color: var(--ar-accent);
+}
+
+.ar-page .ar-primary,
+.ar-page .ar-outline {
+    justify-content: center;
+    border-radius: .58rem;
+    min-height: 2.68rem;
+    padding: .45rem 1.15rem;
+    font-weight: 550;
+    border: 1px solid color-mix(in srgb, var(--ar-ink) 58%, var(--color-skin-bg));
+}
+
+.ar-page .ar-primary {
+    background: var(--ar-accent);
+    color: var(--color-skin-bg);
+    border-color: transparent;
+    font-weight: 700;
+}
+
+.ar-page .ar-primary:hover {
+    color: var(--color-skin-bg);
+    filter: brightness(1.1);
+}
+
+.ar-page .ar-outline:hover {
+    border-color: var(--ar-accent);
+    color: var(--ar-accent);
+}
+
+.ar-author img,
+.ar-initial {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    flex: none;
+    object-fit: cover;
+}
+
+.ar-initial {
+    display: grid;
+    place-items: center;
+    background: var(--ar-field);
+    border: 1px solid var(--ar-line);
+}
+
+.ar-author strong {
+    display: flex;
+    gap: .4rem;
+    align-items: center;
+}
+
+.ar-actions {
+    margin-top: .9rem;
+    gap: 1.45rem;
+}
+
+.ar-actions button[aria-pressed="true"] svg {
+    color: var(--ar-accent);
+    fill: currentColor;
+}
+
+.ar-actions button:last-child {
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--ar-line);
+}
+
+.ar-document {
+    width: min(100%, 50rem);
+    margin-inline: auto;
+}
+
+
+.ar-byline,
+.ar-pages {
+    justify-content: space-between;
+}
+
+.ar-page .ar-document {
+    user-select: text;
+    padding-block: 1.5rem;
+    scroll-margin-top: 2rem;
+}
+
+.ar-page .ar-document h1,
+.ar-form h1 {
+    font: bold clamp(2rem, 4cqw, 2.75rem)/1.16 Georgia, serif;
+    letter-spacing: -.025em;
+}
+
+.ar-summary {
+    color: var(--ar-soft);
+    font-size: 1.22rem;
+    margin-block: 1rem;
+}
+
+.ar-hero,
+.ar-copy img {
+    display: block;
+    object-fit: contain;
+    max-height: 65vh;
+    border-radius: .7rem;
+    margin: 1.25rem auto;
+}
+
+.ar-copy {
+    font: 1.2rem/1.75 Georgia, serif;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ar-copy :is(p, pre, blockquote, h2, h3, ul, ol) {
+    margin-block: .7em;
+}
+
+.ar-copy :is(h2, h3) {
+    font-weight: 700;
+    font-size: 1.6em;
+    line-height: 1.25;
+}
+
+.ar-copy h3 {
+    font-size: 1.28em;
+}
+
+.ar-copy blockquote {
+    padding-left: 1em;
+    border-left: .2em solid var(--ar-accent);
+    color: var(--ar-soft);
+}
+
+.ar-copy ul,
+.ar-copy ol {
+    padding-left: 1.6em;
+    list-style: disc;
+}
+
+.ar-copy ol {
+    list-style: decimal;
+}
+
+.ar-copy pre,
+.ar-copy code,
+.ar-copy .ar-code {
+    font: .88em/1.6 monospace;
+    background: color-mix(in srgb, var(--ar-accent) 12%, transparent);
+    border-radius: .35em;
+    padding: .12em .32em;
+}
+
+.ar-copy pre,
+.ar-copy code[data-lexical-code] {
+    display: block;
+    overflow: auto;
+    padding: 1em;
+}
+
+.ar-pages,
+.ar-comments {
+    border-top: 1px solid var(--ar-line);
+    margin-top: 2rem;
+    padding-top: 1rem;
+}
+
+.ar-comments {
+    height: clamp(22rem, 65vh, 42rem);
+    position: relative;
+}
+
+.ar-comments h2 {
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+@container (max-width: 620px) {
+    .ar-bar {
+        gap: .48rem;
+    }
+
+    .ar-page .ar-primary,
+    .ar-page .ar-outline {
+        padding: .5rem .72rem;
+        min-height: 2.45rem;
+        font-size: .92rem;
+    }
+
+}

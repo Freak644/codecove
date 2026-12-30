@@ -1,5 +1,5 @@
 import { debounceClick } from "../../../utils/debounceFun.js";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 import { ZoomOutSvg, ZoomSvg } from "../../../utils/SVG/SVG";
 import TODOList from "../miniCom/TODOCompunent";
@@ -21,8 +21,10 @@ function PostDialog({ pID }) {
     const watchRef = usePostWatch(crntPostData?.post_id, "detail");
     const hasImages = crntPostData?.images_url?.length > 0;
     const navigate = useNavigate();
+    const { state } = useLocation();
     const [isFull, setFull] = useState(false);
     if (crntPostData?.post_moment === "project") return <Navigate replace to={"/project/" + pID} />;
+    if (crntPostData?.post_moment === "article") return <Navigate replace state={state} to={"/Articles/" + pID} />;
     return(
             <div className="underTaker" onClick={event => { if (event.target === event.currentTarget) navigate(-1); }}>
                 

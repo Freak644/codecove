@@ -107,7 +107,7 @@ class ApiSecurity(unittest.IsolatedAsyncioTestCase):
             with (
                 patch.object(live, "identify", return_value=who),
                 patch.object(live, "verify_session"),
-                patch.object(live, "membership", return_value={"state": "active"}),
+                patch.object(live, "membership", return_value={"state": "active", "uid": "user", "peer": "peer"}),
                 patch.object(live, "social", side_effect=decisions),
             ):
                 await asyncio.wait_for(live.live(ws), 2)

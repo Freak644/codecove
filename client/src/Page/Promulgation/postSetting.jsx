@@ -13,8 +13,8 @@ export default function PostSetting () {
     const {setPostOBJ} = usePostStore();
     const postTypeOptions = [
     { id: 'moment',  Icon: FireMoji, heading: 'Moment',   dis: 'Share a quick Tip'      },
-    { id: 'project', Icon: CodeBlockI, heading: 'Project',  dis: 'Showcase your work'     },
-    { id: 'article', Icon: FileSvg,    heading: 'Article',  dis: 'Long form content'      },
+    { id: 'project', Icon: CodeBlockI, heading: 'Project', dis: 'Showcase your work', path: '/projects/new' },
+    { id: 'article', Icon: FileSvg, heading: 'Article', dis: 'Long form content', path: '/Articles/new' },
     ];
     const momentTypeOptions = [
     { id: 'memes',   Icon: MomentIcon, heading: 'Dev memes',    dis: 'Programmers Joke and relatable' },
@@ -75,7 +75,8 @@ export default function PostSetting () {
                     <ul className="">
                         {
                             postTypeOptions.map(option=>(
-                                <li key={option.id} onClick={()=>option.id === "project" ? navigate("/projects/new", { replace: true }) : handleChange(option.id, "postType")} className={postType === option.id ? "active":""}>
+                                <li key={option.id} className={postType === option.id ? "active":""}
+                                    onClick={() => option.path ? navigate(option.path, {replace:true}) : handleChange(option.id, "postType")}>
                                     <option.Icon/>
                                     <div className="textHolder">
                                         <p>{option.heading}</p>

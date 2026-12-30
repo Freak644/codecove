@@ -8,8 +8,9 @@ export class PostCommitError extends Error {}
 
 export async function savePost(database, {
   post_id, user_id, cloudLiks, caption, moderationLevel,
-  canComment, likeCount, canSave, post_moment, tagIds,
+  canComment, likeCount, canSave, post_moment, tagIds, article,
 }) {
+  if ((post_moment === "article") !== !!article) throw new ValidationError("Missing or unexpected article document.");
   const connection = await database.getConnection();
   let commitStarted = false;
   let reusable = true;
@@ -20,10 +21,21 @@ export async function savePost(database, {
       `INSERT INTO posts
         (post_id, user_id, images_url, caption, moderationLevel, canComment, likeCount, canSave, post_moment)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [post_id, user_id, JSON.stringify(cloudLiks), caption, moderationLevel,
+      [post_id, user_id, JSON.stringify(cloudLiks), article?.legacy ? article.title : caption, moderationLevel,
         canComment, likeCount, canSave, post_moment],
     );
 
+    if (article) {
+      await connection.execute(
+        `INSERT INTO article_documents (post_id,title,description,has_cover,minutes,is_legacy)
+         VALUES (?,?,?,?,?,?)`,
+        [post_id, article.title, article.description, article.cover, article.minutes, !!article.legacy],
+      );
+      await connection.execute(
+        "INSERT INTO article_content (post_id,content) VALUES (?,?)",
+        [post_id, JSON.stringify(article.blocks)],
+      );
+    }
     await syncMentions(connection, user_id, post_id, caption);
     await contribute(connection, user_id, post_moment === "article" ? "article" : post_moment === "project" ? "project" : "moment", post_id);
     if (tagIds.length) {

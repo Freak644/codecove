@@ -80,7 +80,10 @@ writeRoutes.post("/settingsCode", ...commonStack, Auth, userWriteLimiter, EmailR
 writeRoutes.patch("/email", ...verifiedWrite, jsonBody({...proof,newEmail:text,newCode:text}), changeEmail);
 writeRoutes.post("/endSession", ...verifiedWrite, jsonBody({...proof,session:identifier}), endSession);
 writeRoutes.patch("/chatPreferences", ...verifiedWrite,
-    jsonBody({...proof,audience:text,ghost:flag,online:flag,seen:flag,nameColor:text,bubbleColor:text}), preferences);
+    jsonBody({
+        ...proof, audience:optional(text), ghost:optional(flag), online:optional(flag),
+        seen:optional(flag), nameColor:optional(text), bubbleColor:optional(text),
+    }), preferences);
 writeRoutes.post("/chatBlock", ...verifiedWrite, jsonBody({...proof,username:text,blocked:flag}), block);
 const source = { sourcePostId: optional(identifier), sourceCommentId: optional(identifier), surface: optional(text) };
 writeRoutes.post("/profileOpen", ...commonStack, Auth, userWriteLimiter, jsonBody({ user_id: identifier, visitId: text, ...source }), profileOpen);

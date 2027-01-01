@@ -4,6 +4,7 @@ import { Encrypt, Decrypt } from "../../utils/Encryption.js";
 
 export const issuer = "echonexy-auth";
 export const api = "echonexy-api";
+export const restrictedApi = "echonexy-account-status";
 export const chat = "echonexy-chat";
 export const accessSeconds = 15 * 60;
 export const sessionSeconds = 24 * 60 * 60;
@@ -43,7 +44,7 @@ export async function signAccess(row) {
     const now = nowSeconds(), exp = Math.min(now + accessSeconds, Number(row.expires_at));
     if (exp <= now) throw new Error("Session expired");
     const claims = { user_id: row.user_id, session_id: row.session_id, device_id: row.device_id,
-        iss: issuer, aud: [api, chat], iat: now, exp };
+        iss: issuer, aud: row.limited ? [restrictedApi] : [api, chat], iat: now, exp };
     const signed = jwt.sign(claims, process.env.jwt_sec, { algorithm: "HS256" });
     return { claims, cookie: await Encrypt(signed) };
 }

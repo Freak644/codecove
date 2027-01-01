@@ -1,4 +1,10 @@
 import { defineConfig } from "vite";
+import { fileURLToPath } from "node:url";
+
+const publicRoots = ["./", "../server/shared/", "../node_modules/"].map(
+    path => fileURLToPath(new URL(path, import.meta.url))
+);
+const excludedRoot = fileURLToPath(new URL("../admin/", import.meta.url));
 
 // Direct Vite requests have no trusted upstream. Do not relay caller-supplied
 // proxy headers over the same loopback interface as Nginx.
@@ -11,7 +17,14 @@ function stripForwardingHeaders(request) {
 // import react from "@vitejs/plugin-react";
 export default defineConfig({
   
-  plugins: [],
+  plugins: [{
+      name: "public-inputs",
+      enforce: "pre",
+      load(id) {
+          if (id.startsWith(excludedRoot)) this.error("Outside the public build");
+      }
+  }],
+  build: { sourcemap: false },
   optimizeDeps: { exclude: ["@wireapp/core-crypto"] },
 //   VitePWA:({
 //     registerType: 'autoUpdate',
@@ -39,6 +52,8 @@ export default defineConfig({
 //   })
 //   ,
 server: {
+    fs: { strict: true, allow: publicRoots },
+    watch: { ignored: [excludedRoot + "**"] },
     host: "127.0.0.1",
     port: 3221,
     strictPort: true,

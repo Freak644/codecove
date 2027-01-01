@@ -1,10 +1,12 @@
+import Badges from "../../components/safety/Badges";
+import {ReportButton} from "../../components/safety/Reports";
 import ReadyImage from "../../components/loading/ReadyImage";
 import { ProfileBodyWait, ProfilePanelsWait } from "../../components/loading/PageWait";
 import { avatarSrc, profileAvatarSize } from "../../utils/avatar.js";
 import { debounceClick } from "../../utils/debounceFun.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { BadgeCheck, Camera, Link as Chain, Mail, MapPin, Pencil, Plus, UserPlus, Users } from "lucide-react";
+import { Camera, Link as Chain, Mail, MapPin, Pencil, Plus, UserPlus, Users } from "lucide-react";
 import { toast } from "react-toastify";
 import { UnivuUserInfo } from "../../lib/basicUserinfo";
 import { setFollowing } from "../../lib/follow";
@@ -77,8 +79,8 @@ function Profile({ username, viewer }) {
             <section className="lab-card lab-identity">
                 <Avatar user={user} own={own} patch={patch}/>
                 <div className="lab-intro">
-                    <div className="lab-name"><h1>{user.name || user.username}{!!user.verified && <BadgeCheck aria-label="Verified" size={27}/>}</h1>
-                    <p className="lab-sub">@{user.username}{!!user.isFollowMe && <small>Follows you</small>}</p></div>
+                    <div className="lab-name"><h1>{user.name || user.username}<Badges username={user.username} verified={user.verified}/></h1>
+                    {!own&&<ReportButton kind="profile" target={user.user_id}/> }<p className="lab-sub">@{user.username}{!!user.isFollowMe && <small>Follows you</small>}</p></div>
                     <p className="lab-bio">{user.bio}</p>
                     <div className="lab-links">
                         {user.location && <span><MapPin size={18}/>{user.location}</span>}

@@ -15,7 +15,7 @@ export const findUsers = async (rkv, rspo) => {
                     u.bio,
                     (f.follower_id IS NOT NULL) AS isFollowing
              FROM users u LEFT JOIN follows f ON f.following_id = u.user_id AND f.follower_id = ?
-             WHERE u.acStatus = 1 AND (u.username LIKE ? OR SOUNDEX(u.username) = SOUNDEX(?))
+             WHERE u.acStatus = 1 ${process.env.SAFETY_SOCKET ? "AND NOT EXISTS (SELECT 1 FROM account_effects hidden WHERE hidden.target=u.user_id AND hidden.scope='profile' AND hidden.effect='hide' AND hidden.active=1)" : ""} AND (u.username LIKE ? OR SOUNDEX(u.username) = SOUNDEX(?))
              LIMIT 20`, [user_id, username + "%", username]);
         rspo.json({pass:"Ok",userData:similerUser})
     } catch (error) {

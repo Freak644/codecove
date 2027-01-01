@@ -25,7 +25,6 @@
     --ar-field: color-mix(in srgb, var(--color-skin-bg) 95%, #a8abc9);
     height: 100%;
     width: 100%;
-    overflow: auto;
     color-scheme: dark;
     font: 16px/1.45 "Outfit Variable", system-ui, sans-serif;
     overflow-wrap: anywhere;
@@ -62,7 +61,7 @@
     stroke-width: 1.8;
 }
 
-.ar-page small {
+:where(.ar-page) small {
     display: flex;
     align-items: center;
     gap: .42rem;
@@ -261,7 +260,6 @@
 .ar-copy pre,
 .ar-copy code[data-lexical-code] {
     display: block;
-    overflow: auto;
     padding: 1em;
 }
 

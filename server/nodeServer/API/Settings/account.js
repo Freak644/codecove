@@ -30,7 +30,7 @@ export async function settings(req, res) {
     const [blocked] = await database.execute(
         `SELECT u.username,u.avatar,u.name FROM chat_blocks b JOIN users u ON u.user_id=b.blocked_id
          WHERE b.user_id=? ORDER BY b.created_at DESC`, [user_id]);
-    res.json({user, blocked, devices: devices.map(d => ({...d,current:d.session_id === session_id}))});
+    res.json({user:{...user,accountId:user_id}, blocked, devices: devices.map(d => ({...d,current:d.session_id === session_id}))});
 }
 
 export async function changeEmail(req,res) {

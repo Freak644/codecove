@@ -16,6 +16,7 @@ async function account(req) {
 }
 
 export async function sendCode(req, res) {
+    if(req.authData.limited && req.body.newEmail) return res.sendStatus(403);
     const user = await account(req);
     if (!user) return res.status(403).json({err:"Account unavailable."});
     const replacement = req.body.newEmail !== undefined;

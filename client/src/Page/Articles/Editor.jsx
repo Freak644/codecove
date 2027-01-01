@@ -20,7 +20,7 @@ import { $document } from "./editorDocument";
 const config = {
     namespace: "EchoNexyArticle",
     nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, CodeNode, Insert],
-    theme: {text:{bold:"font-bold", italic:"italic", strikethrough:"line-through", code:"ar-code"}},
+    theme: {code:"my-scroll-x", text:{bold:"font-bold", italic:"italic", strikethrough:"line-through", code:"ar-code"}},
     onError(error) { throw error; },
 };
 

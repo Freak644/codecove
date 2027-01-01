@@ -70,7 +70,7 @@ export async function profileOverview(req, res) {
     }
     const data = await withTransaction(database, async connection => {
         const [[account]] = await connection.execute(
-            `SELECT u.user_id FROM users u WHERE u.username=? AND u.acStatus=1`, [username]);
+            `SELECT u.user_id FROM users u WHERE u.username=? AND u.acStatus=1 ${process.env.SAFETY_SOCKET ? "AND NOT EXISTS (SELECT 1 FROM account_effects e WHERE e.target=u.user_id AND e.scope='profile' AND e.effect='hide' AND e.active=1)" : ""}`, [username]);
         if (!account) return null;
         const user = account.user_id;
         if (type) return posts(connection, user, type, before, 18);

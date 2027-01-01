@@ -81,7 +81,7 @@ export function SettingsWait() {
                 <div className="cc-top">
                     <h1>Settings</h1>
                 </div>
-                <nav aria-label="Settings">
+                <nav className="my-scroll-x" aria-label="Settings">
                     {Object.entries(settingsTabs).map(([id, [title, Icon]]) => (
                         <Link key={id} to={"?tab=" + id} aria-current={tab === id ? "page" : undefined}>
                             <Icon />
@@ -205,7 +205,7 @@ export function ChatWait() {
     return (
         <main className="ch-shell text-skin-text">
             <div className="ch-layout ch-hide-info">
-                <section className="ch-inbox ch-glass">
+                <section className="ch-inbox ch-glass my-scroll-visible">
                     <div className="ch-inbox-top">
                         <h1>Messages</h1>
                         <Shape w="4rem" h="2rem" />
@@ -253,7 +253,7 @@ export function ThreadWait({ onBack }) {
                 </div>
             </section>
             <div className="ch-details-slot" aria-hidden="true">
-                <div className="ch-details">
+                <div className="ch-details my-scroll-visible">
                     <Shape h="10rem" />
                     <div className="p-4">
                         <Row />

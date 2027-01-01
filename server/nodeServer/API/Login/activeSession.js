@@ -12,6 +12,14 @@ const select = `SELECT s.user_id,s.session_id,s.revoked,s.ip,s.browser,s.os,s.de
     FROM user_sessions s LEFT JOIN session_credentials c ON c.session_id=s.session_id
     WHERE s.session_id=? FOR SHARE`;
 
+async function scopedAccess(db,row) {
+    if (process.env.SAFETY_SOCKET) {
+        const [[ban]] = await db.execute("SELECT action_id FROM account_effects WHERE subject=? AND effect='ban' AND active=1 AND (ends IS NULL OR ends>UTC_TIMESTAMP(3)) LIMIT 1 FOR SHARE",[row.user_id]);
+        row.limited=Boolean(ban);
+    }
+    return signAccess(row);
+}
+
 function setAccess(res, access) {
     res.cookie("myAuthToken", access.cookie, { ...cookieOptions, maxAge: (access.claims.exp - nowSeconds()) * 1000 });
 }
@@ -37,7 +45,7 @@ export async function issueSession(req, res, userId, sessionId, proof) {
         await db.execute("INSERT INTO session_credentials(session_id,device_id,refresh_token_hash,expires_at) VALUES (?,?,?,?)",
             [sessionId, device, refresh.hash, expires]);
         const [[row]] = await db.execute(select, [sessionId]);
-        const access = await signAccess(row);
+        const access = await scopedAccess(db,row);
         const grant = session.factorEnabled ? await remember(db,userId,sessionId,device,proof.previous?.expires_at) : null;
         // Publish while the account and session locks still serialize revocation.
         await cacheSession(row, access, req.userIp, true);
@@ -95,7 +103,7 @@ export async function renewSession(req, res) {
         if (decision.kind !== "allowed") return { denied: decision };
         const refresh = await newRefresh(row.session_id);
         await db.execute("UPDATE session_credentials SET refresh_token_hash=? WHERE session_id=?", [refresh.hash, row.session_id]);
-        const access = await signAccess(row);
+        const access = await scopedAccess(db,row);
         return { ...access, row, refresh };
     });
     if (access?.denied) return access;

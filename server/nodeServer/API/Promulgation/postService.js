@@ -75,7 +75,7 @@ export async function findPublishedPost(database, post_id, user_id) {
   const [[row]] = await database.execute(
     `SELECT post_id, user_id, images_url, caption, moderationLevel,
             canComment, likeCount, canSave, post_moment
-     FROM posts WHERE post_id = ? AND user_id = ?`,
+     FROM posts WHERE post_id = ? AND user_id = ? AND status<>'hidden'`,
     [post_id, user_id],
   );
   if (!row) return null;

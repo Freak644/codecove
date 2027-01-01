@@ -1,3 +1,4 @@
+import {ReportButton} from "../../components/safety/Reports";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { chat, directory } from "./chatApi";
@@ -75,11 +76,11 @@ export function Results({ query, filter, choose, Avatar, explore = false }) {
                     <button onClick={() => { report("Searching…"); retry(n=>n+1); }}>Retry</button>}</p>}
             {rows.slice(0, explore ? 4 : 80).map((r) =>
                 explore ? (
-                    <Link key={r.id} className="block py-2" to={"/Chat?group=" + r.handle}>
+                    <div key={r.id}><Link className="block py-2" to={"/Chat?group=" + r.handle}>
                         {r.name} · @{r.handle}
-                    </Link>
+                    </Link><ReportButton kind="group" target={r.id}/></div>
                 ) : (
-                    <button key={(r.group ? "g" : "u") + r.id} className="ch-room" onClick={() => choose(r)}>
+                    <div key={(r.group ? "g" : "u") + r.id}><button className="ch-room" onClick={() => choose(r)}>
                         <Avatar item={r} />
                         <span className="ch-room-content">
                             <strong>{r.name}</strong>
@@ -87,7 +88,7 @@ export function Results({ query, filter, choose, Avatar, explore = false }) {
                                 @{r.handle} · {r.group ? "Group · Join" : "User · Open DM"}
                             </small>
                         </span>
-                    </button>
+                    </button>{r.group&&<ReportButton kind="group" target={r.id}/>}</div>
                 ),
             )}
             {next && !explore && (

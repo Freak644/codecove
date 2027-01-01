@@ -104,6 +104,7 @@ async function completeLogin(rkv,rspo,{user_id,username,email},proof,timeZone) {
         return rspo.status(200).json({ pass: "Login" });
         
     } catch (error) {
+        console.log(error.message);
         console.error("Login failed", error.code || error.name);
         // A failed login must leave existing browser sessions intact.
         await database.query("DELETE v,s FROM validationToken v JOIN user_sessions s ON v.session_id = s.session_id WHERE v.token_id = ?", [token_id])

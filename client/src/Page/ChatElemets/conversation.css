@@ -54,7 +54,6 @@ body:has(.en-chat-host:not([hidden])) .menuDiv {
 
 .ch-inbox {
     padding: 0;
-    overflow-y: auto;
 }
 
 .ch-inbox-top,

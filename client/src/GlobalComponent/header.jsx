@@ -1,3 +1,4 @@
+import {report} from "../components/safety/api";
 import ReadyImage from "../components/loading/ReadyImage";
 import {useEffect, useRef, useState} from "react";
 import {Link, useLocation, useMatch} from "react-router-dom";
@@ -69,7 +70,7 @@ export default function Header() {
             <Link className="en-wide" to="/Settings?tab=privacy" aria-label="Chat privacy"><Ghost/><ChevronDown size={15}/></Link>
             <button className={"en-create"} aria-label="Create" {...toggle("create")}><Plus/><span>Create</span><ChevronDown size={16}/></button>
             <Link className="en-wide" to="/Settings" aria-label="Settings"><Settings/></Link>
-            <button className="en-wide" aria-label="Report an issue" {...toggle("report")}><OctagonAlert/></button>
+            <button className="en-wide" aria-label="Report an issue" onClick={()=>report("site")}><OctagonAlert/></button>
             <Link to="/Notifications" className="en-bell" aria-label="Notifications"><Bell/>{unread>0 && <i/>}</Link>
             <button className="en-account" aria-label="Account options" {...toggle("account")}>
                 <ReadyImage src={avatarSrc(user?.avatar) || "/Icon/icon-42x38.webp"} alt=""/><ChevronDown size={16}/>
@@ -79,7 +80,7 @@ export default function Header() {
             <Link to="/Create/new_post" state={{background:location.state?.background || location}}><SquarePen/> Post</Link>
             <Link to="/projects/new"><CodeXml/> Project</Link>
         </div>}
-        {menu==="report" && <div className="en-pop" role="status">Issue reporting is coming soon.</div>}
+
         {menu==="account" && <div className="en-pop">
             {user?.username && <Link to={"/Lab/"+user.username}><UserRound/>My profile</Link>}
             <Link to="/Chat"><MessageSquare/>Messages</Link>

@@ -104,7 +104,7 @@ export function BookWait() {
                                 <div className="bk-running">
                                     <Shape w="36%" />
                                 </div>
-                                <div className="bk-text">
+                                <div className="bk-text my-scroll-visible">
                                     {side === "left" && (
                                         <>
                                             <Shape h="3em" />

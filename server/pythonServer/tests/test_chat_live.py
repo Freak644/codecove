@@ -30,6 +30,7 @@ class ChatStyles(unittest.IsolatedAsyncioTestCase):
         cursor.sort.return_value.limit.return_value.to_list = AsyncMock(return_value=members[:40])
         cursor.limit.return_value.to_list = AsyncMock(return_value=members)
         request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(auth_redis=AsyncMock())))
+        request.app.state.auth_redis.exists.return_value = 0
         ctx = {"me": {"user_id": "u49"}, "blocked": []}
         with patch.object(routes, "profile_grant") as grant:
             result = await routes.details(request, "room", auth=(db, ctx))

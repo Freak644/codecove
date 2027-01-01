@@ -23,8 +23,8 @@ function CodeSample({runs, measuring}) {
                 {copied ? <Check/> : <Copy/>}
             </button>
         </div>
-        {measuring ? <pre>{text}</pre> :
-            <Highlighter language="javascript" style={oneDark}>{text}</Highlighter>}
+        {measuring ? <pre className="my-scroll-visible">{text}</pre> :
+            <Highlighter className="my-scroll-visible" language="javascript" style={oneDark}>{text}</Highlighter>}
     </div>;
 }
 

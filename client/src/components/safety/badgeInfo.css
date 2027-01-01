@@ -1,0 +1,48 @@
+.account-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    cursor: help;
+}
+
+.account-badge:focus-visible {
+    outline: 2px solid currentColor;
+}
+
+.account-badge[role="img"] > svg {
+    color: inherit;
+}
+
+.badge-info {
+    position: fixed;
+    z-index: 10000;
+    width: min(16rem, 100vw - 16px);
+    padding-block: 7px;
+}
+
+.badge-info-card {
+    display: grid;
+    gap: 5px;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+    font-size: 0.825rem;
+    line-height: 1.45;
+}
+
+.badge-info-card strong {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.925rem;
+}
+
+.badge-info-card > span {
+    opacity: 0.85;
+}

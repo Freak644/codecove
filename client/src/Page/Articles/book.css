@@ -147,8 +147,6 @@
     display: flex;
     flex-direction: column;
     gap: .63em;
-    overflow: auto;
-    scrollbar-width: thin;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
@@ -289,7 +287,6 @@
 }
 
 .bk-code pre {
-    overflow: auto;
     max-height: min(15em, 42cqh);
     padding: .65em 1.2em !important;
 }

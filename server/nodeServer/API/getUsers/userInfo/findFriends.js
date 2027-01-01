@@ -12,7 +12,7 @@ export async function FindFriends(req, res) {
                 u.follower_count, u.following_count, u.bio,
                 EXISTS (SELECT 1 FROM follows WHERE follower_id=? AND following_id=u.user_id) AS isFollowing
             FROM users u
-            WHERE u.user_id ${wrap ? "<" : ">="} ? AND u.user_id <> ? AND u.acStatus=1
+            WHERE u.user_id ${wrap ? "<" : ">="} ? AND u.user_id <> ? AND u.acStatus=1 ${process.env.SAFETY_SOCKET ? "AND NOT EXISTS (SELECT 1 FROM account_effects hidden WHERE hidden.target=u.user_id AND hidden.scope='profile' AND hidden.effect='hide' AND hidden.active=1)" : ""}
             ORDER BY u.user_id LIMIT ?`, [viewer, pivot, viewer, limit]);
         return rows;
     }

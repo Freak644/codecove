@@ -17,7 +17,7 @@ from redis.asyncio import Redis
 
 from modules.chat.devices import Proof, challenge, register
 from modules.chat.policy import Change, Group, change_room
-from modules.chat.routes import Consent, groups, save_consent
+from modules.chat.routes import Consent, groups, inbox, report_snapshot, save_consent
 from modules.chat.store import create, indexes
 
 
@@ -113,8 +113,36 @@ async def main():
         assert await db.memberships.find_one({"room":ids[0],"uid":"second","state":"pending"})
         direct = await create(db, {**owner, "peer":c["me"], "direct":True}, None, 24)
         assert await db.memberships.find_one({"room":direct,"uid":"third","state":"active","tab":"General"})
-        assert len((await groups(auth=(db, b)))["items"]) == 1
-        assert not (await groups(auth=(db, {**b, "blocked": ["creator"]})))["items"]
+        request = SimpleNamespace(
+            app=SimpleNamespace(state=SimpleNamespace(auth_redis=cache)),
+            state=SimpleNamespace(chat_session="directory-test"),
+        )
+        assert len((await groups(request, auth=(db, b)))["items"]) == 1
+        assert not (await groups(request, auth=(db, {**b, "blocked": ["creator"]})))["items"]
+
+        assert await report_snapshot(rid, request, (db, b)) == {"ready": True}
+        snapshot = json.loads(await cache.get("public-group:directory-test:" + rid))
+        assert snapshot["publicGroup"] and snapshot["target"] == rid
+
+        async def listed():
+            page = await inbox(request, tab="All", auth=(db, owner))
+            return {item["id"] for item in page["items"]}
+
+        before = await listed()
+        assert rid in before
+        await cache.set("policy:group:" + rid, "1")
+        assert not (await groups(request, auth=(db, b)))["items"]
+        assert await listed() == before - {rid}
+        try:
+            await report_snapshot(rid, request, (db, b))
+        except HTTPException as exc:
+            assert exc.status_code == 404
+        else:
+            raise AssertionError("Hidden group returned a report snapshot")
+        await cache.delete("policy:group:" + rid)
+        assert await listed() == before
+        assert len((await groups(request, auth=(db, b)))["items"]) == 1
+        print("Group reporting, discovery, inbox hiding and restoration passed")
 
         async def act(who, action, value=None, target=None, expected=200, version=None):
             current = await db.conversations.find_one({"_id": rid})
@@ -150,7 +178,7 @@ async def main():
         await act(b, "mute", 60, "third", 403)
         await act(owner, "ban", 1, "third")
         await act(c, "join", expected=403)
-        assert not (await groups(auth=(db, c)))["items"]
+        assert not (await groups(request, auth=(db, c)))["items"]
         await act(owner, "unban", target="third")
         await act(c, "join")
         for images, files in [

@@ -1,3 +1,4 @@
+import {ReportButton} from "../../components/safety/Reports";
 import BlockUser from "./BlockUser";
 import Consent from "./Consent";
 import Devices from "./Devices";
@@ -54,7 +55,7 @@ export default function RoomDetails({ room, people, onClose, run, page, onBackgr
                         <Devices room={room}/>
                     </section>
                 </>}
-                <Manage room={room} me={room.me} run={run} />
+                {room.group&&room.visibility==="public"&&<ReportButton kind="group" target={room._id}/>}<Manage room={room} me={room.me} run={run} />
                 {room.tags && (
                     <div className="ch-tags">
                         {room.tags.map((tag) => (

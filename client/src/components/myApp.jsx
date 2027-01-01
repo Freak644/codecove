@@ -1,3 +1,5 @@
+import Reports from "./safety/Reports";
+import {lazy as loadSettings} from "react";
 import { useLocation } from "react-router-dom";
 import { lazy, Suspense, useLayoutEffect } from "react";
 import LoaderEL from "../assets/animations/loadingBar";
@@ -47,17 +49,19 @@ export default function MyApp() {
     const location = useLocation();
     const special = useRouteCheck(location.pathname);
     const userId = UnivuUserInfo(state => state.userInfo?.user_id);
+    const limited = UnivuUserInfo(s=>s.userInfo?.limited);
     const allowed = status === "signedIn" && !!userId;
-    useSocketManager(socket, allowed ? userId : null);
+    useSocketManager(socket, allowed && !limited ? userId : null);
     const { fileURL, cropLoading, setURL } = mngCrop();
     const busy = Loader(state => state.isTrue);
     const unavailable = status === "unavailable";
 
     if (!special && status === "checking") return <SessionChange/>;
     return <>
+        {allowed&&!limited&&<Reports/>}
         {(busy || cropLoading) && <LoaderEL/>}
         <Suspense fallback={<SessionChange/>}>
-            {special ? <PublicRoutes/> : allowed ? <Shell key={userId} location={location}/> :
+            {allowed&&limited?<RestrictedSettings limited/>:special ? <PublicRoutes/> : allowed ? <Shell key={userId} location={location}/> :
                 status === "signedOut" && <div className="loginContainer flex items-center content-center h-screen w-screen">
                     <Login/>
                 </div>}
@@ -79,3 +83,5 @@ export default function MyApp() {
         </div>}
     </>;
 }
+
+const RestrictedSettings=loadSettings(()=>import("../Page/Settings/Settings"));

@@ -1,4 +1,6 @@
-import { publishedPost } from "../postAccess.js";
+import {randomUUID} from "node:crypto";
+import {exchange} from "../../Safety/client.js";
+import {snapshot} from "../../Safety/snapshot.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
@@ -7,46 +9,34 @@ import { cleanupAttempt } from "../../projects/repository.js";
 import { removeImages } from "../../Promulgation/imageService.js";
 import { postImageIds } from "./postImageIds.js";
 
-const reasons = new Set(["spam", "harassment", "hate", "violence", "sexual_content", "privacy", "other"]);
-
-export async function ReportPost(req, res) {
-    const viewer = req.authData.user_id;
-    // Older clients only sent post_id.
-    const { post_id, reason = "other", details = "" } = req.body;
-    if (!reasons.has(reason) || details.length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(details)) {
-        return res.status(400).json({ err: "Choose a valid reason and enter up to 500 characters." });
-    }
+// Older clients use the same intake and authorization as the current dialog.
+async function submitReport(req,res,kind,target){
+    const uid=req.authData.user_id;
+    const snap=await snapshot(database,kind,target,uid);
+    if(!snap)return res.status(404).json({err:"Unavailable."});
+    const form={kind:snap.kind,target,requestId:randomUUID(),reason:req.body.reason||"other",details:req.body.details||""};
     try {
-        const denied = await withTransaction(database, async connection => {
-            const [[post]] = await connection.execute(
-                `SELECT p.user_id FROM posts p WHERE p.post_id = ?
-                 AND ${publishedPost} FOR SHARE`,
-                [post_id]);
-            if (!post) return { status: 404, err: "Post unavailable." };
-            if (post.user_id === viewer) return { status: 403, err: "You cannot report your own post." };
-            // The unique key also covers two submissions arriving at the same time.
-            await connection.execute(
-                "INSERT INTO postReports (user_id, post_id, reason, details) VALUES (?, ?, ?, ?)",
-                [viewer, post_id, reason, details.trim()]);
-        });
-        if (denied) return res.status(denied.status).json({ err: denied.err });
-        return res.json({ pass: "Report submitted.", isReported: true });
-    } catch (error) {
-        if (error.code === "ER_DUP_ENTRY") {
-            return res.status(409).json({ err: "You already reported this post.", isReported: true });
-        }
-        throw error;
+        const result=await exchange("/submit",{form,snapshot:snap},uid,"full",req.userIp);
+        res.json({...result,isReported:true,pass:"Report received."});
+    }catch(error){
+        res.status([400,403,404,409,429].includes(error.status)?error.status:503).json({err:"Report unavailable."});
     }
 }
+export const ReportPost=(req,res)=>submitReport(req,res,"post",req.body.post_id);
+export const reportCommentAPI=(req,res)=>submitReport(req,res,"comment",req.body.commentID);
 
 export async function DeletePost(req, res) {
     const viewer = req.authData.user_id;
     const { post_id } = req.body;
     const result = await withTransaction(database, async connection => {
         const [[post]] = await connection.execute(
-            "SELECT post_id, user_id, images_url FROM posts WHERE post_id = ? FOR UPDATE", [post_id]);
+            "SELECT post_id, user_id, images_url FROM posts WHERE post_id = ? AND status<>'hidden' FOR UPDATE", [post_id]);
         if (!post) return { status: 404, err: "Post unavailable." };
         if (post.user_id !== viewer) return { status: 403, err: "Only the author can delete this post." };
+        if (process.env.SAFETY_SOCKET && (await connection.execute(
+            "SELECT 1 FROM account_effects WHERE target=? AND scope='release' AND effect='hide' AND active=1 FOR UPDATE", [post_id]))[0].length) {
+            return { status: 409, err: "This project is currently under review." };
+        }
         const [[project]] = await connection.execute(
             "SELECT storage_id FROM projects WHERE post_id = ? AND owner_id = ? FOR UPDATE", [post.post_id, viewer]);
         const [deleted] = await connection.execute(
@@ -68,41 +58,6 @@ export async function DeletePost(req, res) {
     res.json({ pass: "Post deleted.", post_id: result.post.post_id });
 }
 
-export const reportCommentAPI = async (rkv,rspo) => {
-    const crntIP = rkv.userIp;
-    const crntAPI = rkv.originalUrl.split("?")[0];
-    let {user_id} = rkv.authData;
-    let {commentID,post_id} = rkv.body || {};
-    try {
-        if (!commentID.trim() || !post_id.trim()) return rspo.status(401).send({err:"Something went wrong"}); 
-        const denied = await withTransaction(database, async connection => {
-            const [visible] = await connection.query(
-                `SELECT c.commentID FROM comments c JOIN posts p ON p.post_id = c.post_id
-                 WHERE c.commentID = ? AND c.post_id = ? AND ${publishedPost} FOR UPDATE`,
-                [commentID, post_id]
-            );
-            if (!visible.length) return { status: 403, body: { err: "Comment unavailable" } };
-            let [rows] = await connection.query("SELECT commentID FROM commentReports WHERE commentID = ? AND user_id = ? AND post_id = ?",
-                [commentID,user_id,post_id]);
-            if (rows.length !== 0) return { status: 400, body: {err:"A report is Already submited!"} };
-            let [row] = await connection.query("SELECT report_count FROM comments WHERE commentID = ? AND isBlocked <> 1",[commentID]);
-            if (row.length === 0) return { status: 401, body: {err:"This comment is Blocked or removed!"} };
-            if (row[0].report_count >= 99) {
-                await connection.query("UPDATE comments SET isBlocked = 1 WHERE commentID = ?",[commentID]);
-            }
-            await connection.query("INSERT INTO commentReports (user_id,post_id,commentID) VALUES (?,?,?);",[user_id,post_id,commentID]);
-            await connection.query("UPDATE comments SET report_count = report_count + 1 WHERE commentID = ?",[commentID]);
-        });
-        if (denied) return rspo.status(denied.status).send(denied.body);
-        rspo.status(200).send({pass:"Report Submited!"});
-    } catch (error) {
-        // console.log(error.message)
-        rspo.status(500).send({err:"Server side Error"});
-    } finally {
-        completeRequest(crntIP,crntAPI)
-    }
-}
-
 export const DeleteCommentAPI = async (rkv,rspo) => {
     const crntIP = rkv.userIp;
     const crntAPI = rkv.originalUrl.split("?")[0];
@@ -113,8 +68,9 @@ export const DeleteCommentAPI = async (rkv,rspo) => {
         const deleted = await withTransaction(database, async connection => {
             const [result] = await connection.query(
                 `DELETE c FROM comments c JOIN posts p ON p.post_id = c.post_id
-                 WHERE c.commentID = ? AND c.post_id = ? AND (p.user_id = ? OR c.user_id = ?)`,
-                [commentID, post_id]
+                 WHERE c.commentID = ? AND c.post_id = ? AND c.isBlocked=0 AND p.status<>'hidden'
+                    AND (p.user_id = ? OR c.user_id = ?)`,
+                [commentID, post_id, user_id, user_id]
             );
             if (!result.affectedRows) return false;
             await connection.query("UPDATE posts SET totalComment = totalComment - 1 WHERE post_id = ?", [post_id]);

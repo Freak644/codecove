@@ -115,7 +115,7 @@ export default function Writer() {
                         onChange={e => setTitle(e.target.value)}/>
                 </label>
                 <label><span>Description <small>{lengthOf(description)} / 300</small></span>
-                    <textarea value={description} placeholder="Write a short summary for the feed" rows={3} maxLength={300}
+                    <textarea className="my-scroll-visible" value={description} placeholder="Write a short summary for the feed" rows={3} maxLength={300}
                         onChange={e => setDescription(e.target.value)}/>
                 </label>
                 <div className="ar-cover">

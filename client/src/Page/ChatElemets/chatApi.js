@@ -80,7 +80,7 @@ export async function chat(path, body, signal, grant) {
     await requireStorage();
     signal?.throwIfAborted();
     const headers = {};
-    if (/^(inbox|groups|direct|rooms\/[a-f0-9]{32})(\?|$)/.test(path))
+    if (path.endsWith("/report") || /^(inbox|groups|direct|rooms\/[a-f0-9]{32})(\?|$)/.test(path))
         headers["X-Chat-Directory"] = (grant || (await directory({}, signal))).ticket;
     if (body) headers["Content-Type"] = "application/json";
     const result = await request("/api/chat/v1/" + path, {
@@ -89,7 +89,7 @@ export async function chat(path, body, signal, grant) {
         method: body ? "POST" : "GET",
         body: JSON.stringify(body),
     });
-    if (!body) checkChatResponse(path.split("?")[0], result);
+    if (!body&&!path.endsWith("/report")) checkChatResponse(path.split("?")[0], result);
     if (result.profiles && !body) {
         try {
             const {users} = await request("/myServer/readUser/chatProfiles", {

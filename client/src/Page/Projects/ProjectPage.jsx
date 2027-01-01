@@ -1,3 +1,5 @@
+import Badges from "../../components/safety/Badges";
+import {ReportButton} from "../../components/safety/Reports";
 import ReadyImage from "../../components/loading/ReadyImage";
 import { Rows } from "../../components/loading/Shapes";
 import { Caption } from "../DashboardLayout/showCaption";
@@ -6,7 +8,7 @@ import { debounceClick } from "../../utils/debounceFun.js";
 import { PostActionButton } from "../DashboardLayout/miniCom/PostActions";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Activity, BadgeCheck, BookOpen, ChevronRight, Code2, Ellipsis, Folder, MessageCircle, Plus, Terminal } from "lucide-react";
+import { Activity, BookOpen, ChevronRight, Code2, Ellipsis, Folder, MessageCircle, Plus, Terminal } from "lucide-react";
 import RepositoryReadme from "./RepositoryReadme";
 import { encodePath, readmeFile } from "./repositoryPaths";
 import axios from "axios";
@@ -88,9 +90,9 @@ function ProjectDetail({ id, trackWatches }) {
             {(!project || !post) && !error && !postError && <Rows count={3} label="Loading project"/>}
             {detail && <div className="pd-layout"><article className="pd-main">
                 <header className="pd-post"><div className="pd-byline">
-                    <Link className="pd-author" to={"/Lab/" + project.username} state={{ sourcePostId: id, surface: "detail" }}>
+                    <ReportButton kind="project" target={id}/><Link className="pd-author" to={"/Lab/" + project.username} state={{ sourcePostId: id, surface: "detail" }}>
                         <span className="pd-avatar">{post.avatar ? <ReadyImage src={avatarSrc(post.avatar)} alt="" /> : project.username.slice(0, 2)}</span>
-                        <span><strong>{post.ownerName || project.username}{Boolean(Number(project.verified)) && <BadgeCheck size={15} />}</strong>
+                        <span><strong>{post.ownerName || project.username}<Badges username={project.username} verified={project.verified}/></strong>
                             <small>@{project.username}{project.published_at && <> · <time dateTime={project.published_at}>{new Date(project.published_at).toLocaleDateString()}</time></>}</small></span>
                     </Link><span className="pd-type"><Code2 size={14} />Project</span>
                     <details ref={menu} className="pd-menu"><summary aria-label="Project options"><Ellipsis size={18} /></summary>

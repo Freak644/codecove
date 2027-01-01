@@ -1,3 +1,4 @@
+import { useContentInvalidation } from "../../../hooks/useContentInvalidation";
 import { debounceClick } from "../../../utils/debounceFun.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
@@ -18,6 +19,11 @@ export default function ExploreFeed({ cache, query, scroller, list, type, sort, 
         return hit?.until > Date.now() ? hit : null;
     });
     const [posts, setPosts] = useState(seed?.posts || []);
+    useContentInvalidation(id => {
+        cache.clear();
+        setPosts(items => items.some(item => item.post_id === id)
+            ? items.filter(item => item.post_id !== id) : items);
+    });
     const [expired, setExpired] = useState(false);
     const seen = useRef(new Set(seed?.posts.map(post => post.post_id)));
     const [width, setWidth] = useState(scroller.clientWidth);

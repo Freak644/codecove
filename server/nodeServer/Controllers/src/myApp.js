@@ -1,3 +1,4 @@
+import { safety } from "../../API/Safety/routes.js";
 import { apiError } from "./middleware/requestBody.js";
 import express from "express";
 import cors from "cors";
@@ -13,6 +14,7 @@ import { authRoute } from "./Routes/auth.Route.js";
 import { readAchievement, writeAchievement } from "./Routes/achievement.Route.js";
 import { readPost, writePost } from "./Routes/post.Route.js";
 import { readProject, writeProject } from "./Routes/project.Route.js";
+import { events } from "./Routes/event.Route.js";
 import emailRoute from "./Routes/email.Route.js";
 import { imgRoutes } from "./Routes/image.route.js";
 
@@ -70,6 +72,13 @@ myApp.use((req, res, next) => {
 
 myApp.use(timeOut);
 myApp.use(attachIP, networkLimiter);
+myApp.use(async (req,res,next)=>{
+    if(process.env.SAFETY_SOCKET && /^\/user\/createuser\/?$/i.test(req.path)){
+        const {default:redis}=await import("./config/redis.js");
+        if(await redis.exists(["policy:registration","policy:maintenance"]))return res.status(403).json({err:"Registration paused."});
+    }
+    next();
+});
 myApp.use(cookieParser());
 
 function browserState(req, res, next) {
@@ -78,6 +87,7 @@ function browserState(req, res, next) {
 
 
 // Routes
+myApp.use("/safety", safety);
 myApp.use(imgRoutes);
 // Browser state is used by registration, recovery and OAuth. API authentication
 // independently verifies the access cookie against Redis in Auth.
@@ -94,6 +104,7 @@ myApp.use("/writePost", writePost);
 myApp.use("/readAchievement", readAchievement);
 myApp.use("/writeAchievement", writeAchievement);
 
+myApp.use("/events", events);
 myApp.use("/projects", readProject, writeProject);
 myApp.use((_req, res) => res.status(404).json({ err: "API route not found." }));
 myApp.use(apiError);

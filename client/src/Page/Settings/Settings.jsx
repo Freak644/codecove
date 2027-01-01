@@ -1,9 +1,11 @@
+import Status from "../../components/safety/Status";
+import {handleLogoutGlobal} from "../../hooks/useLogout";
 import ReadyImage from "../../components/loading/ReadyImage";
 import { SettingsBodyWait, settingsTabs as tabs } from "../../components/loading/PageWait";
 import Consent from "../ChatElemets/Consent";
 import { useEffect, useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, Ban, Check, ChevronRight, Fingerprint, Ghost, History, Laptop, LockKeyhole,
+import { ArrowUpRight, Ban, Check, ChevronRight, Copy, Fingerprint, Ghost, History, Laptop, LockKeyhole,
     Mail, MessageSquare, MonitorSmartphone, Palette, ShieldCheck, Smartphone, UserRound, X } from "lucide-react";
 import { toast } from "react-toastify";
 import { request } from "../userProfile/profileData";
@@ -22,10 +24,12 @@ function preferences(user) {
         nameColor:user.name_color || "#c4b5fd", bubbleColor:user.bubble_color || "#513c94"};
 }
 
-export default function Settings() {
+export default function Settings({limited=false}) {
     const [params] = useSearchParams();
     const section = params.get("tab");
-    const tab = Object.hasOwn(tabs,section) ? section : "profile";
+    const available={...tabs,status:["Account status",ShieldCheck]};
+    const choices=Object.entries(available).filter(([id])=>!limited||["status","security","privacy","sessions"].includes(id));
+    const tab=choices.some(([id])=>id===section)?section:limited?"status":"profile";
     const [data,setData]=useState(null);
     const [error,setError]=useState("");
     const [version,reload]=useState(0);
@@ -52,12 +56,13 @@ export default function Settings() {
     return <main ref={scroll} className="cc-settings my-scroll-visible">
         <div className="cc-wrap">
             <div className="cc-top"><h1>Settings</h1>
-                {user && <Link to={"/Lab/"+user.username}>View profile <ArrowUpRight/></Link>}
+                {limited?<button onClick={handleLogoutGlobal}>Log out</button>:user && <Link to={"/Lab/"+user.username}>View profile <ArrowUpRight/></Link>}
             </div>
-            <nav aria-label="Settings">{Object.entries(tabs).map(([id,[title,Icon]])=>
+            <nav className="my-scroll-x" aria-label="Settings">{choices.map(([id,[title,Icon]])=>
                 <Link key={id} to={"?tab="+id} aria-current={tab===id?"page":undefined}><Icon/>{title}</Link>)}</nav>
             {error && <p role="alert">{error} <button onClick={()=>reload(v=>v+1)}>Retry</button></p>}
-            {!user && !error && <SettingsBodyWait tab={tab}/>}
+            {tab==="status"&&<Status limited={limited}/>}
+            {tab!=="status"&&!user && !error && <SettingsBodyWait tab={tab}/>}
             {user && <div key={tab}>
                 {tab==="profile" && <Profile data={data} confirm={confirm}/>}
                 {tab==="security" && <TwoFactor user={user} onChange={enabled=>{
@@ -84,7 +89,7 @@ function Profile({data:{user,devices},confirm}) {
     function input(key,title,maxLength,placeholder,type="text") {
         const Tag=key==="bio"?"textarea":"input";
         return <label>{title}
-            <Tag type={type} required={key==="name"} value={value(key)} maxLength={maxLength} placeholder={placeholder}
+            <Tag className={Tag === "textarea" ? "my-scroll-visible" : undefined} type={type} required={key==="name"} value={value(key)} maxLength={maxLength} placeholder={placeholder}
                 onChange={e=>set({...draft,[key]:e.target.value})}/>
             {key==="bio" && <small>{value(key).length} / 100</small>}
         </label>;
@@ -116,6 +121,18 @@ function Profile({data:{user,devices},confirm}) {
             <aside>
                 <section className="cc-card">
                     <h2><Fingerprint/>Account</h2>
+                    {user.accountId && (
+                        <button className="cc-line cc-link" onClick={async () => {
+                            try {
+                                await navigator.clipboard.writeText(user.accountId);
+                                toast.success("Account ID copied");
+                            } catch {
+                                toast.error("Select and copy the Account ID manually.");
+                            }
+                        }} aria-label="Copy account ID">
+                            <Copy/><span>Account ID<small className="select-text break-all">{user.accountId}</small></span>
+                        </button>
+                    )}
                     <button className="cc-line cc-link" onClick={()=>confirm({title:"Change email",path:"email"})}>
                         <Mail/><span>Email address<small>{user.email}</small></span><ChevronRight/>
                     </button>

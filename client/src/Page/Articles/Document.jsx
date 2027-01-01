@@ -29,7 +29,7 @@ function body(blocks, images) {
             i--;
         } else if (["h2","h3","pre","p","quote"].includes(Tag)) {
             const Element = Tag === "quote" ? "blockquote" : Tag;
-            elements.push(<Element key={i}>{runs.length ? renderRuns(runs) : <br/>}</Element>);
+            elements.push(<Element key={i} className={Tag === "pre" ? "my-scroll-x" : undefined}>{runs.length ? renderRuns(runs) : <br/>}</Element>);
         }
     }
     return elements;

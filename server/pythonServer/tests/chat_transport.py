@@ -255,6 +255,22 @@ async def exercise_transport(db, cache, port):
                 proxy=None,
             ) as ws:
                 await ws.send(rid)
+                assert json.loads(await asyncio.wait_for(ws.recv(), 3))["type"] == "ready"
+                await cache.set("policy:group:" + rid, "1")
+                await cache.publish("chat:changed", rid)
+                await asyncio.wait_for(ws.wait_closed(), 3)
+                assert ws.close_code == 1008
+                await call(path, status=403)
+            await cache.delete("policy:group:" + rid)
+            await call(path)
+            print("Group hide closed live subscription, denied HTTP and restored access")
+            async with connect(
+                "ws://" + address + "live",
+                origin=origin,
+                additional_headers=headers,
+                proxy=None,
+            ) as ws:
+                await ws.send(rid)
                 assert json.loads(await asyncio.wait_for(ws.recv(), 3)) == {
                     "type": "ready",
                     "v": 1,

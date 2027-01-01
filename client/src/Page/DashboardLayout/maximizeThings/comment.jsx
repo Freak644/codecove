@@ -1,3 +1,6 @@
+import { useContentInvalidation } from "../../../hooks/useContentInvalidation";
+import Badges from "../../../components/safety/Badges";
+import {report} from "../../../components/safety/api";
 import { avatarSrc } from "../../../utils/avatar.js";
 import { runAction } from "../../../utils/debounceFun.js";
 import { sessionFetch } from "../../../lib/session.js";
@@ -13,7 +16,6 @@ import { ReportIcon } from "../../../utils/SVG/SVG";
 import { HeartOL, PinSvg } from "../../../utils/SVG/TODOsvg";
 
 const endpoints = {
-    report: "/myServer/writePost/reportComment",
     like: "/myServer/writePost/addLikeComment",
     delete: "/myServer/writePost/deleteComment",
     accept: "/myServer/writeAchievement/acceptComment",
@@ -43,6 +45,9 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
     const { username, isPinned, post_id, inProcess, avatar, isReported, commentID, isAccepted,
         comment, isLiked, totalLike, created_at } = commentData;
     const authorID = commentData.user_id;
+    useContentInvalidation(id => {
+        if (String(commentID) === id) removeComment(commentID);
+    });
     const warnCategory = Array.isArray(commentData.warnCategory) ? commentData.warnCategory : [];
     const { isPostOwner } = crntPost;
     const viewerID = UnivuUserInfo(state => state.userInfo?.user_id);
@@ -86,7 +91,7 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
             } else {
                 if (action === "delete") removeComment(commentID);
                 if (action === "accept") updateComment(commentID, { isAccepted: true, canAccept: false });
-                if (action === "report") updateComment(commentID, { isReported: true });
+
                 setOpen(false);
                 toast.success(data.pass);
             }
@@ -112,7 +117,7 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                             </Link>
                             <div className="flex flex-col gap-1">
                                 <Link className="flex items-center gap-1.5" to={`/Lab/${username}`} state={{ surface: "detail", sourcePostId: post_id, sourceCommentId: commentID }}>
-                                    <span className="font-semibold">{username}</span>{Boolean(Number(commentData.verified)) && <BadgeCheck className="inline ml-1 text-sky-400" size={15} aria-label="Verified" />}
+                                    <span className="font-semibold">{username}</span><Badges username={username} verified={commentData.verified}/>
 
                                     {warnCategory.length !== 0 && <div className="comment-warn warnCat ml-1">
                                         <p className="animate-pulse hoverMe">
@@ -136,10 +141,11 @@ export default function CommentsContainer({ commentData, crntPost, updateComment
                                 <ThreeDot className="text-skin-text cursor-pointer" onClick={()=>setOpen(true)} />
                                 <div className={`cmtTdLi ${open ? "top-0! opacity-100" : "-top-5 opacity-0 pointer-events-none "} p-1 rounded-md bg-purple-500/20 backdrop-blur-md`}>
                                     <ul>
-                                        <li onClick={()=>{
-                                            if (isReported) return;
-                                            performAction("report");
-                                        }}  className="border-b m-1 text-skin-text"><ReportIcon className="cursor-pointer"/>{isReported ? "Reported" : "Report"}</li>
+                                        <li className="border-b m-1 text-skin-text">
+                                            <button disabled={isReported} onClick={()=>{setOpen(false);report("comment",commentID)}}>
+                                                <ReportIcon/>{isReported ? "Reported" : "Report"}
+                                            </button>
+                                        </li>
                                         {canDelete && <li onClick={()=>performAction("delete")} className="border-b m-1 text-red-500 text-nowrap"><DeleteForever className="cursor-pointer"/>Delete</li>}
                                         {isPostOwner ? <>{ isPinned ? <li className="border-b m-1 text-red-500 text-nowrap"></li> : <li className="border-b m-1 text-skin-text text-nowrap"><PinSvg/> Pin</li>}</> : ""}
 

@@ -1,7 +1,8 @@
+import Badges from "../../components/safety/Badges";
 import ReadyImage from "../../components/loading/ReadyImage";
 import { Link, useLocation } from "react-router-dom";
 import { useState } from "react";
-import { BadgeCheck, Bookmark, Heart, MessageCircle } from "lucide-react";
+import { Bookmark, Heart, MessageCircle } from "lucide-react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { avatarSrc } from "../../utils/avatar";
@@ -14,7 +15,7 @@ export function Author({post, subtitle}) {
     return <Link className="ar-author" to={"/Lab/" + post.username}>
         {src && failed !== src ? <ReadyImage src={src} alt="" onError={() => setFailed(src)}/>
             : <span className="ar-initial">{name.slice(0, 1)}</span>}
-        <span><strong>{name}{!!Number(post.verified) && <BadgeCheck size={16}/>}</strong>
+        <span><strong>{name}<Badges username={post.username} verified={post.verified}/></strong>
             <small>{subtitle || (post.created_at && new Date(post.created_at).toLocaleDateString(undefined,
                 {year:"numeric", month:"short", day:"numeric"}))}</small></span>
     </Link>;

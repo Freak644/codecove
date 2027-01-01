@@ -1,8 +1,9 @@
+import {ReportButton} from "../components/safety/Reports";
 import ReadyImage from "../components/loading/ReadyImage";
 import { avatarSrc } from "../utils/avatar";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Ellipsis, Check, ChevronDown, ChevronRight, CirclePlus, CodeXml, Compass,
+import { CalendarDays, Ellipsis, Check, ChevronDown, ChevronRight, CirclePlus, CodeXml, Compass,
     FileText, Flame, House, Images, LogOut, MessageSquare, Palette, Plus, SquareTerminal,
     Settings, History, Trophy, X } from "lucide-react";
 import { toast } from "react-toastify";
@@ -15,6 +16,7 @@ const exploreLinks = [
     ["Trending", "/Explore?sort=trending", Flame],
     ["Moments", "/Explore?type=moment", Images],
     ["Articles", "/Articles", FileText],
+    ["Events", "/Events", CalendarDays],
 ];
 const themes = [
     ["dark-white", "White", "bg-white"],
@@ -146,14 +148,14 @@ export default function AbsoluteMenu() {
                     <div className="rounded-xl border border-white/10 bg-indigo-600/10 p-3 text-sm text-skin-text">
                         <strong className="text-skin-text">Coming soon</strong>
                         <ul className="mt-2 grid grid-cols-2 gap-2">
-                            {["Tools", "Communities", "Source code", "Report an issue"]
+                            {["Tools", "Communities", "Source code"]
                                 .map(label => <li key={label}>{label}</li>)}
                         </ul>
                     </div>
                 </details>
             </nav>
             <footer className="shrink-0 border-t border-white/10 px-5 pt-4">
-                <Appearance />
+                <ReportButton kind="site">Report a site issue</ReportButton><Appearance />
                 <button type="button" className="drawer-row mt-2" disabled={busy} onClick={logout}>
                     <LogOut size={18} />{busy ? "Signing out…" : "Sign out"}
                 </button>

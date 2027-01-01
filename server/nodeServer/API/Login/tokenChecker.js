@@ -4,7 +4,8 @@ import { observe } from "../../Controllers/src/limits/metrics.js";
 import { completeRequest } from "../../Controllers/src/middleware/progressTracker.js";
 import { CrntUser } from "../getUsers/userInfo/getCurrentUserdata.js";
 import { activeSession, logoutIdentity, renewSession } from "./activeSession.js";
-import { api, accessSeconds, nowSeconds } from "./accessTokens.js";
+import redis from "../../Controllers/src/config/redis.js";
+import { restrictedApi, api, accessSeconds, nowSeconds } from "./accessTokens.js";
 
 function lifetime(claims) {
     const expiresIn = Math.max(0, claims.exp - nowSeconds());
@@ -12,32 +13,53 @@ function lifetime(claims) {
     return { expiresIn, renewable: claims.exp - claims.iat === accessSeconds };
 }
 
-async function browserSession(req, allowLogout) {
+async function browserSession(req, allowLogout, limited) {
     if (req.cookies?.myAuthToken) {
         const claims = await activeSession(req.cookies.myAuthToken, api, req.userIp);
         if (claims) return claims;
+        if (limited || allowLogout) {
+            const scoped = await activeSession(req.cookies.myAuthToken, restrictedApi, req.userIp);
+            if (scoped) return {...scoped, limited:true};
+        }
     }
     return allowLogout ? logoutIdentity(req) : null;
 }
 function complete(req) {
     completeRequest(req.userIp, req.originalUrl.split("?")[0]);
 }
+export const accountAuth = (req,res,next) => authenticate(req,res,next,false,true);
 export const Auth = (req, res, next) => authenticate(req, res, next, false);
 export const logoutAuth = (req, res, next) => authenticate(req, res, next, true);
 
-async function authenticate(req, res, next, allowLogout) {
+async function authenticate(req, res, next, allowLogout, limited=false) {
     const started = performance.now();
     try {
-        const claims = await browserSession(req, allowLogout);
+        const claims = await browserSession(req, allowLogout, limited);
         observe("authentication", started);
         if (res.destroyed || res.writableEnded) return;
         if (claims) {
+            if (!allowLogout && !claims.limited && process.env.SAFETY_SOCKET) {
+                const path = req.originalUrl.split("?")[0].toLowerCase().replace(/^\/myserver(?=\/)/, "");
+                const keys = ["policy:ban:"+claims.user_id];
+                if (!limited) keys.push("policy:maintenance");
+                if (/^\/writepost\/(createpost|editpost)\/?$/.test(path) ||
+                    (req.method === "PUT" && /^\/events\/[^/]+\/?$/.test(path)) ||
+                    (path.startsWith("/projects") && ["POST","PUT","PATCH"].includes(req.method))) {
+                    keys.push("policy:posts", "policy:posting:" + claims.user_id);
+                }
+                if (/^\/writepost\/addcomment\/?$/.test(path)) {
+                    keys.push("policy:posts", "policy:commenting:" + claims.user_id);
+                }
+                if (req.is("multipart/form-data")) keys.push("policy:uploads","policy:uploading:"+claims.user_id);
+                if (/^\/projects\/[^/]+\/(file|release)\/?$/.test(path) && ["GET","HEAD"].includes(req.method)) keys.push("policy:downloads");
+                if (await redis.exists(keys)) return res.status(403).json({err:"This action is currently restricted."});
+            }
             req.authData = claims;
             return next();
         }
         complete(req);
         return anonymousLimiter(req, res, () => {
-            if (req.route.path === "/checkAuth") return res.status(401).json({ loggedIn: true, details: "Please login" });
+            if (req.route?.path === "/checkAuth") return res.status(401).json({ loggedIn: true, details: "Please login" });
             return res.set("X-Session-Status", "required").status(401).json({ err: "Please login" });
         });
     } catch {
@@ -50,7 +72,7 @@ export async function checkAuth(req, res) {
     res.set("Cache-Control", "private, no-store");
     try {
         const claims = req.authData;
-        const userInfo = await CrntUser(claims.user_id);
+        const userInfo = claims.limited ? {user_id:claims.user_id,limited:true} : await CrntUser(claims.user_id);
         if (userInfo.err) return unavailable(res);
         // Keep the existing web client's response convention.
         return res.status(201).json({ loggedIn: false, userInfo, ...lifetime(claims) });

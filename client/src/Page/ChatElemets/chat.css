@@ -186,7 +186,6 @@
 .ch-room-list,
 .ch-history,
 .ch-details {
-    overflow-y: auto;
     overscroll-behavior: contain;
 }
 
@@ -1044,7 +1043,6 @@
 
 .ch-device-list {
     max-height: 38%;
-    overflow: auto;
     font-size: 13px;
     flex: none;
 }

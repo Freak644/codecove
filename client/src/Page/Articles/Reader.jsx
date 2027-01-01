@@ -1,3 +1,4 @@
+import {ReportButton} from "../../components/safety/Reports";
 import { ReaderToolsWait, BookWait } from "../../components/loading/ArticleWait";
 import { ArrowLeft, Maximize, Minimize, Minus, Moon, Plus, Share2, Sun } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -82,7 +83,7 @@ function ReaderTools({post, doc, root, dark, setDark, size, setSize}) {
             {dark ? <Sun/> : <Moon/>}
         </button>
         <Actions post={post} bookmarkOnly/>
-        <button aria-label="Share article" title="Share article" onClick={share}><Share2/></button>
+        <ReportButton kind="article" target={post.post_id}/><button aria-label="Share article" title="Share article" onClick={share}><Share2/></button>
         <button aria-label={expanded ? "Exit fullscreen" : "Fullscreen"} title="Fullscreen" onClick={fullscreen}>
             {expanded ? <Minimize/> : <Maximize/>}
         </button>

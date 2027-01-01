@@ -50,7 +50,7 @@ async def recheck(state):
                             "device_id",
                             "expires_at",
                         )
-                        pipe.exists("enx:abuse:{" + account + "}:block")
+                        pipe.exists("enx:abuse:{" + account + "}:block", "policy:ban:" + identity.user_id, "policy:maintenance")
                     results = await pipe.execute()
                 for j, (signal, who) in enumerate(batch):
                     row, blocked = results[2 * j : 2 * j + 2]

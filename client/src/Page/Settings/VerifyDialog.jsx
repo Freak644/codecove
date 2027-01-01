@@ -86,7 +86,7 @@ export default function VerifyDialog({user, action, close, done}) {
             {currentCode && <button type="button" disabled={locked} onClick={()=>setCurrentCode("")}>Start over</button>}
         </form>;
     }
-    return <dialog ref={dialog} className="cc-dialog" aria-labelledby="cc-confirm"
+    return <dialog ref={dialog} className="cc-dialog my-scroll-visible" aria-labelledby="cc-confirm"
         onCancel={event=>{event.preventDefault(); if(!busy) close();}}>
         <div className="cc-line mb-4"><LockKeyhole className="cc-accent"/><h2 id="cc-confirm">{action.title}</h2>
             <button type="button" className="cc-plain" aria-label="Cancel" disabled={busy} onClick={close}><X/></button>

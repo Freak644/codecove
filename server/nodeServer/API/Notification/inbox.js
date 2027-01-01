@@ -6,7 +6,7 @@ const visible = `
     FROM notification n JOIN users a ON n.actor_id=a.user_id AND a.acStatus=1
     LEFT JOIN posts p ON p.post_id=n.entity_id AND n.entity_type<>'user'
     WHERE n.recipient_id=? AND n.revision>0
-    AND (n.entity_type='user' OR p.status IN ('published','publiced'))
+    AND (n.type='Account' OR n.entity_type='user' OR p.status IN ('published','publiced'))
     AND NOT EXISTS (SELECT 1 FROM chat_blocks WHERE user_id=a.user_id AND blocked_id=n.recipient_id)
     AND NOT EXISTS (SELECT 1 FROM chat_blocks WHERE user_id=n.recipient_id AND blocked_id=a.user_id)`;
 

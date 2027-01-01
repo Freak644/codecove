@@ -53,7 +53,7 @@ export async function editPost(req, res) {
     try {
         const changes = await withTransaction(database, async connection => {
             const [[post]] = await connection.execute(
-                "SELECT post_moment, caption, images_url FROM posts WHERE post_id = ? AND user_id = ? FOR UPDATE",
+                "SELECT post_moment, caption, images_url FROM posts WHERE post_id = ? AND user_id = ? AND status<>'hidden' FOR UPDATE",
                 [post_id, owner]
             );
             if (!post) return null;

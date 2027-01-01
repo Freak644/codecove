@@ -1,4 +1,4 @@
-import { publishedPost } from "../postAccess.js";
+import { isPostId, publicExplorePost, publishedPost } from "../postAccess.js";
 // import { clearConfig } from "isomorphic-dompurify";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
@@ -27,16 +27,16 @@ export const getComment = async (rkv, rspo) => {
         /* =========================
            CHECK POST ACCESS
         ========================== */
-        if (typeof post_id !== "string" || post_id.length !== 21) {
+        if (!isPostId(post_id)) {
             return rspo.status(400).json({err:"Invalid post ID."});
         }
 
         const [rows] = await database.query(
             `SELECT 
-                canComment,
-                user_id
-            FROM posts p
-            WHERE p.post_id = ? AND ${publishedPost}
+                p.canComment,
+                p.user_id
+            FROM posts p JOIN users u ON u.user_id = p.user_id
+            WHERE p.post_id = ? AND ${publicExplorePost}
             LIMIT 1`,
             [post_id]
         );
@@ -114,7 +114,7 @@ export const getComment = async (rkv, rspo) => {
         LEFT JOIN posts p
         ON p.post_id = c.post_id
 
-        WHERE c.post_id = ?
+        WHERE c.post_id = ? AND ${publishedPost}
         AND c.isBlocked = 0
         ${afterCursor}
 
@@ -163,7 +163,7 @@ export const getComment = async (rkv, rspo) => {
                 
                 INNER JOIN users u
                 ON u.user_id = p.user_id
-                WHERE p.post_id = ?`,[user_id,user_id,user_id,user_id,post_id]);
+                WHERE p.post_id = ? AND ${publishedPost}`,[user_id,user_id,user_id,user_id,post_id]);
 
             postInfo = userRow;
         }

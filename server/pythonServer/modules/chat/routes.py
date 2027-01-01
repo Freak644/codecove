@@ -63,6 +63,7 @@ DIRECTORY = Depends(context)
 
 @router.get("/groups")
 async def groups(
+    request: Request,
     q: Annotated[str, Query(pattern="^[a-z0-9_]{0,50}$")] = "",
     after: Cursor = "",
     auth=DIRECTORY,
@@ -81,6 +82,9 @@ async def groups(
         .to_list()
     )
     excluded = set()
+    if rows:
+        flags = await request.app.state.auth_redis.mget(["policy:group:" + r["_id"] for r in rows])
+        excluded.update(r["_id"] for r, hidden in zip(rows, flags) if hidden)
     async for m in db.memberships.find(
         {"uid": uid, "room": {"$in": [r["_id"] for r in rows]}}
     ):
@@ -94,8 +98,28 @@ async def groups(
     }
 
 
+@router.get("/rooms/{rid}/report")
+async def report_snapshot(rid: str, request: Request, auth=DIRECTORY):
+    db, ctx = auth
+    room = await db.conversations.find_one(
+        {"_id": rid, "group": True, "visibility": "public", "owner": {"$nin": ctx["blocked"]}},
+        {"owner": 1, "title": 1, "handle": 1, "version": 1}
+    )
+    cache = request.app.state.auth_redis
+    require(room and not await cache.exists("policy:group:" + rid), 404)
+    member = await db.memberships.find_one({"room": rid, "uid": ctx["me"]["user_id"]})
+    require(not member or member["state"] != "banned" or member["banned_until"] <= now())
+    data = json.dumps(dict(owner=room["owner"], kind="group", target=rid, visible=True,
+                           publicGroup=True, title=room["title"], text=room["handle"],
+                           revision=str(room["version"])))
+    await cache.set(f"public-group:{request.state.chat_session}:{rid}", data, ex=60)
+    await cache.set("group-revision:" + rid, data, ex=86400)
+    return {"ready": True}
+
+
 @router.post("/groups")
 async def new_group(request: Request, group: Group, auth=DIRECTORY):
+    require(not await request.app.state.auth_redis.exists("policy:groups"), 403)
     rid = await create(*auth, group, settings.CHAT_DEFAULT_HOURS)
     await inbox_events.changed(request.app, auth[0], rid)
     return {"id": rid}
@@ -130,6 +154,10 @@ async def inbox(
     db, ctx = auth
     stamp = await inbox_events.revision(request.app.state.auth_redis, ctx["me"]["user_id"])
     result = await inbox_events.listing(db, ctx, tab, after)
+    items = result["items"]
+    if items:
+        hidden = await request.app.state.auth_redis.mget(["policy:group:" + m["id"] for m in items])
+        result["items"] = [m for m, flag in zip(items, hidden) if not flag]
     ids = {m["peer"] for m in result["items"] if m["peer"] and not m["blocked"]}
     return {**result, "revision": stamp, "profiles": await profile_grant(request, ids)}
 
@@ -156,6 +184,7 @@ async def active_profiles(db, rid, actor):
 async def details(request: Request, rid: str, after: Cursor = "", auth=DIRECTORY):
     db, ctx = auth
     uid = ctx["me"]["user_id"]
+    require(not await request.app.state.auth_redis.exists("policy:group:" + rid), 403)
     actor = await membership(db, uid, rid)
     room = await db.conversations.find_one({"_id": rid}, {"pair": 0, "latest": 0})
     require(room and actor.get("peer", room.get("owner")) not in ctx["blocked"])
@@ -207,6 +236,9 @@ async def details(request: Request, rid: str, after: Cursor = "", auth=DIRECTORY
 
 @router.post("/rooms/{rid}")
 async def update(rid: str, change: Change, request: Request, auth=DIRECTORY):
+    cache = request.app.state.auth_redis
+    require(not await cache.exists("policy:group:" + rid), 403)
+    await cache.delete("group-revision:" + rid)
     await change_room(*auth, rid, change)
     await inbox_events.changed(request.app, auth[0], rid, auth[1]["me"]["user_id"], change.target)
     try:
@@ -250,9 +282,9 @@ async def save_consent(choice: Consent, auth=ACCESS):
 
 async def social(app, uid, rid):
     try:
-        ticket, current = await app.state.auth_redis.mget(
-            f"chat:access:{uid}:{rid}", f"chat:revision:{uid}"
+        ticket, current, hidden = await app.state.auth_redis.mget(
+            f"chat:access:{uid}:{rid}", f"chat:revision:{uid}", f"policy:group:{rid}"
         )
     except RedisError:
         raise HTTPException(503) from None
-    require(ticket and ticket == (current or "0"))
+    require(not hidden and ticket and ticket == (current or "0"))

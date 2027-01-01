@@ -1,3 +1,4 @@
+import {database} from "./myConnectionFile.js";
 import { getAvatarPath } from "../utils/getImagePath.js";
 import { avatarSize, getTheCache, revision } from "./src/services/finalImageCache.js";
 import { mediaCurrent, mediaTag } from "./src/middleware/media.js";
@@ -24,6 +25,7 @@ export async function getAvatar(req, res) {
     }
 
     try {
+        if(process.env.SAFETY_SOCKET && (await database.execute("SELECT 1 FROM account_effects WHERE target=? AND scope='profile' AND effect='hide' AND active=1 LIMIT 1",[userId]))[0].length)return res.sendStatus(404);
         const { filePath } = getAvatarPath(userId);
         const pixels = avatarSize(Number(size ?? 80));
         const tag = version => mediaTag("avatar", userId, pixels, version);

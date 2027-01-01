@@ -268,7 +268,7 @@ function Conversations({ to, group, visible, viewer }) {
                     ((!room && (blocked || !selected || problem)) || details === false ? " ch-hide-info" : details === true ? " ch-show-info" : "")
                 }
             >
-                <section className="ch-inbox ch-glass" aria-label="Conversations">
+                <section className="ch-inbox ch-glass my-scroll-visible" aria-label="Conversations">
                     <div className="ch-inbox-top">
                         <h1>Messages</h1>
                         <button className="ch-icon" aria-label="New message" onClick={()=>{
@@ -450,7 +450,7 @@ function Conversations({ to, group, visible, viewer }) {
                     </>
                 ) : selected && !problem ? <ThreadWait onBack={closeRoom}/> : (
                     <section className="ch-row ch-glass">
-                        <button className="ch-back" onClick={closeRoom}>
+                        <button className={selected && problem ? "self-start p-3 underline" : "ch-back"} onClick={closeRoom}>
                             Back to conversations
                         </button>
                         <p className="ch-empty" role={problem ? "alert" : "status"}>

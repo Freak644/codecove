@@ -17,7 +17,7 @@ import { VerifyMergeToken, verifyPassword } from "../../../API/AdditionalAuth/me
 import { validCode } from "../../../API/TwoFactor/crypto.js";
 import { factorStatus, cancelChallenge } from "../../../API/TwoFactor/login.js";
 import { LoginAPI, completeFactorLogin } from "../../../API/Login/loginAPI.js";
-import { Auth, checkAuth, refreshSession } from "../../../API/Login/tokenChecker.js";
+import { accountAuth, checkAuth, refreshSession } from "../../../API/Login/tokenChecker.js";
 
 const authRoute = Router();
 
@@ -37,7 +37,7 @@ authRoute.post("/twoFactor", ...commonStack, verifyPasswordIpLimiter,
 authRoute.post("/twoFactor/cancel", ...commonStack, publicReadIpLimiter, noBody, cancelChallenge);
 // The access cookie may already have expired. Renewal authenticates the refresh cookie.
 authRoute.post("/refresh", ...commonStack, refreshIpLimiter, noBody, refreshSession);
-authRoute.get("/checkAuth", ...commonStack, Auth, checkAuthLimiter, checkAuth);
+authRoute.get("/checkAuth", ...commonStack, accountAuth, checkAuthLimiter, checkAuth);
 authRoute.post("/verifyPassword", ...commonStack, verifyPasswordIpLimiter, jsonBody({ password: text }), verifyPassword);
 
 export { authRoute };

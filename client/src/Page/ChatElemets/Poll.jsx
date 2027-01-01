@@ -26,7 +26,7 @@ export function PollForm({ send, close }) {
                 maxLength={180}
                 onChange={(e) => set(e.target.value)}
             />
-            <textarea
+            <textarea className="my-scroll-visible"
                 aria-label="Poll options"
                 placeholder="2–8 options, one per line"
                 value={lines}

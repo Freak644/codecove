@@ -10,6 +10,10 @@ import { mediaCurrent, mediaTag } from "../../Controllers/src/middleware/media.j
 const key = release => "release-" + release.id;
 
 export async function getRelease(connection, postId) {
+    if (process.env.SAFETY_SOCKET) {
+        const [[hidden]]=await connection.execute("SELECT 1 FROM account_effects WHERE target=? AND scope='release' AND effect='hide' AND active=1 LIMIT 1",[postId]);
+        if (hidden) return null;
+    }
     const [[row]] = await connection.execute("SELECT asset FROM project_releases WHERE post_id=?", [postId]);
     return row ? manifest(row.asset) : null;
 }
@@ -33,6 +37,7 @@ export async function updateRelease(req, res) {
         await withTransaction(database, async connection => {
             const project = await lookup(id, req.authData.user_id, connection, " FOR UPDATE");
             if (project.owner_id !== req.authData.user_id) throw problem(403, "Only the project owner can update a release.");
+            if (process.env.SAFETY_SOCKET && (await connection.execute("SELECT 1 FROM account_effects WHERE target=? AND scope='release' AND effect='hide' AND active=1 LIMIT 1 FOR SHARE",[id]))[0].length) throw problem(403,"Release is unavailable.");
             old = await getRelease(connection, id);
             if ((old?.id || "") !== (req.body.previous || "")) throw problem(409, "The release changed. Refresh before replacing it.");
             storageId = project.storage_id;

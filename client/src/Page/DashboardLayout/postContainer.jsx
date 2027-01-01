@@ -1,5 +1,6 @@
+import Badges from "../../components/safety/Badges";
 import ReadyImage from "../../components/loading/ReadyImage";
-import { BadgeCheck, Code2 } from "lucide-react";
+import { Code2 } from "lucide-react";
 import { avatarSrc } from "../../utils/avatar.js";
 import { debounceClick } from "../../utils/debounceFun.js";
 import { setFollowing } from "../../lib/follow";
@@ -66,7 +67,7 @@ function PostsCon({posts, watchSource, onUpdate, feed = false}) {
                                 <ReadyImage loading="lazy" decoding="async" src={avatarSrc(avatar)} className="rounded-full" alt="DP" />
                             </div>
                             <Link to={"/Lab/"+username} state={{ surface, sourcePostId: post_id }} className="nameCat w-4/6 text-sm font-medium gap-1 flex items-start flex-col">
-                                <p className="tracking-wide hover:underline underline-offset-1">{ownerName || (projectCard && username)}{Boolean(Number(posts.verified)) && <BadgeCheck className="inline ml-1 text-sky-400" size={15} aria-label="Verified" />}</p>
+                                <p className="tracking-wide hover:underline underline-offset-1">{ownerName || (projectCard && username)}<Badges username={username} verified={posts.verified}/></p>
                                 <div className="flex items-center hover:underline underline-offset-1 flex-row gap-1.5 text-[10px] tracking-wider">
                                     {projectCard ? <><span>@{username}</span>{posts.published_at && <time dateTime={posts.published_at}>· {new Date(posts.published_at).toLocaleDateString()}</time>}</> :
                                         <>@{username} <span className="h-1 bg-skin-text w-1 rounded-full" />

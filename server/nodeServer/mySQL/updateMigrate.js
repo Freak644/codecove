@@ -8,6 +8,7 @@ try {
         ["--notifications", "./notifications.sql"],
         ["--two-factor", "./two-factor.sql"],
         ["--articles", "./articles.sql"],
+        ["--events", "./events.sql"],
     ]);
     const update = updates.get(process.argv[2]);
     if (process.argv.length > (update ? 3 : 2)) throw new Error("Unsupported database update option");

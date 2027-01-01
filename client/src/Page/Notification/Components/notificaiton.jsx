@@ -1,5 +1,5 @@
+import Badges from "../../../components/safety/Badges";
 import { Link } from "react-router-dom";
-import { BadgeCheck } from "lucide-react";
 import { AltMail, CommentSvg, FileOL, FollowSvgL, RightArrowL } from "../../../utils/SVG/menuSVG";
 import { markRead } from "../notifications";
 
@@ -21,6 +21,12 @@ function when(time) {
 }
 
 function Activity({ item }) {
+    if(item.type==="Account"){
+        const copy={hide:"Content removed",warn:"Account warning",restrict:"Temporary restriction",ban:"Account suspended",approve:"Verification approved",reject:"Verification declined",revoke:"Verification removed",restore:"Decision reversed",submitted:"Appeal received",upheld:"Appeal decision upheld",escalated:"Appeal escalated",clarification_requested:"More information requested"};
+        return <Link className="customNotiContainer text-skin-text" to="/Settings?tab=status" onClick={()=>markRead(item)}>
+            <div className="NotiTextdiv">{!item.isRead&&<strong>New · </strong>}{copy[item.target]||"Account update"}
+            <p>Review account status · {when(item.time)}</p></div></Link>
+    }
     const kind = kinds[item.type];
     if (!Array.isArray(kind) || !Number.isFinite(item.time)) return null;
     const [Icon, action, color] = kind;
@@ -37,7 +43,7 @@ function Activity({ item }) {
         <div className="NotiTextdiv min-w-0">
             <div className="flex max-w-full items-center gap-1">
                 <strong className="truncate">{item.name || item.username}</strong>
-                {item.verified && <BadgeCheck size={15} className="shrink-0 text-sky-400" aria-label="Verified" />}
+                <Badges username={item.username} verified={item.verified}/>
                 {others > 0 && <small className="shrink-0 text-xs" title={others.toLocaleString()}>
                     and {compact.format(others)} {others === 1 ? "other" : "others"}
                 </small>}

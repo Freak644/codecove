@@ -80,6 +80,7 @@ def staging(uid, rid, body):
 @router.post("/rooms/{rid}/parts")
 async def part(request: Request, rid: str, body: Part, auth=ACCESS):
     db, who = auth
+    require(not await request.app.state.auth_redis.exists("policy:uploads", "policy:messaging", "policy:uploading:" + who.user_id, "policy:messaging:" + who.user_id), 403)
     d, actor = await access(request.app, db, who, rid)
     require(d["device"] == body.device)
     await check(db, rid, actor, body)
@@ -161,6 +162,8 @@ async def submit(app, db, who, rid, body):
         frame = binary(body.frame, 4800)
     require(private_message(frame, body.gid) and sha256(frame).digest() == digest, 422)
     require(body.kind in ("image", "file") or len(frame) <= 26000, 413)
+    if body.kind in ("image", "file"):
+        require(not await app.state.auth_redis.exists("policy:uploads", "policy:uploading:" + uid), 403)
     await limit_message(app, who)
     seq = await persist(
         db,

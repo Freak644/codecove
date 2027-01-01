@@ -169,6 +169,8 @@ async def limit_message(app, identity):
     account = digest(app.state.limit_secret, "user", identity.user_id)
     base = f"enx:chat:{{{account}}}:"
     try:
+        if await app.state.auth_redis.exists("policy:ban:" + identity.user_id, "policy:messaging", "policy:messaging:" + identity.user_id, "policy:maintenance"):
+            raise HTTPException(403, "Messaging is temporarily restricted")
         allowed, retry = await app.state.message_limit(
             args=app.state.send_limits,
             keys=[base + "bucket", base + "violations", base + "blocked",

@@ -1,3 +1,4 @@
+import {ReportButton} from "../../components/safety/Reports";
 import { debounceSubmit } from "../../utils/debounceFun.js";
 import { useState } from "react";
 import { Download, Layers, Link2, Upload } from "lucide-react";
@@ -53,7 +54,7 @@ export function ProjectRelease({ project, onSaved }) {
         } catch (e) { setError(e.response?.data?.err || e.message); } finally { setBusy(false); }
     }
     return <section className="pd-card pj-release-card"><h2><Layers size={17} />Releases</h2>
-        {release ? <><strong className="pd-release-version">{release.version}<small>Latest</small></strong>{release.notes && <p>{release.notes}</p>}
+        {release ? <><ReportButton kind="release" target={project.post_id}/><strong className="pd-release-version">{release.version}<small>Latest</small></strong>{release.notes && <p>{release.notes}</p>}
             <a className="pj-download" href={release.url || "/myServer/projects/" + project.post_id + "/release"}
                 target={release.url ? "_blank" : undefined} rel={release.url ? "noreferrer" : undefined}><Download size={15} />{release.name || "Download release"}</a></> : <p>No release published yet.</p>}
         {project.canEdit && (edit ? <form onSubmit={debounceSubmit("project:release:" + project.post_id, save)}><fieldset disabled={busy}><ReleaseFields release={release} required />

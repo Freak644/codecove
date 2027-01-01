@@ -21,7 +21,7 @@ import { loggedMeOut } from "../../../API/Login/userSession.js";
 import { ActivityInfo } from "../../../API/Login/getSessionInfo.js";
 import { changePassSecure } from "../../../API/Secure/SecureAccount.js";
 import { verification, resetPassword } from "../../../API/Secure/userVerification/verificationAPI.js";
-import { Auth, logoutAuth } from "../../../API/Login/tokenChecker.js";
+import { Auth, accountAuth, logoutAuth } from "../../../API/Login/tokenChecker.js";
 import { getUserinfo } from "../../../API/getUsers/prifileAPIs.js";
 import { profileOpen } from "../../../API/editProfileAPIs/profileOpen.js";
 import { followAPI } from "../../../API/editProfileAPIs/followUnfollow.js";
@@ -64,22 +64,23 @@ const writeRoutes = Router();
 readRoutes.get("/notifications", ...commonStack, Auth, userReadLimiter, notifications);
 writeRoutes.post("/notifications/read", ...commonStack, Auth, userWriteLimiter,
     jsonBody({ through: cursor, id: optional(cursor) }), markRead);
-readRoutes.get("/settings", ...commonStack, Auth, userReadLimiter, settings);
+readRoutes.get("/settings", ...commonStack, accountAuth, userReadLimiter, settings);
 readRoutes.get("/activity", ...commonStack, Auth, userReadLimiter, activity);
 readRoutes.get("/chatRecipient", ...commonStack, Auth, userReadLimiter, chatRecipient);
 readRoutes.get("/chatProfiles", ...commonStack, Auth, userReadLimiter, chatProfiles);
 readRoutes.get("/chatDirectory", ...commonStack, Auth, userReadLimiter, chatDirectory);
 
 const proof = {password: optional(text), otp: optional(text)};
+const essentialWrite = [...commonStack, accountAuth, userWriteLimiter, verifyPasswordIpLimiter];
 const verifiedWrite = [...commonStack, Auth, userWriteLimiter, verifyPasswordIpLimiter];
-writeRoutes.post("/twoFactor/start", ...verifiedWrite,
+writeRoutes.post("/twoFactor/start", ...essentialWrite,
     jsonBody({...proof,action:value => ["enable","disable"].includes(value)}), startSetup);
-writeRoutes.post("/twoFactor/finish", ...verifiedWrite, jsonBody({id:identifier,code:validCode}), finishSetup);
-writeRoutes.post("/twoFactor/cancel", ...commonStack, Auth, userWriteLimiter, jsonBody({id:identifier}), cancelSetup);
-writeRoutes.post("/settingsCode", ...commonStack, Auth, userWriteLimiter, EmailRateLimiter, jsonBody({newEmail:optional(text)}), sendCode);
+writeRoutes.post("/twoFactor/finish", ...essentialWrite, jsonBody({id:identifier,code:validCode}), finishSetup);
+writeRoutes.post("/twoFactor/cancel", ...commonStack, accountAuth, userWriteLimiter, jsonBody({id:identifier}), cancelSetup);
+writeRoutes.post("/settingsCode", ...commonStack, accountAuth, userWriteLimiter, EmailRateLimiter, jsonBody({newEmail:optional(text)}), sendCode);
 writeRoutes.patch("/email", ...verifiedWrite, jsonBody({...proof,newEmail:text,newCode:text}), changeEmail);
-writeRoutes.post("/endSession", ...verifiedWrite, jsonBody({...proof,session:identifier}), endSession);
-writeRoutes.patch("/chatPreferences", ...verifiedWrite,
+writeRoutes.post("/endSession", ...essentialWrite, jsonBody({...proof,session:identifier}), endSession);
+writeRoutes.patch("/chatPreferences", ...essentialWrite,
     jsonBody({
         ...proof, audience:optional(text), ghost:optional(flag), online:optional(flag),
         seen:optional(flag), nameColor:optional(text), bubbleColor:optional(text),

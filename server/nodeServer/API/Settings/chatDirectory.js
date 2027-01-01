@@ -25,7 +25,7 @@ export async function chatDirectory(req, res) {
                   `SELECT u.user_id,u.username,u.name,u.avatar,
                   COALESCE(c.audience,'everyone')='requests' AS requires_request FROM users u
          LEFT JOIN chat_preferences c ON c.user_id=u.user_id
-         WHERE u.acStatus=1 AND u.user_id<>? AND u.username > ? AND ${recipient ? "u.username=?" : "u.username LIKE ? ESCAPE '!'"}
+         WHERE u.acStatus=1 AND u.user_id<>? ${process.env.SAFETY_SOCKET ? "AND NOT EXISTS (SELECT 1 FROM account_effects hidden WHERE hidden.target=u.user_id AND hidden.scope='profile' AND hidden.effect='hide' AND hidden.active=1)" : ""} AND u.username > ? AND ${recipient ? "u.username=?" : "u.username LIKE ? ESCAPE '!'"}
          AND (COALESCE(c.audience,'everyone') IN ('everyone','requests') OR (c.audience='following' AND EXISTS
              (SELECT 1 FROM follows WHERE follower_id=u.user_id AND following_id=?)))
          AND NOT EXISTS (SELECT 1 FROM chat_blocks WHERE
@@ -67,6 +67,7 @@ export async function chatProfiles(req, res) {
         `SELECT u.user_id,u.username,u.name,u.avatar,c.name_color,c.bubble_color
          FROM users u LEFT JOIN chat_preferences c ON c.user_id=u.user_id
          WHERE u.acStatus=1 AND u.user_id IN (${slots})
+         ${process.env.SAFETY_SOCKET ? "AND NOT EXISTS (SELECT 1 FROM account_effects e WHERE e.target=u.user_id AND e.scope='profile' AND e.effect='hide' AND e.active=1)" : ""}
          AND NOT EXISTS (SELECT 1 FROM chat_blocks WHERE
              (user_id=? AND blocked_id=u.user_id) OR (user_id=u.user_id AND blocked_id=?))`,
         [...ids, uid, uid],

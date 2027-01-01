@@ -23,7 +23,6 @@
     container: account / inline-size;
     width: 100%;
     height: 100%;
-    overflow-y: auto;
     background: radial-gradient(ellipse at 60% 0%, #24184475, transparent 70%), #090b19;
 }
 
@@ -481,7 +480,6 @@
     width: min(430px, 92vw);
     margin: auto;
     max-height: 90dvh;
-    overflow-y: auto;
 }
 
 .cc-dialog::backdrop {
@@ -550,7 +548,6 @@
     .cc-settings nav {
         margin: 10px 0 14px;
         gap: 10px;
-        overflow-x: auto;
     }
 
     .cc-settings nav a {

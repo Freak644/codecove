@@ -35,7 +35,7 @@ function Sheet({page, number, side, post, doc, images}) {
         <div className="bk-running">
             {page.opening && topics?.length ? topics.join("   /   ") : "EchoNexy   /   Articles"}
         </div>
-        <div className="bk-text">
+        <div className="bk-text my-scroll-visible">
             {page.opening ? <Opening doc={doc} post={post}/> :
                 page.blocks.map(block => <BookBlock key={block.offset} block={block} images={images}/>)}
         </div>

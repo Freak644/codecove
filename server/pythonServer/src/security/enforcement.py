@@ -145,7 +145,10 @@ async def verify_account(app, identity):
         async with state.auth_redis.pipeline(transaction=False) as pipe:
             pipe.hmget(f"auth:session:{identity.session_id}", "user_id", "session_id", "device_id", "expires_at")
             pipe.pttl(f"enx:abuse:{{{account}}}:block")
-            session, ttl = await pipe.execute()
+            pipe.exists("policy:ban:" + identity.user_id, "policy:maintenance")
+            session, ttl, denied = await pipe.execute()
+        if denied:
+            raise HTTPException(403, "Account restricted")
         if ttl == -1:
             raise HTTPException(503, UNAVAILABLE)
         if session[:3] != [identity.user_id, identity.session_id, identity.device_id] or not session[3]:

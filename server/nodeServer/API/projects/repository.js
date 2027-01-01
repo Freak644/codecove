@@ -5,7 +5,7 @@ import { database } from "../../Controllers/myConnectionFile.js";
 import { discard, manifest, problem } from "./files.js";
 
 export const projectAccess = `p.post_moment='project' AND pr.owner_id=p.user_id
-    AND (p.status IN ('published','publiced') OR p.user_id=?)`;
+    AND (p.status IN ('published','publiced') OR (p.user_id=? AND p.status<>'hidden'))`;
 
 export async function checkProjectOwner(id, viewer) {
     const [[row]] = await database.execute(`SELECT pr.owner_id FROM projects pr JOIN posts p ON p.post_id=pr.post_id

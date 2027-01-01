@@ -1,3 +1,4 @@
+import { useContentInvalidation } from "../../hooks/useContentInvalidation";
 import { ThumbnailLink } from "../../components/loading/ReadyImage";
 import { ArticleRows, ArticleSide, tabs } from "../../components/loading/ArticleWait";
 import { useCallback, useEffect, useState } from "react";
@@ -33,6 +34,15 @@ function Writer({person, followed}) {
 function Feed({tab, tag, filter}) {
     const location = useLocation();
     const [data, setData] = useState({items:[]});
+    useContentInvalidation(id => {
+        setData(old => {
+            const keep = item => item.post_id !== id;
+            const saved = old.side?.saved || [];
+            if (old.items.every(keep) && saved.every(keep)) return old;
+            return { ...old, items: old.items.filter(keep),
+                side: old.side && { ...old.side, saved: saved.filter(keep) } };
+        });
+    });
     const [filters, showFilters] = useState(false);
     const [request, load] = useState({cursor:""});
     const [busy, setBusy] = useState(true);

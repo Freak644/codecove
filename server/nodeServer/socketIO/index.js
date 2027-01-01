@@ -71,5 +71,8 @@ export async function subscribeRevocations(io, redis) {
     await subscriber.subscribe("auth:revoked", sid => {
         io.local.in("session_" + sid).disconnectSockets(true);
     });
+    await subscriber.subscribe("content:changed", id => {
+        if (/^[a-z0-9_-]{1,64}$/i.test(id)) io.local.emit("invalidateContent", id);
+    });
     return subscriber;
 }

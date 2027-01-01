@@ -44,6 +44,7 @@ const discoverLiArray = [
     },
     {
         expPath:"Events",
+        to:"/Events",
         pTxt:"Meetups & hackathons",
         svgCom:Calnder
     }

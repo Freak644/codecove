@@ -1,10 +1,11 @@
+import Badges from "../../../components/safety/Badges";
 import ReadyImage, { ThumbnailLink } from "../../../components/loading/ReadyImage";
 import { avatarSrc } from "../../../utils/avatar.js";
 import { debounceClick } from "../../../utils/debounceFun.js";
 import { PostActionButton } from "../../DashboardLayout/miniCom/PostActions";
 import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { BadgeCheck, Bookmark, Code2, EllipsisVertical, Eye, FileText, Heart, Image, MessageSquare } from "lucide-react";
+import { Bookmark, Code2, EllipsisVertical, Eye, FileText, Heart, Image, MessageSquare } from "lucide-react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { formatCount } from "../../../utils/formatCount";
@@ -59,7 +60,7 @@ export default function PostPreview({ post, onTag, onUpdate }) {
         <div className="ex-byline">
             <Link to={'/Lab/' + encodeURIComponent(username)} state={{ surface: "explore", sourcePostId: id }} className="ex-author">
                 <span className="ex-avatar">{ownerName?.[0]}{post.avatar && <ReadyImage src={avatarSrc(post.avatar)} alt="" loading="lazy" onError={event => {event.currentTarget.hidden = true;}} />}</span>
-                <span><strong>{ownerName}{Boolean(post.verified) && <BadgeCheck size={14} aria-label="Verified" />}</strong>
+                <span><strong>{ownerName}<Badges username={username} verified={post.verified}/></strong>
                     <small>@{username} · <time dateTime={created_at}>{age(created_at)}</time></small>
                 </span>
             </Link>

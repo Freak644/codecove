@@ -33,6 +33,7 @@ function routePage(load) {
 
 const BaseSuggestion = routePage(() => pages.BaseSuggestion());
 const CreatePostContainer = routePage(() => pages.CreatePostContainer());
+const Events = routePage(() => pages.Events());
 const Articles = routePage(() => pages.Articles());
 const ArticleWriter = routePage(() => pages.ArticleWriter());
 const ArticleReader = routePage(() => pages.ArticleReader());
@@ -96,6 +97,7 @@ export default function AnimateRoute({location}) {
                             <PostANDComment trackWatches={!background} />
                         </Suspense>} />
 
+                        <Route path="/Events/:id?" element={<Suspense fallback={<Rows/>}><Events /></Suspense>} />
                         <Route path="/Articles" element={<Suspense fallback={<ArticleListWait/>}><Articles /></Suspense>} />
                         <Route path="/Articles/new" element={<Suspense fallback={<Rows/>}><ArticleWriter /></Suspense>} />
                         <Route path="/projects/new" element={<Suspense fallback={<POSTSkeloten/>}>

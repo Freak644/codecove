@@ -28,6 +28,12 @@ const NewOAuthAc = async (tokenData, connection = database) => {
             return { id: oauthId, user_id };
         }
 
+        if (process.env.SAFETY_SOCKET) {
+            const { default: redis } = await import("../../Controllers/src/config/redis.js");
+            if (await redis.exists(["policy:registration", "policy:maintenance"])) {
+                return { code: 403, err: "Registration paused." };
+            }
+        }
         if (!isSignupEmail(email)) return { code: 400, err: signupEmailError };
         const userId = uuid4();
         let avatarURL = null;

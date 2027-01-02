@@ -1,4 +1,4 @@
-import { publicExplorePost } from "../../postAccess.js";
+import { visiblePublicPost } from "../../postAccess.js";
 import { postImages } from "../../../Promulgation/mediaUrls.js";
 import { database } from "../../../../Controllers/myConnectionFile.js";
 
@@ -52,7 +52,7 @@ export async function readPosts(userId, cursor, pageSize) {
             SELECT /*+ JOIN_FIXED_ORDER() */ p.post_id, p.post_sr
             FROM posts p FORCE INDEX (post_sr)
             JOIN users u ON u.user_id=p.user_id
-            WHERE ${publicExplorePost} AND p.post_moment <> 'article'
+            WHERE ${visiblePublicPost()} AND p.post_moment <> 'article'
                 ${cursor === null ? "" : "AND p.post_sr < CAST(? AS SIGNED)"}
             ORDER BY p.post_sr DESC LIMIT ?
         ) page
@@ -72,7 +72,7 @@ export async function readPost(userId, postId) {
         FROM posts p ${authorAndVotes}
         LEFT JOIN article_documents d ON p.post_moment='article' AND d.post_id=p.post_id
         LEFT JOIN article_content c ON c.post_id=d.post_id
-        WHERE p.post_id=? AND ${publicExplorePost}`,
+        WHERE p.post_id=? AND ${visiblePublicPost()}`,
         [userId, userId, userId, userId, userId, userId, userId, postId]);
     if (!row) return null;
     const {title, description, has_cover, minutes, is_legacy, revision, updated_at, created_at, blocks, ...fields} = row;

@@ -1,3 +1,4 @@
+import {providerAge, finishProvider} from "../../../API/AdditionalAuth/providerSignup.js";
 import { jsonBody, noBody, text, matchesFields, optional } from "../middleware/requestBody.js";
 import { Router } from "express";
 import { commonStack } from "../middleware/common.js";
@@ -20,6 +21,8 @@ import { LoginAPI, completeFactorLogin } from "../../../API/Login/loginAPI.js";
 import { accountAuth, checkAuth, refreshSession } from "../../../API/Login/tokenChecker.js";
 
 const authRoute = Router();
+authRoute.post("/providerAge", ...commonStack, oauthStartIpLimiter, jsonBody({age:text}), providerAge);
+authRoute.post("/finishProvider", ...commonStack, oauthCallbackIpLimiter, noBody, finishProvider);
 
 authRoute.get("/google", ...commonStack, oauthStartIpLimiter, startGoogleLogin);
 authRoute.get("/google/callback", ...commonStack, oauthCallbackIpLimiter, googleCallBackHandler);

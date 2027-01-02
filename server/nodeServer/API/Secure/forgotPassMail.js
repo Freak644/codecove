@@ -66,7 +66,7 @@ export const forgotPass = async (rkv,rspo) => {
             region:geo?.region,
             country:geo?.country,
             attempt_time:formattedTime,
-            security_url:`${process.env.FRONTEND_URL}/resetPassword/${token}`
+            security_url:new URL("/resetPassword/"+token,process.env.FRONTEND_URL).href
         }
         await emailQueue.add("mail-job",{
             mail:email,

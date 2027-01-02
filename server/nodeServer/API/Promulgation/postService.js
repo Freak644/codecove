@@ -1,3 +1,4 @@
+import { postLevel, maxLevel, policyMessage } from "../../Controllers/src/services/audience.js";
 import { syncMentions } from "../Notification/events.js";
 import { contribute } from "../getUsers/userInfo/contributions.js";
 import { trackProgress } from "../Achievement/progress.js";
@@ -6,11 +7,18 @@ import { postImages } from "./mediaUrls.js";
 
 export class PostCommitError extends Error {}
 
+export function publicationLevel({caption, article}) {
+  const level = postLevel(caption, article);
+  if (level > maxLevel()) throw new ValidationError(policyMessage);
+  return level;
+}
+
 export async function savePost(database, {
   post_id, user_id, cloudLiks, caption, moderationLevel,
   canComment, likeCount, canSave, post_moment, tagIds, article,
-}) {
+}, level = publicationLevel({caption, article})) {
   if ((post_moment === "article") !== !!article) throw new ValidationError("Missing or unexpected article document.");
+  if (level > maxLevel()) throw new ValidationError(policyMessage);
   const connection = await database.getConnection();
   let commitStarted = false;
   let reusable = true;
@@ -19,10 +27,10 @@ export async function savePost(database, {
     await connection.beginTransaction();
     await connection.execute(
       `INSERT INTO posts
-        (post_id, user_id, images_url, caption, moderationLevel, canComment, likeCount, canSave, post_moment)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (post_id, user_id, images_url, caption, moderationLevel, canComment, likeCount, canSave, post_moment, safety_level)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [post_id, user_id, JSON.stringify(cloudLiks), article?.legacy ? article.title : caption, moderationLevel,
-        canComment, likeCount, canSave, post_moment],
+        canComment, likeCount, canSave, post_moment, level],
     );
 
     if (article) {
@@ -75,7 +83,7 @@ export async function findPublishedPost(database, post_id, user_id) {
   const [[row]] = await database.execute(
     `SELECT post_id, user_id, images_url, caption, moderationLevel,
             canComment, likeCount, canSave, post_moment
-     FROM posts WHERE post_id = ? AND user_id = ? AND status<>'hidden'`,
+     FROM posts WHERE post_id = ? AND user_id = ? AND safety_level <= ${maxLevel()} AND status<>'hidden'`,
     [post_id, user_id],
   );
   if (!row) return null;

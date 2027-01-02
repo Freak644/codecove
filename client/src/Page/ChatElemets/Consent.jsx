@@ -38,6 +38,11 @@ export default function Consent({compact=false}) {
         {compact ? "AI collection" : "Share future messages for EchoNexy AI training"}
         <span className="wait-shape" style={{width:36,height:18}} aria-hidden="true"/>
     </div>;
+    if (choice.eligible === false) return <div>
+        <small>AI collection is off. Only adult accounts can opt in.</small>
+        {choice.can_withdraw && <button type="button" disabled={busy} onClick={()=>update(false)}>Withdraw old preference</button>}
+        {error && <p role="alert">{error}</p>}
+    </div>;
     if (compact) return <>
         <label className="ch-action" title={explanation}>
             <Sparkles/> AI collection

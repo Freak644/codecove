@@ -4,6 +4,9 @@ import { motion as Motion, useReducedMotion, useSpring } from "framer-motion";
 
 
 const lines = {
+    recover:["Find your way", "back.", "Recover access to your projects and conversations."],
+    merge:["Two logins.", "One space.", "Connect your sign-in methods and keep your existing EchoNexy profile."],
+    guardian:["A safer", "start.", "Review a request to join the EchoNexy developer community."],
     login:["Let your ideas", "echo.", "Share your work, discover new perspectives, and connect with developers who think like you."],
     signup:["Every Idea deserves an", "Echo", "Share your projects and meet other developers."],
     finish:["Think. Build.", "Belong.", "Share your projects and meet other developers."]

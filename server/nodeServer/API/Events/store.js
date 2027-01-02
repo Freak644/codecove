@@ -1,3 +1,4 @@
+import { eventLevel, maxLevel, policyMessage } from "../../Controllers/src/services/audience.js";
 import { eventId } from "../../../shared/events.js";
 import { EventError } from "./validation.js";
 
@@ -57,7 +58,7 @@ export async function listEvents(db, uid, { view = "upcoming", after = "" }) {
     }
     const [items] = await db.execute(
         `SELECT ${summary} ${joins}
-        WHERE ${filter} AND ${visible} ORDER BY ${drafts ? "" : "e.starts,"}e.event_id LIMIT 19`,
+        WHERE ${filter} AND ${visible} AND e.safety_level <= ${maxLevel()} ORDER BY ${drafts ? "" : "e.starts,"}e.event_id LIMIT 19`,
         params,
     );
     const last = items[17];
@@ -69,14 +70,14 @@ export async function getEvent(db, uid, id, cover = false) {
     const [[row]] = await db.execute(
         cover
             ? `SELECT c.image,e.revision FROM events e JOIN users u ON e.host_id=u.user_id
-        JOIN event_covers c ON c.event_id=e.event_id` + access
-            : `SELECT ${summary},e.description,e.link,e.schedule ${joins}` + access,
+        JOIN event_covers c ON c.event_id=e.event_id` + access()
+            : `SELECT ${summary},e.description,e.link,e.schedule ${joins}` + access(),
         cover ? [id, uid] : [uid, id, uid],
     );
     if (!row) throw new EventError("Event unavailable.", 404);
     return row;
 }
-const access = ` WHERE e.event_id=? AND (e.published=1 OR e.host_id=?) AND ${visible}`;
+const access = () => ` WHERE e.safety_level <= ${maxLevel()} AND e.event_id=? AND (e.published=1 OR e.host_id=?) AND ${visible}`;
 
 export async function bookmark(db, uid, id, add) {
     if (!add) {
@@ -85,7 +86,7 @@ export async function bookmark(db, uid, id, add) {
     }
     const [[match]] = await db.execute(
         `SELECT 1 FROM events e JOIN users u ON u.user_id=e.host_id
-        WHERE e.event_id=? AND e.published=1 AND ${visible}`,
+        WHERE e.event_id=? AND e.safety_level <= ${maxLevel()} AND e.published=1 AND ${visible}`,
         [id],
     );
     if (!match) throw new EventError("Event unavailable.", 404);
@@ -98,6 +99,8 @@ export async function bookmark(db, uid, id, add) {
 // A client-chosen UUID protects even the first publication from duplicate submissions.
 // Later writes require an exact draft revision. Publication closes the editing path.
 export async function saveEvent(db, uid, id, data, image) {
+    const level=eventLevel(data);
+    if(level>maxLevel()) throw new EventError(policyMessage,422);
     const conn = await db.getConnection();
     const {
         revision,
@@ -129,6 +132,7 @@ export async function saveEvent(db, uid, id, data, image) {
         if (publish && !hasCover) throw new EventError("Select a cover image.");
         if (publish && starts <= Date.now()) throw new EventError("The event must start in the future.");
         const values = [
+            level,
             kind,
             title,
             description,
@@ -146,14 +150,14 @@ export async function saveEvent(db, uid, id, data, image) {
         ];
         if (revision) {
             await conn.execute(
-                `UPDATE events SET kind=?,title=?,description=?,zone=?,format=?,starts=?,ends=?,link=?,
+                `UPDATE events SET safety_level=?,kind=?,title=?,description=?,zone=?,format=?,starts=?,ends=?,link=?,
                 schedule=?,published=?,has_cover=?,revision=? WHERE event_id=? AND host_id=?`,
                 values,
             );
         } else {
             await conn.execute(
-                `INSERT INTO events (kind,title,description,zone,format,starts,ends,link,schedule,
-                published,has_cover,revision,event_id,host_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+                `INSERT INTO events (safety_level,kind,title,description,zone,format,starts,ends,link,schedule,
+                published,has_cover,revision,event_id,host_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
                 values,
             );
         }

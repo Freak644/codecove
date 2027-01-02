@@ -1,6 +1,7 @@
+import { maxLevel } from "../../Controllers/src/services/audience.js";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { getIO } from "../../myServer.js";
-import { publicExplorePost } from "../usersPOSTAPIs/postAccess.js";
+import { visiblePublicPost } from "../usersPOSTAPIs/postAccess.js";
 
 // Keep the joins and ordering server-defined, even for paginated requests.
 const feeds = new Map([
@@ -21,7 +22,8 @@ export async function activity(req,res) {
         `SELECT ${order} AS position_id,p.post_id,p.post_moment,p.caption,pr.title,u.username,${comment} AS comment
          FROM ${source} JOIN posts p ON p.post_id=a.post_id
          JOIN users u ON u.user_id=p.user_id LEFT JOIN projects pr ON pr.post_id=p.post_id
-         WHERE a.user_id=? AND ${order}<? AND ${publicExplorePost} ${filter}
+         WHERE a.user_id=? AND ${order}<? AND ${visiblePublicPost()} ${filter}
+            ${comment==="NULL" ? "" : "AND "+comment[0]+".safety_level <= "+maxLevel()}
          ORDER BY ${order} DESC LIMIT 21`, [req.authData.user_id,before]);
     res.json({items:rows.slice(0,20), next:rows.length>20 ? rows[19].position_id : null});
 }

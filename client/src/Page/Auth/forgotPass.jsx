@@ -1,97 +1,84 @@
-import { authResult } from "../../lib/authResponse.js";
-import { debounceSubmit } from "../../utils/debounceFun.js";
-import { toast } from "react-toastify";
-import FaceToggle from "../../lib/tabToggle"
-import { Loader } from "../../lib/loader";
-import ChangePassword from "./changePassword";
-import LogoCom from "../../utils/logoComp";
 import { useState } from "react";
-import { UserFI, UserShield } from "../../utils/SVG/SVG";
+import { ArrowLeft, Mail, UserRound } from "lucide-react";
+import FaceToggle from "../../lib/tabToggle";
+import { Field, Submit } from "./AuthFields";
+import { useAccountForm } from "./useAccountForm";
+
 export default function ForgotEl() {
-    let {setTab} = FaceToggle();
-    let {isTrue,toggleLoader} = Loader();
-    const [isFinding,setFinding] = useState({
-        whatTo:"",
-        isFindst:false
-    });
-    const handleBlur = (inp)=>{
-        if (inp && inp.value) {
-            let labl = inp.nextElementSibling;
-            labl.classList.add('activeLabl');
-        } else if(inp && !inp.value) {
-            let lbl = inp.nextElementSibling;
-            lbl.classList.remove('activeLabl');
-        }else{
-            let divs = document.querySelectorAll('.inputDiv');
-            divs.forEach(inpDiv=>{
-                let input = inpDiv.querySelector('input');
-                let lbal = inpDiv.querySelector('label');
-                if (input && !input.value) {
-                    lbal.classList.remove('activeLabl');
-                } else if(input && input.value){
-                    lbal.classList.add('activeLabl')
-                }
-            })
-        }
-    }
-    const handleSubmit = async (evnt) => {
-        toggleLoader(true)
-        let formData = new FormData(evnt.target);
-        let {Email,e_mail} = Object.fromEntries(formData);
-        
-        try {
-            if(!Email.trim()) throw new Error("Field is requird");
-            let rqst = await fetch("/myServer/email/ForgotPassword",{
-                headers:{
-                    "Content-Type":"application/json"
-                },
-                method:"POST",
-                body:JSON.stringify({Email,e_mail})
-            })
-            const result = await authResult(rqst);
-            if (result.err) {
-                console.log(result.err)
-                throw new Error(result.err);
-            }
-            if (result.find) {
-                setFinding({
-                    whatTo:result.find,
-                    isFindst:true
-                })
-                alert(` we can send Reset Link on: ${result.mail}   Please Confirm your ${result.find}`)
-            }
-            if (result.pass) {
-                toast.success(result.pass)
-                setTab("front")
-            }
-        } catch (error) {
-            toast.error(error.message)
-        } finally{
-            toggleLoader(false);
-        }
-    }
-
-    return(
-        <div className="underTaker">
-            <div className="formDiv">
-                <form action="" onSubmit={debounceSubmit("auth:recover", handleSubmit)}>
-                    <LogoCom/>
-
-                        <div className="inputDiv">
-                            <input onBlur={(evnt)=>handleBlur(evnt.target)} type="text" name="Email" id="USEmail" required autoComplete="off" />
-                            <label htmlFor="USEmail"><UserFI/> <span className="font-normal text-sm">Email OR userName</span></label>
-                        </div>
-                        <div className={`inputDiv ${isFinding.isFindst ? "" : "pointer-events-none"}`}>
-                            <input onBlur={(evnt)=>handleBlur(evnt.target)} type="text" name="e_mail" id="e_mail" />
-                            <label htmlFor="e_mail"><UserShield /> <span className="font-normal text-sm">{isFinding.whatTo || ""}</span></label>
-                        </div>
-                        <div className="inputDiv twobtnInput">
-                            <button type="submit" className="btn bigBtn">{isTrue ? <div className="miniLoader"></div> : "Find Account"}</button>
-                            <button type="button" className="bigBtn m-2.5 border-blue-600 text-blue-500 cursor-pointer hover:shadow-gray-500/30 hover:shadow-2xl hover:text-white border rounded-lg p-1.5" onClick={()=>setTab("front")}>
-                            Login</button>
-                        </div>
-                </form>
-            </div>
-        </div>
-    )
+    const setTab = FaceToggle((state) => state.setTab);
+    const { busy, error, submit } = useAccountForm();
+    const [account, setAccount] = useState(null);
+    const [sent, finish] = useState(false);
+    const login = () => {
+        setAccount(null);
+        finish(false);
+        setTab("front");
+    };
+    return (
+        <form
+            className="auth-form"
+            onSubmit={submit(async (request, fields) => {
+                if (sent) return login();
+                const Email = account?.Email || fields.Email.trim();
+                const result = await request("email/ForgotPassword", {
+                    Email,
+                    e_mail: fields.e_mail?.trim(),
+                });
+                if (result.find) setAccount({ ...result, Email });
+                else if (result.pass) finish(true);
+            })}
+        >
+            <header>
+                <h1>{sent ? "Check your email" : account ? "Confirm your account" : "Forgot password?"}</h1>
+                <p>
+                    {sent
+                        ? "Open the reset link sent to " + account.mail + ". It expires in 10 minutes."
+                        : account
+                          ? "Confirm your " +
+                            account.find.toLowerCase() +
+                            " to send a reset link to " +
+                            account.mail +
+                            "."
+                          : "Enter your email or username to find your account."}
+                </p>
+            </header>
+            {!sent &&
+                (account ? (
+                    <Field
+                        key="confirm"
+                        id="e_mail"
+                        autoFocus
+                        label={account.find}
+                        icon={account.find === "Email" ? Mail : UserRound}
+                        type={account.find === "Email" ? "email" : "text"}
+                        placeholder={"Enter your " + account.find.toLowerCase()}
+                    />
+                ) : (
+                    <Field
+                        key="find"
+                        id="USEmail"
+                        name="Email"
+                        label="Email or username"
+                        icon={UserRound}
+                        autoComplete="username"
+                        placeholder="Email or username"
+                    />
+                ))}
+            {error && <p role="alert">{error}</p>}
+            <Submit disabled={busy} busy={busy && "Please wait…"}>
+                {sent ? "Back to login" : account ? "Send reset link" : "Find account"}
+            </Submit>
+            {!sent && (
+                <button
+                    type="button"
+                    className="auth-link"
+                    disabled={busy}
+                    onClick={account ? () => setAccount(null) : login}
+                >
+                    <ArrowLeft />
+                    {account ? "Try another account" : "Back to login"}
+                </button>
+            )}
+        </form>
+    );
 }

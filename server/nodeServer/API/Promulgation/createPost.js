@@ -3,7 +3,7 @@ import { nanoid } from "nanoid";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { prepareImage } from "./fileChecker.js";
 import { removeImages, uploadImage } from "./imageService.js";
-import { findPublishedPost, PostCommitError, savePost } from "./postService.js";
+import { findPublishedPost, PostCommitError, publicationLevel, savePost } from "./postService.js";
 import { validatePost, ValidationError } from "./postValidator.js";
 import { clearTemp } from "./tempFiles.js";
 
@@ -32,6 +32,7 @@ export async function CreatePost(req, res) {
       if (existing) return res.status(200).json({ pass: "Post published", postData: existing });
     }
 
+    const level = publicationLevel(post);
     const preparedPaths = [];
     for (const file of files) {
       if (res.destroyed || res.headersSent) return;
@@ -51,7 +52,7 @@ export async function CreatePost(req, res) {
     const { article, ...metadata } = post;
     const postData = { ...metadata, post_id, user_id, cloudLiks };
     try {
-      await savePost(database, { ...postData, tagIds, article });
+      await savePost(database, { ...postData, tagIds, article }, level);
     } catch (error) {
       if (requestKey && error.code === "ER_DUP_ENTRY") {
         const existing = await findPublishedPost(database, post_id, user_id);

@@ -30,7 +30,8 @@ export async function issueSession(req, res, userId, sessionId, proof) {
     const refresh = await newRefresh(sessionId);
     const expires = nowSeconds() + sessionSeconds;
     const {access, grant} = await withTransaction(database, async db => {
-        const [[session]] = await db.execute(`SELECT s.user_id,s.revoked,u.email,u.password,t.enabled AS factorEnabled, SUBSTR(t.encrypted_secret,1,36) AS factor_id FROM user_sessions s JOIN users u ON u.user_id=s.user_id
+        const [[session]] = await db.execute(`SELECT s.user_id,s.revoked,u.email,u.password,ae.age_band,t.enabled AS factorEnabled, SUBSTR(t.encrypted_secret,1,36) AS factor_id FROM user_sessions s JOIN users u ON u.user_id=s.user_id
+            LEFT JOIN account_eligibility ae ON ae.user_id=s.user_id
             LEFT JOIN user_2fa t ON t.user_id=u.user_id AND t.enabled=1 WHERE s.session_id=? AND u.acStatus=1 FOR UPDATE`, [sessionId]);
         if (!session || session.user_id !== userId || Number(session.revoked)) throw new Error("Session unavailable");
         // Serialize changes to credentials and enrollment against every session issuer.
@@ -48,7 +49,7 @@ export async function issueSession(req, res, userId, sessionId, proof) {
         const access = await scopedAccess(db,row);
         const grant = session.factorEnabled ? await remember(db,userId,sessionId,device,proof.previous?.expires_at) : null;
         // Publish while the account and session locks still serialize revocation.
-        await cacheSession(row, access, req.userIp, true);
+        await cacheSession({...row, adult: session.age_band === 'adult'}, access, req.userIp, true);
         return {access,grant};
     });
     clearFactorCookies(req,res);
@@ -63,7 +64,7 @@ export async function activeSession(cookie, audience = api, ip) {
     if (access.legacy) return null;
     const cached = await cachedSession(access.claims.session_id);
     if (!cached || cached.user_id !== access.claims.user_id || cached.device_id !== access.claims.device_id) return null;
-    return { ...access.claims, verifiedDevice: cached.verifiedDevice };
+    return { ...access.claims, verifiedDevice: cached.verifiedDevice, adult: cached.adult };
 }
 
 // Logout may need to revoke a still-valid session after its access cookie

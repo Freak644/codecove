@@ -13,10 +13,12 @@ class Window:
     allowed: bool
     disappearing: bool
     roster: frozenset[str]
+    all_adults: bool = False
 
     def eligible(self, author):
         return (
             self.allowed
+            and self.all_adults is True
             and self.roster == {uid for uid, _, _ in self.permissions}
             and len(self.roster) == len(self.permissions)
             and not self.disappearing

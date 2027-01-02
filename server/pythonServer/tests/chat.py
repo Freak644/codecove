@@ -7,6 +7,7 @@ import secrets
 from pathlib import Path
 from time import perf_counter, time
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -198,7 +199,9 @@ async def main():
         for i in range(4):
             await save_consent(
                 Consent(enabled=bool(i % 2), version=i),
-                auth=(db, SimpleNamespace(user_id="creator")),
+                request=SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(
+                    auth_redis=AsyncMock(hget=AsyncMock(return_value="1"))))),
+                auth=(db, SimpleNamespace(user_id="creator", session_id="test")),
             )
         assert await db.consent_changes.count_documents({}) == 4
         print(

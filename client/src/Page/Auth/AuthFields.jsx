@@ -1,9 +1,9 @@
 import { Eye, EyeOff, Lock, ArrowRight } from "lucide-react";
 
-export function PasswordField({toggle,forgot,...input}) {
+export function PasswordField({toggle,forgot,label="Password",...input}) {
     const hidden = input.type === "password";
     return <div>
-        <div className="auth-label"><label htmlFor={input.id}>Password</label>
+        <div className="auth-label"><label htmlFor={input.id}>{label}</label>
             {forgot && <button type="button" className="auth-link" onClick={forgot}>Forgot password?</button>}
         </div>
         <div className="auth-input"><Lock/>
@@ -27,4 +27,12 @@ export function Submit({children,disabled,busy}) {
     return <button type="submit" className="btn auth-primary" disabled={disabled}>
         {busy || <>{children}<ArrowRight aria-hidden="true"/></>}
     </button>;
+}
+
+export function Field({label,icon,id,...props}) {
+    const Icon = icon;
+    return <div>
+        <label htmlFor={id}>{label}</label>
+        <div className="auth-input"><Icon aria-hidden="true"/><input id={id} name={id} required {...props}/></div>
+    </div>;
 }

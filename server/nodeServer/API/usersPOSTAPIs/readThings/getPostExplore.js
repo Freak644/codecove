@@ -1,4 +1,4 @@
-import { publicExplorePost } from "../postAccess.js";
+import { visiblePublicPost } from "../postAccess.js";
 import { postImages } from "../../Promulgation/mediaUrls.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { pagination } from "./getPostFeed/index.js";
@@ -12,7 +12,7 @@ export async function GetPostForExport(req, res) {
             p.post_id, CAST(p.post_sr AS CHAR) AS post_sr, p.user_id, p.images_url
         FROM posts p FORCE INDEX (post_sr)
         JOIN users u ON u.user_id=p.user_id
-        WHERE ${publicExplorePost} ${cursor === null ? "" : "AND p.post_sr < CAST(? AS SIGNED)"}
+        WHERE ${visiblePublicPost()} ${cursor === null ? "" : "AND p.post_sr < CAST(? AS SIGNED)"}
         ORDER BY p.post_sr DESC LIMIT ?`, cursor === null ? [limit + 1] : [cursor, limit + 1]);
     if (res.destroyed || res.writableEnded) return;
     if (!rows.length) return res.status(404).json({ err: "No Posts" });

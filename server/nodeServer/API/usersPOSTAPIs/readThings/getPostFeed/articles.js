@@ -1,14 +1,22 @@
+import { activityAllowed } from "../../../../Controllers/src/services/interactions.js";
+import { maxLevel } from "../../../../Controllers/src/services/audience.js";
 import { database } from "../../../../Controllers/myConnectionFile.js";
-import { publicExplorePost } from "../../postAccess.js";
+import { visiblePublicPost } from "../../postAccess.js";
 import { postImageUrl } from "../../../Promulgation/mediaUrls.js";
 import { authorAndVotes, formatPost } from "./queries.js";
 
-const available = publicExplorePost + " AND p.post_moment='article'";
+const available = () => visiblePublicPost() + " AND p.post_moment='article'";
 const followed = "EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=p.user_id)";
 const pageSize = 15;
 
 async function page(viewer, tab, tag, cursor, limit) {
-    const where = [available];
+    const where = [available()];
+    const personalize = tab === "personal" && maxLevel() === 1 && await activityAllowed(database,viewer);
+    const preference = `EXISTS(SELECT 1 FROM post_tags topic
+        JOIN user_tag_interactions i ON i.tag_id=topic.tag_id
+        JOIN recommendation_preferences rp ON rp.user_id=i.user_id AND rp.enabled=1
+        WHERE topic.post_id=p.post_id AND i.user_id=?
+        AND i.likes_count+i.comment_count+i.save_count+i.profile_open_count > 0)`;
     const params = [];
     let rank = "0";
     if (tab === "following") {
@@ -48,7 +56,7 @@ async function page(viewer, tab, tag, cursor, limit) {
                EXISTS (SELECT 1 FROM roles b WHERE b.user_id=u.user_id AND b.role_name='verified') AS verified,
                EXISTS (SELECT 1 FROM likes WHERE user_id=? AND post_id=p.post_id) AS isLiked,
                EXISTS (SELECT 1 FROM savePost WHERE user_id=? AND post_id=p.post_id) AS isSaved,
-               ${tab === "personal" ? followed : "0"} AS preferred,
+               ${personalize ? preference : "0"} AS preferred,
                (SELECT JSON_ARRAYAGG(JSON_OBJECT('tag_id', t.tag_id, 'tag_name', t.tag_name))
                 FROM post_tags pt JOIN tags t ON t.tag_id=pt.tag_id WHERE pt.post_id=p.post_id) AS tags
         FROM (
@@ -61,11 +69,11 @@ async function page(viewer, tab, tag, cursor, limit) {
         ${authorAndVotes}
         JOIN article_documents d ON d.post_id=p.post_id
         ORDER BY candidates.priority DESC, candidates.post_sr DESC`,
-        [viewer, viewer, ...(tab === "personal" ? [viewer] : []), ...params, limit + 1, viewer]);
-    // Prioritize followed writers inside the current chronological page. Keep
-    // the cursor chronological so changing follows can't skip older stories.
+        [viewer, viewer, ...(personalize ? [viewer] : []), ...params, limit + 1, viewer]);
+    // Prioritize opted-in topics inside the current chronological page. Keep
+    // the cursor chronological so changing preferences can't skip older stories.
     const selected = rows.slice(0, limit);
-    if (tab === "personal") selected.sort((a,b) => b.preferred - a.preferred);
+    if (personalize) selected.sort((a,b) => b.preferred - a.preferred);
     const items = selected.map(row => {
         const post = formatPost(row);
         return {
@@ -83,7 +91,7 @@ async function page(viewer, tab, tag, cursor, limit) {
 
 async function sidebar(viewer) {
     const recent = `SELECT /*+ JOIN_FIXED_ORDER() NO_BNL(u) */ p.post_id, p.user_id FROM posts p JOIN users u ON u.user_id=p.user_id
-                    WHERE ${available} ORDER BY p.post_sr DESC LIMIT 250`;
+                    WHERE ${available()} ORDER BY p.post_sr DESC LIMIT 250`;
     const [[topics], [writers], saved] = await Promise.all([
         database.query(`SELECT t.tag_id, t.tag_name FROM (${recent}) recent
             JOIN post_tags pt ON pt.post_id=recent.post_id JOIN tags t ON t.tag_id=pt.tag_id

@@ -8,7 +8,9 @@ try {
         ["--notifications", "./notifications.sql"],
         ["--two-factor", "./two-factor.sql"],
         ["--articles", "./articles.sql"],
+        ["--network", "./network.sql"],
         ["--events", "./events.sql"],
+        ["--eligibility", "./eligibility.sql"],
     ]);
     const update = updates.get(process.argv[2]);
     if (process.argv.length > (update ? 3 : 2)) throw new Error("Unsupported database update option");
@@ -23,6 +25,16 @@ try {
     if (!update || process.argv[2] === "--articles") {
         const { migrateArticles } = await import("./migrateArticles.js");
         await migrateArticles(connection);
+    }
+    if (!update || process.argv[2] === "--network") {
+        const { backfillLanguages } = await import("../API/projects/languageIndex.js");
+        await backfillLanguages(connection);
+    }
+    if (!update || process.argv[2] === "--eligibility") {
+        // The generic update can also run on installations that predate events.
+        if (!update) await connection.query(await readFile(new URL("./events.sql", import.meta.url),"utf8"));
+        const { migrateAudience } = await import("./migrateAudience.js");
+        await migrateAudience(connection);
     }
     console.log("Database update complete.");
 } catch (error) {

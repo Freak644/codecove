@@ -3,7 +3,7 @@ import ReadyImage from "../components/loading/ReadyImage";
 import { avatarSrc } from "../utils/avatar";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { CalendarDays, Ellipsis, Check, ChevronDown, ChevronRight, CirclePlus, CodeXml, Compass,
+import { CalendarDays, Share2, Ellipsis, Check, ChevronDown, ChevronRight, CirclePlus, CodeXml, Compass,
     FileText, Flame, House, Images, LogOut, MessageSquare, Palette, Plus, SquareTerminal,
     Settings, History, Trophy, X } from "lucide-react";
 import { toast } from "react-toastify";
@@ -139,6 +139,7 @@ export default function AbsoluteMenu() {
                 {item("Projects", "/Explore?type=project", CodeXml, project || current.pathname.startsWith("/project/"))}
 
                 <h3 className="drawer-heading text-skin-text">Personal</h3>
+                {item("Network", "/Network", Share2)}
                 {item("Messages", "/Chat", MessageSquare)}
                 {item("Achievements", "/Achievements", Trophy)}
                 {item("Settings", "/Settings", Settings, current.pathname === "/Settings" && !query.has("tab"))}

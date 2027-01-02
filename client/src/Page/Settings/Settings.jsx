@@ -1,3 +1,4 @@
+import Recommendations from "./Recommendations";
 import Status from "../../components/safety/Status";
 import {handleLogoutGlobal} from "../../hooks/useLogout";
 import ReadyImage from "../../components/loading/ReadyImage";
@@ -58,8 +59,10 @@ export default function Settings({limited=false}) {
             <div className="cc-top"><h1>Settings</h1>
                 {limited?<button onClick={handleLogoutGlobal}>Log out</button>:user && <Link to={"/Lab/"+user.username}>View profile <ArrowUpRight/></Link>}
             </div>
-            <nav className="my-scroll-x" aria-label="Settings">{choices.map(([id,[title,Icon]])=>
-                <Link key={id} to={"?tab="+id} aria-current={tab===id?"page":undefined}><Icon/>{title}</Link>)}</nav>
+            <nav className="my-scroll-x" aria-label="Settings">{choices.map(([id,choice])=>{
+                const [title,Icon]=choice;
+                return (
+                <Link key={id} to={"?tab="+id} aria-current={tab===id?"page":undefined}><Icon/>{title}</Link>);})}</nav>
             {error && <p role="alert">{error} <button onClick={()=>reload(v=>v+1)}>Retry</button></p>}
             {tab==="status"&&<Status limited={limited}/>}
             {tab!=="status"&&!user && !error && <SettingsBodyWait tab={tab}/>}
@@ -178,7 +181,8 @@ function Privacy({data:{user,blocked},confirm}) {
     const [changes,set]=useState({});
     const [name,setName]=useState("");
     const pref={...preferences(user),...changes};
-    function toggle(key,title,description,Icon) {
+    function toggle(key,title,description,icon) {
+        const Icon = icon;
         const locked=key!=="ghost" && pref.ghost;
         return <div className="cc-line"><Icon/><span>{title}<small>{description}</small></span>
             <button role="switch" aria-checked={!locked && pref[key]} aria-label={title} disabled={locked}
@@ -188,6 +192,7 @@ function Privacy({data:{user,blocked},confirm}) {
         confirm({title:(blocked?"Block @":"Unblock @")+username,path:"chatBlock",method:"POST",body:{username,blocked}});
     }
     return <div className="cc-grid">
+        <Recommendations/>
         <section className="cc-card">
             <h2><ShieldCheck/>Chat privacy</h2>
             <Consent/>

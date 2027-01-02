@@ -253,18 +253,37 @@ class Consent(Input):
     version: int = Field(ge=0, le=2**53)
 
 
+async def adult_session(request: Request, identity):
+    try:
+        value = await request.app.state.auth_redis.hget(
+            f"auth:session:{identity.session_id}", "adult"
+        )
+    except RedisError as error:
+        raise HTTPException(503, "Try again later.") from error
+    return value in ("1", b"1")
+
+
 @router.get("/consent")
-async def consent(auth=ACCESS):
+async def consent(request: Request, auth=ACCESS):
     db, identity = auth
-    return await db.consents.find_one({"_id": identity.user_id}, {"_id": 0}) or {
+    eligible = await adult_session(request, identity)
+    stored = await db.consents.find_one({"_id": identity.user_id}, {"_id": 0}) or {
         "enabled": False,
         "version": 0,
+    }
+    return {
+        "eligible": eligible,
+        "version": stored["version"],
+        "enabled": eligible and stored["enabled"],
+        "can_withdraw": not eligible and stored["enabled"],
     }
 
 
 @router.post("/consent")
-async def save_consent(choice: Consent, auth=ACCESS):
+async def save_consent(choice: Consent, request: Request, auth=ACCESS):
     db, identity = auth
+    eligible = await adult_session(request, identity)
+    require(not choice.enabled or eligible, 403)
     uid = identity.user_id
 
     async def write(s):
@@ -277,7 +296,7 @@ async def save_consent(choice: Consent, auth=ACCESS):
         await db.consent_changes.insert_one(dict(uid=uid, at=now(), **data), session=s)
         return data
 
-    return await transaction(db, write)
+    return {**await transaction(db, write), "eligible": eligible}
 
 
 async def social(app, uid, rid):

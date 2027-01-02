@@ -1,5 +1,6 @@
 
 CREATE TABLE IF NOT EXISTS events (
+    safety_level TINYINT UNSIGNED NOT NULL DEFAULT 0,
     event_id CHAR(36) PRIMARY KEY,
     host_id CHAR(36) NOT NULL,
     revision INT UNSIGNED NOT NULL,

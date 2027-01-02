@@ -1,86 +1,33 @@
-import { debounceClick } from "../../../utils/debounceFun.js";
-import axios from "axios";
 import { useState } from "react";
-import {toast} from 'react-toastify'
-export default function MergeType({pramsData}) {
-    const [iscalling, setCalling] = useState(false);
-    const sendMail = async () => {
-        setCalling(true);
-        try {
-            await axios.post("/myServer/email/sendMergeMail");
-         
-            toast.success("Check Your Inbox")
-        } catch (error) {
-    
-            toast.info(error.response?.data?.err || error.response?.data?.message || error.message);
-        } finally {
-            setCalling(false);
-        }
-    }
+import { Submit } from "../AuthFields";
+import { useAccountForm } from "../useAccountForm";
 
-    return(
-        <div className="h-full flex items-center justify-center bg-gray-900 px-4">
-            <div className="max-w-md w-full bg-gray-950 shadow-xl rounded-2xl p-8 flex flex-col items-center gap-5 border border-gray-800">
-
-                {/* Avatar Merge Section */}
-                <div className="flex items-center justify-center relative w-full">
-                <div className="flex items-center justify-between w-44 relative">
-
-                    {/* Provider Avatar */}
-                    <div className="h-14 w-14 rounded-full overflow-hidden flex items-center justify-center relative">
-                     <img src={(pramsData.provider_name && !pramsData.accountAv.startsWith("Images")) ? pramsData.avatar : pramsData.accountAv}  className="h-full w-full object-cover"/>
-                    <i
-                        className={`bx bxl-${pramsData?.provider_name?.toLowerCase()} absolute text-white left-1 bottom-1 text-sm`}
-                    ></i>
-                    </div>
-
-                    {/* Connector Line */}
-                    <div className="flex-1 h-px bg-gray-700 mx-2"></div>
-
-                    {/* Current User Avatar */}
-                    <div className="h-14 w-14 rounded-full overflow-hidden flex items-center justify-center">
-                    <img
-                        src={pramsData?.avatar}
-                        className="h-full w-full object-cover"
-                        alt="User avatar"
-                    />
-                    </div>
-
-                </div>
-                </div>
-
-                {/* Heading */}
-                <h2 className="text-xl font-semibold text-white text-center">
-                Verify your identity
-                </h2>
-
-                {/* Permissions */}
-                <p className="text-sm text-gray-400 text-center leading-relaxed">
-                EchoNexy will request access to:
+export default function SendLink({ profile }) {
+    const { error, busy, submit } = useAccountForm();
+    const [sent, finish] = useState(false);
+    return (
+        <form
+            className="auth-form"
+            onSubmit={submit(async (request) => {
+                await request("email/sendMergeMail", undefined, "POST");
+                finish(true);
+            })}
+        >
+            <header>
+                <h1>{sent ? "Check your email" : "Confirm your email"}</h1>
+                <p>
+                    {sent
+                        ? "Open the link in this browser to finish linking your account."
+                        : "We’ll send a confirmation link to your existing email."}
                 </p>
-                <div className="text-sm text-gray-300 text-center space-y-1">
-                <p>• Your email address</p>
-                <p>• Your profile picture</p>
-                </div>
-
-                {/* Info Box */}
-                <div className="w-full bg-gray-900 border border-gray-800 rounded-lg p-4 text-sm text-gray-400 text-center">
-                <p>We’ll send a secure verification link to your email.</p>
-                <p className="mt-1">Just one click and you’re ready to go.</p>
-                </div>
-
-                {/* CTA Button */}
-                <button onClick={debounceClick("auth:mergeMail", sendMail)} disabled={iscalling} className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 active:scale-[0.99] cursor-pointer text-white font-medium rounded-lg transition flex items-center justify-center">
-                 {iscalling ? <div className="miniLoader"></div> : "Continue with Email Link 🔗"}
-                </button>
-
-                <button onClick={()=>{
-                            window.location.href = "http://localhost:8080/"
-                        }} className="w-full py-2.5 px-4 border border-gray-300 hover:border-blue-600 hover:text-blue-600 cursor-pointer text-gray-700 font-medium rounded-lg transition">
-                        Go To Login
-                </button>
-
-            </div>
-            </div>
-    )
+            </header>
+            <strong className="auth-summary">{profile.email}</strong>
+            {error && <p role="alert">{error}</p>}
+            {!sent && (
+                <Submit disabled={busy} busy={busy && "Sending…"}>
+                    Send confirmation link
+                </Submit>
+            )}
+        </form>
+    );
 }

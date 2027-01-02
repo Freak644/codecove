@@ -5,7 +5,8 @@ import { envGithub } from "../../lib/arctic.js";
 import { Encrypt } from "../../utils/Encryption.js";
 import { handleOAuthLogin } from "./authService.js";
 import jwt from 'jsonwebtoken';
-import { NewOAuthAc, OAuthLogin } from "./handleOAuth.js";
+import { beginProvider } from "./providerSignup.js";
+import { OAuthLogin } from "./handleOAuth.js";
 
 export const githubCallBackHandler = async (rkv, rspo) => {
     const crntIP = rkv.userIp;
@@ -86,21 +87,11 @@ export const githubCallBackHandler = async (rkv, rspo) => {
             rspo.cookie("myMergeData", await Encrypt(token), {
                 httpOnly: true, secure: true, sameSite: "lax", maxAge: 6 * 60 * 1000,
             });
-            return rspo.redirect(process.env.FRONTEND_URL + "userfound");
+            return rspo.redirect(new URL("/userfound",process.env.FRONTEND_URL).href);
         }
 
         if (OAuthInfo.code === 404) {
-       
-
-            const createAccount = await NewOAuthAc(authData);
-            if (createAccount.code === 400) {
-              return rspo.redirect(process.env.FRONTEND_URL + "?err=" + encodeURIComponent(createAccount.err));
-            }
-            if (createAccount.err) {
-                return rspo.status(500).json({ err: "Unable to create account." });
-            }
-            await OAuthLogin(rkv, rspo, createAccount);
-            return rspo.redirect(process.env.FRONTEND_URL);
+            return await beginProvider(rkv,rspo,authData);
         }
 
          rspo.redirect(`${process.env.FRONTEND_URL}?err="Something Went wrong"`);

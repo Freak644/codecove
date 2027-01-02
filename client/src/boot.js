@@ -2,7 +2,7 @@ import { session } from "./lib/session";
 import { checkBrowser } from "./lib/browserMode";
 import { preloadDestination } from "./components/Routes/pages";
 
-const special = /^\/(checkInfo|resetPassword|userfound)(\/|$)/i.test(location.pathname);
+const special = /^\/(checkInfo|resetPassword|userfound|guardian|complete-signup)(\/|$)/i.test(location.pathname);
 session.prime().then(user => {
     if (special) return;
     if (user) {

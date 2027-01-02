@@ -83,8 +83,10 @@ const RAW_WORDS = [
   w("nsfw", "sexual", 2),
   // "xxx" is common as a placeholder in code (xxx-xxx, xxxxxxxx); kept low on purpose.
   w("xxx", "sexual", 2),
-  w("porn", "sexual", 4),
-  w("nudes", "sexual", 4),
+  ...["porn", "pornography", "pornographic", "hentai", "sexting", "hardcore porn"]
+    .map(t => w(t, "sexual", 4, t.includes(" ") ? "phrase" : "word")),
+  ...["nudes", "nude photos", "send nudes", "sex videos", "explicit sex", "sex tape"]
+    .map(t => w(t, "sexual", 4, t.includes(" ") ? "phrase" : "word")),
   w("onlyfans", "sexual", 3),
   w("adult webcam", "sexual", 5, "phrase"),
   w("sex chat", "sexual", 4, "phrase"),
@@ -384,7 +386,7 @@ const mergeHits = (hits) => {
 // Main
 // ---------------------------------------------------------------------
 
-export const moderateContent = (text, level = DEFAULT_LEVEL) => {
+export const moderateContent = (text, level = DEFAULT_LEVEL, screenAudience = false) => {
   const lvl = resolveLevel(level);
 
   const result = {
@@ -420,6 +422,14 @@ export const moderateContent = (text, level = DEFAULT_LEVEL) => {
         ? [m.index, m.index + m[0].length]
         : toOriginal(map, m.index, m.index + m[0].length);
 
+      // The normalizer folds long runs into three repeated letters. Do not
+      // label a run of filler text (or a masked identifier) as adult material.
+      if (screenAudience && item.term === "xxx" && /^x{4,}$/i.test(text.slice(start,end))) continue;
+      if (screenAudience && (item.category === "sexual" ||
+          (["violence", "hate"].includes(item.category) && item.severity >= 4))) {
+        result.prohibited = true;
+        return result;
+      }
       if (isSuppressed(start, end, item.category, suppressions)) continue;
 
       hits.push({ start, end, category: item.category, severity: item.severity, action });

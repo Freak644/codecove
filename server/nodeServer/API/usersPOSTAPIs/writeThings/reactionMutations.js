@@ -1,7 +1,8 @@
+import { maxLevel } from "../../../Controllers/src/services/audience.js";
 import { queueActivity } from "../../Notification/events.js";
 import { trackProgress } from "../../Achievement/progress.js";
 import { recordInteraction } from "../../../Controllers/src/services/interactions.js";
-import { publishedPost } from "../postAccess.js";
+import { visiblePost } from "../postAccess.js";
 import { savePending } from "../../../Controllers/src/services/reactionCounters.js";
 
 // Only these two application-owned table names are interpolated.
@@ -30,7 +31,7 @@ export async function applyPostReaction(connection, kind, viewer, postId, active
                 EXISTS (SELECT 1 FROM dislikes WHERE user_id = ? AND post_id = p.post_id) AS disliked,
                 COALESCE(r.like_delta, 0) AS pendingLike, COALESCE(r.dislike_delta, 0) AS pendingDislike
          FROM posts p LEFT JOIN post_reaction_pending r ON r.target_id = p.post_id AND r.user_id = ?
-         WHERE p.post_id = ? AND ${publishedPost}`,
+         WHERE p.post_id = ? AND ${visiblePost()}`,
         [viewer, viewer, viewer, postId]);
     if (!state) return null;
     if (post.post_moment === "project" && kind === "dislike") return { unsupported: true };
@@ -71,13 +72,13 @@ export async function applyCommentReaction(connection, viewer, postId, commentID
     await connection.execute("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE", [viewer]);
     const [[comment]] = await connection.execute(
         `SELECT totalLike FROM comments
-         WHERE commentID = ? AND post_id = ? AND isBlocked = 0 FOR SHARE`, [commentID, postId]);
+         WHERE commentID = ? AND post_id = ? AND isBlocked = 0 AND safety_level <= ${maxLevel()} FOR SHARE`, [commentID, postId]);
     if (!comment) return null;
     const [[state]] = await connection.execute(
         `SELECT EXISTS (SELECT 1 FROM commentLikes WHERE commentID = ? AND user_id = ?) AS liked,
                 COALESCE(r.like_delta, 0) AS pendingLike
          FROM posts p LEFT JOIN comment_reaction_pending r ON r.target_id = ? AND r.user_id = ?
-         WHERE p.post_id = ? AND ${publishedPost}`, [commentID, viewer, commentID, viewer, postId]);
+         WHERE p.post_id = ? AND ${visiblePost()}`, [commentID, viewer, commentID, viewer, postId]);
     if (!state) return null;
     const wasLiked = Boolean(state.liked);
     const isLiked = active ?? !wasLiked;

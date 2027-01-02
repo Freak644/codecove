@@ -1,0 +1,371 @@
+.routeContainer:has(.net-page) {
+    right: 0;
+    width: auto;
+    height: calc(100dvh - 50px);
+    transition: none;
+}
+@media (min-width: 601px) and (max-width: 1025px) {
+    .routeContainer:has(.net-page) {
+        width: calc(100vw - 50px) !important;
+    }
+}
+.net-page {
+    --net-line: color-mix(in srgb, currentColor 29%, transparent);
+    --net-soft: color-mix(in srgb, currentColor 76%, transparent);
+    --net-accent: color-mix(in srgb, #b782ff 65%, var(--color-skin-text));
+    --net-card: color-mix(in srgb, var(--color-skin-bg) 96%, #9893cc);
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    font:
+        16px/1.35 "Outfit Variable",
+        system-ui,
+        sans-serif;
+    color-scheme: dark;
+    container-type: inline-size;
+}
+.net-page * {
+    font-family: inherit;
+    min-width: 0;
+}
+.net-wrap {
+    max-width: 1370px;
+    padding: clamp(19px, 2.4cqw, 32px) clamp(16px, 2.3cqw, 32px) 100px;
+    margin: auto;
+}
+.net-wrap button,
+.net-controls select {
+    cursor: pointer;
+}
+.net-wrap :focus-visible {
+    outline: 2px solid var(--net-accent);
+    outline-offset: 3px;
+}
+.net-wrap > header,
+.net-controls label,
+.net-filters button,
+.net-info,
+.net-identity,
+.net-badges,
+.net-badges span,
+.net-card footer,
+.net-card footer :is(a, span) {
+    display: flex;
+    align-items: center;
+}
+.net-wrap > header {
+    gap: 17px;
+    align-items: flex-start;
+    padding-inline: 5px;
+}
+.net-wrap > header svg {
+    color: var(--net-accent);
+    width: 35px;
+    height: 35px;
+    flex: none;
+    transform: rotate(-38deg);
+    margin-top: 1px;
+    stroke-width: 2.5;
+}
+.net-wrap h1 {
+    font-size: clamp(30px, 3.35cqw, 38px);
+    font-weight: 720;
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+}
+.net-wrap > header p,
+.net-info,
+.net-identity p,
+.net-status {
+    color: var(--net-soft);
+}
+.net-controls {
+    display: grid;
+    grid-template-columns: 1fr clamp(190px, 21%, 250px);
+    margin: 19px 5px 18px;
+    gap: 16px;
+}
+.net-controls label,
+.net-filters button,
+.net-status button {
+    border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+    border-radius: 9px;
+    background: var(--net-card);
+    position: relative;
+}
+.net-controls label {
+    height: 40px;
+    gap: 12px;
+    padding: 0 12px;
+}
+.net-controls label:focus-within {
+    border-color: var(--net-accent);
+    box-shadow: 0 0 0 1px var(--net-accent);
+}
+.net-controls :is(input, select) {
+    width: 100%;
+    height: 100%;
+    font-size: 1em;
+    background: transparent;
+    outline: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+}
+.net-controls input::placeholder {
+    color: var(--net-soft);
+}
+.net-controls input::-webkit-search-cancel-button {
+    display: none;
+}
+.net-controls svg,
+.net-info svg,
+.net-card footer svg {
+    flex: none;
+    stroke-width: 1.8;
+}
+.net-controls kbd {
+    padding: 0 6px;
+    border: 1px solid var(--net-line);
+    color: var(--net-soft);
+    border-radius: 5px;
+}
+.net-controls select {
+    position: absolute;
+    inset: 0;
+    padding: 0 35px 0 14px;
+    appearance: none;
+}
+.net-controls option {
+    background: var(--net-card);
+}
+.net-controls select + svg {
+    margin-left: auto;
+    pointer-events: none;
+}
+.net-filters {
+    display: flex;
+    position: relative;
+    flex-wrap: wrap;
+    gap: 10px 13px;
+    padding-inline: 5px;
+    font-size: 14px;
+    z-index: 2;
+}
+.net-filters button,
+.net-status button {
+    min-height: 33px;
+    padding: 5px 15px;
+    gap: 9px;
+}
+.net-filters button:hover,
+.net-status button:hover {
+    border-color: var(--net-accent);
+}
+.net-filters button[aria-pressed="true"] {
+    border-color: transparent;
+    color: #170e25;
+    background: linear-gradient(120deg, #d2b9fc, #e4d4ff);
+    font-weight: 550;
+}
+.net-dot {
+    width: 0.78em;
+    height: 0.78em;
+    border-radius: 50%;
+    flex: none;
+}
+.net-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(139px, 100%), 1fr));
+    position: absolute;
+    top: calc(100% + 9px);
+    right: 5px;
+    width: min(100%, 530px);
+    gap: 6px;
+    padding: 10px;
+    border-radius: 14px;
+    border: 1px solid var(--net-line);
+    background: var(--net-card);
+    max-height: min(44dvh, 340px);
+    scroll-margin-bottom: 90px;
+    overflow-y: auto;
+    box-shadow: 0 18px 50px #01031466;
+}
+.net-options button {
+    border-color: transparent;
+    padding-inline: 7px;
+    text-align: left;
+}
+.net-info {
+    font-size: 14px;
+    gap: 9px;
+    margin: 12px 7px 21px;
+}
+.net-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+.net-card,
+.net-skeleton {
+    border-radius: 13px;
+    border: 1px solid var(--net-line);
+    background: linear-gradient(
+        135deg,
+        var(--net-card),
+        color-mix(in srgb, var(--net-card) 55%, var(--color-skin-bg))
+    );
+    overflow: hidden;
+}
+.net-card {
+    --inset: clamp(13px, 1.5cqw, 20px);
+    position: relative;
+    padding: 0 var(--inset);
+    transition: border-color 0.2s;
+}
+.net-card:hover,
+.net-card:focus-within {
+    border-color: var(--net-accent);
+}
+.net-skeleton {
+    min-height: 222px;
+}
+.net-cover {
+    display: block;
+    width: calc(100% + 2 * var(--inset));
+    height: clamp(55px, 5.45cqw, 76px);
+    margin-inline: calc(-1 * var(--inset));
+    background: linear-gradient(
+        115deg,
+        hsl(var(--hue) 45% 29%),
+        hsl(var(--hue) 55% 15%) 70%,
+        hsl(var(--hue) 48% 23%)
+    );
+    fill: none;
+    stroke: hsl(var(--hue) 78% 77% / 0.44);
+    stroke-width: 0.85;
+}
+.net-identity {
+    gap: 14px;
+    align-items: flex-end;
+    margin-top: -31px;
+}
+.net-avatar {
+    display: grid;
+    place-items: center;
+    width: clamp(81px, 7.9cqw, 92px);
+    aspect-ratio: 1;
+    object-fit: cover;
+    flex: none;
+    border-radius: 50%;
+    border: 1px solid var(--net-soft);
+    font-size: 1.8em;
+    background: var(--net-card);
+    color: var(--net-accent);
+    font-weight: 600;
+}
+.net-identity > div {
+    margin-bottom: 5px;
+}
+.net-identity h2,
+.net-identity p {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.net-identity h2 {
+    font-size: clamp(18px, 1.92cqw, 22px);
+    font-weight: 650;
+    line-height: 1.2;
+}
+.net-identity p {
+    font-size: 15px;
+}
+.net-bio {
+    font-size: 15.5px;
+    line-height: 1.35;
+    min-height: 1.35em;
+    margin: 8px 0;
+    overflow-wrap: anywhere;
+}
+.net-badges {
+    flex-wrap: wrap;
+    gap: 7px;
+    min-height: 27px;
+}
+.net-badges span,
+.net-badges button {
+    min-height: 26px;
+    font-size: 13px;
+    gap: 7px;
+    border-radius: 20px;
+    border: 1px solid var(--net-line);
+    padding: 3px 10px;
+}
+.net-badges button {
+    position: relative;
+    z-index: 1;
+    color: var(--net-accent);
+}
+.net-card footer {
+    margin-top: 10px;
+    padding: 10px 0 12px;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--net-line);
+    font-size: 14px;
+}
+.net-card footer span {
+    gap: 8px;
+}
+.net-card footer a {
+    gap: 4px;
+    color: var(--net-accent);
+    font-weight: 550;
+}
+.net-card footer a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+.net-status {
+    text-align: center;
+    margin-top: 20px;
+}
+@container (max-width:950px) {
+    .net-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@container (max-width:625px) {
+    .net-grid,
+    .net-controls {
+        grid-template-columns: 1fr;
+    }
+    .net-wrap > header {
+        gap: 12px;
+    }
+    .net-controls {
+        gap: 10px;
+        margin-inline: 0;
+    }
+    .net-filters {
+        padding: 0;
+        gap: 8px;
+    }
+    .net-filters button {
+        padding-inline: 10px;
+        min-height: 37px;
+    }
+    .net-options {
+        right: 0;
+    }
+    .net-controls kbd {
+        display: none;
+    }
+    .net-info {
+        margin-inline: 0;
+    }
+}

@@ -1,5 +1,5 @@
 import { isSignupEmail, signupEmailError } from "../../../shared/signupEmail.js";
-import { registrationKeys } from "../../Controllers/src/limits/verification.js";
+import { eligibility, saveEligibility } from "./eligibility.js";
 import { database } from '../../Controllers/myConnectionFile.js';
 import { withTransaction } from "../../Controllers/withTransaction.js";
 import { hashPassword, newPasswordError } from "../Secure/passwords.js";
@@ -39,10 +39,9 @@ export const CreateUser = async (rkv, rspo) => {
     if (!isSignupEmail(email)) {
       return rspo.status(400).json({ err: signupEmailError });
     }
-    const [, proofKey] = registrationKeys(rkv.sessionID, email);
-    const isValid = rkv.session.registrationEmail === email && await redis.exists(proofKey);
-    if (!isValid) {
-      return rspo.status(401).send({err:"Your Email Verification is not Valid Or Expired"})
+    const approval = await eligibility(rkv,email,username);
+    if (!approval) {
+      return rspo.status(401).send({err:"Complete email and any required guardian verification before registering."})
     }
 
     const problem = newPasswordError(password, { username, email });
@@ -116,7 +115,7 @@ export const CreateUser = async (rkv, rspo) => {
       await fs.promises.mkdir(dir, { recursive: true });
     }
   
-    if (!await redis.getDel(proofKey)) {
+    if (!await redis.getDel(approval.proof)) {
       return rspo.status(401).send({err:"Verify your email again"});
     }
     let avatar = null;
@@ -133,12 +132,12 @@ export const CreateUser = async (rkv, rspo) => {
     }
 
     const hashPass = await hashPassword(password);
-    // console.log(hashPass, name);
     await withTransaction(database, async connection => {
       await connection.query(
         "INSERT INTO users (user_id, name, username,email,password,avatar) VALUES (?,?,?,?,?,COALESCE(?, DEFAULT(avatar)))",
         [newUserID, name, username, email, hashPass, avatar]
       );
+      await saveEligibility(connection,newUserID,approval);
       await connection.query("INSERT INTO roles (user_id, permoter_id) VALUES (?,?);",[newUserID,"System"]);
     });
     try {
@@ -150,6 +149,7 @@ export const CreateUser = async (rkv, rspo) => {
     // Optional: send welcome email
     // await sendTheMail(email, "Welcome to Echo🎉", "Welcome", { username });
 
+    delete rkv.session.enrollment;
     rspo.status(201).send({ pass: "Account created successfully" });
 
 

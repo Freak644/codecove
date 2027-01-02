@@ -4,7 +4,7 @@ import { verification } from "../limits/config.js";
 
 export const otpTemplates = new Set(["Wellcome","settings"]);
 // Delivery deadlines do not change a security link's own validation rules.
-const linkLifetime = new Map([["forgot",600],["merge",300],["Login",600],["password",600]]);
+const linkLifetime = new Map([["guardian",900],["forgot",600],["merge",300],["Login",600],["password",600]]);
 const slotPattern = /^enx:registration:\{[0-9a-f]{64}\}:delivery$/;
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

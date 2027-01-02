@@ -1,3 +1,4 @@
+import { recommendationStatus, setRecommendations } from "../../../API/Settings/recommendations.js";
 import { startSetup, finishSetup, cancelSetup } from "../../../API/TwoFactor/settings.js";
 import { validCode } from "../../../API/TwoFactor/crypto.js";
 import { notifications, markRead, cursor } from "../../../API/Notification/feed.js";
@@ -33,6 +34,8 @@ import { findUsers } from "../../../API/getUsers/userInfo/getUserforSerarch.js";
 import { FindFriends } from "../../../API/getUsers/userInfo/findFriends.js";
 
 import { profileOverview } from "../../../API/getUsers/userInfo/profileOverview.js";
+import { network } from "../../../API/getUsers/userInfo/network.js";
+import { database } from "../../myConnectionFile.js";
 import { pinProjects, updateDetails } from "../../../API/editProfileAPIs/profileDetails.js";
 
 import { settings, changeEmail, endSession, preferences, block } from "../../../API/Settings/account.js";
@@ -57,10 +60,14 @@ userRoutes.get("/searchUsers", ...commonStack, Auth, userReadLimiter, findUsers)
 const readRoutes = Router();
 readRoutes.get("/getUserInfo", ...commonStack, Auth, userReadLimiter, getUserinfo);
 readRoutes.get("/profileOverview", ...commonStack, Auth, userReadLimiter, profileOverview);
+readRoutes.get("/network", ...commonStack, Auth, userReadLimiter, network(database));
 readRoutes.get("/findFriends", ...commonStack, Auth, userReadLimiter, FindFriends);
 
 
 const writeRoutes = Router();
+readRoutes.get("/recommendations", ...commonStack, Auth, userReadLimiter, recommendationStatus);
+writeRoutes.patch("/recommendations", ...commonStack, Auth, userWriteLimiter,
+    jsonBody({enabled:flag}), setRecommendations);
 readRoutes.get("/notifications", ...commonStack, Auth, userReadLimiter, notifications);
 writeRoutes.post("/notifications/read", ...commonStack, Auth, userWriteLimiter,
     jsonBody({ through: cursor, id: optional(cursor) }), markRead);

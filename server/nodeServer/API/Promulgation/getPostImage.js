@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { database } from "../../Controllers/myConnectionFile.js";
 import { mediaCurrent, mediaTag } from "../../Controllers/src/middleware/media.js";
-import { publicExplorePost } from "../usersPOSTAPIs/postAccess.js";
+import { visiblePublicPost } from "../usersPOSTAPIs/postAccess.js";
 import { cloudinary } from "./cloudinary.js";
 import { legacyImage, mediaPrefix } from "./mediaUrls.js";
 
@@ -15,7 +15,7 @@ export async function getPostImage(req, res) {
         return res.status(400).json({ err: "Invalid post image." });
     }
     const [[row]] = await database.execute(
-        "SELECT p.images_url FROM posts p JOIN users u ON u.user_id=p.user_id WHERE p.post_id=? AND " + publicExplorePost,
+        "SELECT p.images_url FROM posts p JOIN users u ON u.user_id=p.user_id WHERE p.post_id=? AND " + visiblePublicPost(),
         [id]);
     const images = typeof row?.images_url === "string" ? JSON.parse(row.images_url) : row?.images_url;
     const stored = images?.[index];

@@ -1,3 +1,4 @@
+import { maxLevel } from "../../../Controllers/src/services/audience.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { withTransaction } from "../../../Controllers/withTransaction.js";
 import { calendar } from "./contributions.js";
@@ -15,7 +16,7 @@ async function posts(connection, user, type, before, limit) {
     const [rows] = await connection.execute(
         `SELECT p.post_id, CAST(p.post_sr AS CHAR) AS serial, p.caption, p.images_url, pr.title
          FROM posts p LEFT JOIN projects pr ON pr.post_id=p.post_id
-         WHERE p.user_id=? AND p.status IN ('published','publiced')
+         WHERE p.user_id=? AND p.status IN ('published','publiced') AND p.safety_level <= ${maxLevel()}
            AND ${types[type]} ${before ? "AND p.post_sr < ?" : ""}
          ORDER BY p.post_sr DESC LIMIT ${limit + 1}`, params);
     const items = rows.slice(0, limit).map(row => {
@@ -29,8 +30,8 @@ async function posts(connection, user, type, before, limit) {
     return { items, next: rows.length > limit ? rows[limit - 1].serial : null };
 }
 
-const projectFilter = `WHERE pr.owner_id=? AND p.user_id=pr.owner_id AND p.post_moment='project'
-    AND p.status IN ('published','publiced')`;
+const projectFilter = () => `WHERE pr.owner_id=? AND p.user_id=pr.owner_id AND p.post_moment='project'
+    AND p.status IN ('published','publiced') AND p.safety_level <= ${maxLevel()}`;
 
 async function projects(connection, user) {
     // Summarize manifests in MySQL instead of serving source paths and hashes.
@@ -38,14 +39,14 @@ async function projects(connection, user) {
         `SELECT f.lang AS name, SUM(f.bytes) AS bytes FROM projects pr JOIN posts p ON p.post_id=pr.post_id
          JOIN JSON_TABLE(pr.files, '$[*]' COLUMNS (
             lang VARCHAR(40) PATH '$.language', bytes INT PATH '$.size')) f ON TRUE
-         ${projectFilter} AND f.bytes > 0 AND f.lang NOT IN ('Markdown','JSON','YAML','TOML','XML')
+         ${projectFilter()} AND f.bytes > 0 AND f.lang NOT IN ('Markdown','JSON','YAML','TOML','XML')
          GROUP BY f.lang ORDER BY bytes DESC, name`, [user]);
     const [rows] = await connection.execute(
         `SELECT pr.post_id AS id, pr.title, pr.summary, pr.files, pin.slot,
             CASE WHEN p.likeCount THEN p.totalLike END AS stars
          FROM projects pr JOIN posts p ON p.post_id=pr.post_id
          LEFT JOIN profile_pins pin ON pin.post_id=p.post_id AND pin.user_id=p.user_id
-         ${projectFilter}
+         ${projectFilter()}
          ORDER BY pin.slot IS NULL, pin.slot, p.post_sr DESC LIMIT 2`, [user]);
     const pinned = rows.some(row => row.slot);
     const projects = rows.filter(row => !pinned || row.slot).map(({ files, ...row }) => {

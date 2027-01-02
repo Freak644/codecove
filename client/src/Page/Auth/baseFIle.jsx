@@ -33,8 +33,8 @@ export default function LoginEL() {
     const finish = toggleMini(state => state.isMiniTab.passDiv);
     const reduced = useReducedMotion();
     const angles = { front:0, right:90, left:-90 };
-    return <main className="auth-shell text-skin-text bg-skin-bg">
-        <Tagline stage={face !== "right" ? "login" : finish ? "finish" : "signup"}/>
+    return <main className="auth-shell my-scroll-visible text-skin-text bg-skin-bg">
+        <Tagline stage={face === "left" ? "recover" : face !== "right" ? "login" : finish ? "finish" : "signup"}/>
         <section className="auth-stage">
             <div className="auth-scene">
                 <Motion.div className="auth-cube" initial={false}

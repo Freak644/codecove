@@ -1,6 +1,7 @@
 export const pages = {
     BaseSuggestion: () => import("../../Page/Explore/suggestionWML/baseSuggestion"),
     CreatePostContainer: () => import("../../Page/Promulgation/mainCreateCom"),
+    Network: () => import("../../Page/Network/Network"),
     Events: () => import("../../Page/Events/Events"),
     Articles: () => import("../../Page/Articles/Articles"),
     ArticleWriter: () => import("../../Page/Articles/Writer"),
@@ -22,6 +23,7 @@ export const pages = {
 const destinations = {
     "": "HomePage",
     explore: "BaseExplore",
+    network: "Network",
     events: "Events",
     articles: "Articles",
     chat: "ChatPage",

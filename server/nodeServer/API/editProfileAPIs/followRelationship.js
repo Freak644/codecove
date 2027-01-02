@@ -21,11 +21,11 @@ export async function changeFollow(connection, viewer, target, active, context =
     if (active) {
         const source = await profileSource(connection, targetId, context);
         await connection.execute("INSERT INTO follows (follower_id, following_id) VALUES (?, ?)", [viewer, targetId]);
-        await connection.execute(`INSERT INTO follow_sources
+        const permitted = await recordInteraction(connection, "follow", viewer, { target: targetId, postId: source.postId });
+        if (permitted) await connection.execute(`INSERT INTO follow_sources
             (follower_id, following_id, source_post_id, source_moment, source_surface) VALUES (?, ?, ?, ?, ?)`,
             [viewer, targetId, source.postId, source.moment, source.surface]);
         await queueActivity(connection, "Follow", viewer, targetId, targetId);
-        await recordInteraction(connection, "follow", viewer, { target: targetId, postId: source.postId });
     } else {
         await connection.execute("DELETE FROM follows WHERE follower_id = ? AND following_id = ?", [viewer, targetId]);
         await recordInteraction(connection, "unfollow", viewer, { target: targetId });

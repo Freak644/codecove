@@ -1,3 +1,4 @@
+import { langs } from "../../../shared/projectLanguages.js";
 import { getProjectPath } from "../../utils/getImagePath.js";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -67,22 +68,15 @@ export function validateTree(files) {
         }
     }
 }
-const langs = {
-    js: "JavaScript", jsx: "JavaScript", mjs: "JavaScript", cjs: "JavaScript", ts: "TypeScript", tsx: "TypeScript",
-    py: "Python", rs: "Rust", go: "Go", java: "Java", kt: "Kotlin", cpp: "C++", hpp: "C++", cc: "C++", c: "C", h: "C", cs: "C#",
-    rb: "Ruby", php: "PHP", swift: "Swift", html: "HTML", css: "CSS", scss: "SCSS", vue: "Vue", svelte: "Svelte", sh: "Shell",
-    sql: "SQL", dart: "Dart", lua: "Lua", r: "R", zig: "Zig", scala: "Scala", ex: "Elixir", yml: "YAML", yaml: "YAML", bash: "Shell", zsh: "Shell",
-    ipynb: "Jupyter Notebook", jl: "Julia", fs: "F#", fsx: "F#", hs: "Haskell", erl: "Erlang",
-    exs: "Elixir", pl: "Perl", pm: "Perl", clj: "Clojure", cljs: "ClojureScript", groovy: "Groovy",
-    cu: "CUDA", cshtml: "Razor", asm: "Assembly", sol: "Solidity", proto: "Protocol Buffer",
-    tf: "HCL", hcl: "HCL", toml: "TOML", xml: "XML", less: "Less", sass: "Sass",
-    cxx: "C++", hxx: "C++", kts: "Kotlin", ps1: "PowerShell", mli: "OCaml", ml: "OCaml", json: "JSON", md: "Markdown"
-};
-export function fileInfo(name, bytes) {
+export function fileLanguage(name) {
     const extension = path.extname(name).slice(1).toLowerCase();
+    if (Object.hasOwn(langs, extension)) return langs[extension];
+    return path.basename(name) === "Dockerfile" ? "Dockerfile" : null;
+}
+export function fileInfo(name, bytes) {
     return {
         path: name, version: createHash("sha256").update(bytes).digest("hex"), size: bytes.length,
-        language: Object.hasOwn(langs, extension) ? langs[extension] : (path.basename(name) === "Dockerfile" ? "Dockerfile" : null)
+        language: fileLanguage(name)
     };
 }
 export function asText(bytes) {

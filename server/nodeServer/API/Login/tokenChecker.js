@@ -1,3 +1,4 @@
+import { withAudience } from "../../Controllers/src/services/audience.js";
 import { anonymousLimiter } from "../../Controllers/rateLimits.js";
 import { unavailable, reject } from "../../Controllers/src/limits/responses.js";
 import { observe } from "../../Controllers/src/limits/metrics.js";
@@ -55,7 +56,7 @@ async function authenticate(req, res, next, allowLogout, limited=false) {
                 if (await redis.exists(keys)) return res.status(403).json({err:"This action is currently restricted."});
             }
             req.authData = claims;
-            return next();
+            return withAudience(claims, next);
         }
         complete(req);
         return anonymousLimiter(req, res, () => {

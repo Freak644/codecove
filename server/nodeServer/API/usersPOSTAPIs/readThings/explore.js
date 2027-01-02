@@ -1,4 +1,4 @@
-import { publicExplorePost } from "../postAccess.js";
+import { visiblePublicPost } from "../postAccess.js";
 import { postImageUrl } from "../../Promulgation/mediaUrls.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { addTags } from "./getPostFeed/queries.js";
@@ -26,7 +26,7 @@ export async function explore(req, res) {
         const query = field(req.query, "q", "", 100);
         const tag = field(req.query, "tag", "", 50);
         const cursor = field(req.query, "cursor", "", 42);
-        const where = [publicExplorePost];
+        const where = [visiblePublicPost()];
         const values = [];
         if (type === "moment") where.push("p.post_moment NOT IN ('project','article')");
         if (type === "project" || type === "article") {
@@ -107,7 +107,7 @@ export async function exploreTrends(req, res) {
             trends = database.query(`SELECT t.tag_name, COUNT(*) AS posts
                 FROM posts p JOIN users u ON u.user_id = p.user_id
                 JOIN post_tags pt ON p.post_id = pt.post_id JOIN tags t ON t.tag_id = pt.tag_id
-                WHERE ${publicExplorePost} AND p.created_at >= CURRENT_TIMESTAMP - INTERVAL 7 DAY
+                WHERE ${visiblePublicPost()} AND p.created_at >= CURRENT_TIMESTAMP - INTERVAL 7 DAY
                 GROUP BY t.tag_id ORDER BY posts DESC, t.tag_name LIMIT 8`)
                 .then(([rows]) => {
                     expires = Date.now() + 60000;

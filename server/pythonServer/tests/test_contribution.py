@@ -15,6 +15,7 @@ class Contribution(unittest.TestCase):
             True,
             False,
             frozenset(("a", "b")),
+            all_adults=True,
         )
         declined = replace(window, permissions=(("a", 1, True), ("b", 2, False)))
         changed = replace(window, epoch=2)
@@ -32,6 +33,7 @@ class Contribution(unittest.TestCase):
         for index, invalid in enumerate(
             (
                 replace(window, allowed=False),
+                replace(window, all_adults=False),
                 replace(window, disappearing=True),
                 replace(window, roster=frozenset(("a", "b", "c"))),
             )

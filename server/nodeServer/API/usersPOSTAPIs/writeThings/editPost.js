@@ -1,3 +1,4 @@
+import { postLevel, maxLevel, policyMessage } from "../../../Controllers/src/services/audience.js";
 import { syncMentions } from "../../Notification/events.js";
 import { mentions, mentionLimit, mentionError } from "../../../../shared/mentions.js";
 import { database } from "../../../Controllers/myConnectionFile.js";
@@ -32,6 +33,8 @@ async function editArticle(connection, post, input) {
         if (article.cover !== !!doc.has_cover) throw new ValidationError("Keep the existing cover and image slots.");
         nextCaption = validateCaption(article.title + "\n" + article.description, "article");
     }
+    const level = postLevel(nextCaption, article);
+    if (level > maxLevel()) throw new ValidationError(policyMessage);
     const [metadata] = await connection.execute(
         `UPDATE article_documents SET title=?, description=?, minutes=?, revision=revision+1, updated_at=CURRENT_TIMESTAMP(3)
          WHERE post_id=? AND revision=?`,
@@ -42,8 +45,8 @@ async function editArticle(connection, post, input) {
         [JSON.stringify(article.blocks), post_id]);
     if (body.affectedRows !== 1) throw new Error("Missing article content");
     await syncMentions(connection, input.owner, post_id, nextCaption, previous || "");
-    await connection.execute("UPDATE posts SET caption=? WHERE post_id=? AND user_id=?",
-        [article.legacy ? article.title : nextCaption, post_id, input.owner]);
+    await connection.execute("UPDATE posts SET safety_level=?, caption=? WHERE post_id=? AND user_id=?",
+        [level, article.legacy ? article.title : nextCaption, post_id, input.owner]);
     return {caption:nextCaption, revision:doc.revision+1};
 }
 
@@ -61,8 +64,11 @@ export async function editPost(req, res) {
             if (req.body.article || req.body.revision !== undefined) throw new ValidationError("Not an article.");
 
             const edit = {};
+            let readme;
             if (post.post_moment === "project") {
                 if (caption !== undefined) throw new ValidationError("Edit the project title and description.");
+                const [[project]] = await connection.execute("SELECT readme FROM projects WHERE post_id=?", [post_id]);
+                readme = project?.readme;
                 edit.title = textField(title, 140, "project title");
                 edit.summary = textField(summary, 160, "description");
                 edit.caption = edit.title + "\n" + edit.summary;
@@ -76,9 +82,11 @@ export async function editPost(req, res) {
                 if (title !== undefined || summary !== undefined) throw new ValidationError("Only the post text can be edited.");
                 edit.caption = validateCaption(caption, "moment");
             }
+            const level = postLevel(edit.caption, null, readme);
+            if (level > maxLevel()) throw new ValidationError(policyMessage);
             if (mentions(edit.caption).length > mentionLimit) throw new ValidationError(mentionError);
             await syncMentions(connection, owner, post_id, edit.caption, post.caption || "");
-            await connection.execute("UPDATE posts SET caption=? WHERE post_id=? AND user_id=?", [edit.caption, post_id, owner]);
+            await connection.execute("UPDATE posts SET safety_level=?, caption=? WHERE post_id=? AND user_id=?", [level, edit.caption, post_id, owner]);
             return edit;
         });
         if (!changes) return res.status(404).json({ err: "Post unavailable." });

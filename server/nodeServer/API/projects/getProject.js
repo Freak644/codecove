@@ -17,7 +17,7 @@ export async function getProject(req, res) {
 export async function getThumbnail(req, res) {
     const viewer = req.authData.user_id;
     const [[row]] = await database.execute(`SELECT pr.storage_id FROM projects pr JOIN posts p ON p.post_id=pr.post_id
-        WHERE pr.post_id=? AND pr.has_thumbnail=1 AND ${projectAccess}`, [req.params.id, viewer]);
+        WHERE pr.post_id=? AND pr.has_thumbnail=1 AND ${projectAccess()}`, [req.params.id, viewer]);
     if (!row) throw problem(404, "Thumbnail unavailable.");
     if (mediaCurrent(req, res, mediaTag("thumbnail", row.storage_id))) return;
     res.type("webp").send(await load(row.storage_id, "thumbnail.webp"));

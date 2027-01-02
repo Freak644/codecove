@@ -1,3 +1,4 @@
+import { saveEligibility, validApproval } from "../CreateUser/eligibility.js";
 import { challenge } from "../TwoFactor/login.js";
 import { isSignupEmail, signupEmailError } from "../../../shared/signupEmail.js";
 import {nanoid} from 'nanoid';
@@ -11,7 +12,7 @@ import sharp from 'sharp'
 import { getAvatarPath } from '../../utils/getImagePath.js';
 
 
-const NewOAuthAc = async (tokenData, connection = database) => {
+const NewOAuthAc = async (tokenData, connection = database, approval) => {
     const oauthId = nanoid(25);
     const { provider, providerAccount_id, email, avatar, accessToken, user_id, username, name } = tokenData;
     const insertProvider = (db, userId) => db.query(
@@ -35,6 +36,7 @@ const NewOAuthAc = async (tokenData, connection = database) => {
             }
         }
         if (!isSignupEmail(email)) return { code: 400, err: signupEmailError };
+        if (!validApproval(approval)) return {code:403,err:"Complete registration first."};
         const userId = uuid4();
         let avatarURL = null;
         if (avatar) {
@@ -64,6 +66,7 @@ const NewOAuthAc = async (tokenData, connection = database) => {
                 await insertUser(`${baseName.slice(0, 41)}_${nanoid(8)}`);
             }
             await db.query("INSERT INTO roles (user_id) VALUES (?)", [userId]);
+            await saveEligibility(db,userId,approval);
             await insertProvider(db, userId);
         });
         return { id: oauthId, user_id: userId };

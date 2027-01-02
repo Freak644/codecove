@@ -53,6 +53,7 @@ const discoverLiArray = [
 const connectLiArray = [
     {
         expPath:"Network",
+        to:"/Network",
         pTxt:"Find & connect developers",
         svgCom:dbLuser
     },

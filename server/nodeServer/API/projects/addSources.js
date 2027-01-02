@@ -1,3 +1,5 @@
+import { postLevel, maxLevel, policyMessage } from "../../Controllers/src/services/audience.js";
+import { indexLanguages } from "./languageIndex.js";
 import { contribute } from "../getUsers/userInfo/contributions.js";
 import { readSource, removeOldSources, writeTree } from "./sourceTree.js";
 import { database } from "../../Controllers/myConnectionFile.js";
@@ -50,12 +52,18 @@ export async function updateSources(req, files, versions, buffers, { replace = f
             let readme = project.readme;
             if (doc && changes.has(doc.path)) readme = textField(asText(changes.get(doc.path)), FILE_BYTES, "README", false);
             else if (!doc && preferredReadme(previous)) readme = "";
+            if (readme !== project.readme) {
+                const level = postLevel(project.title + "\n" + project.summary, null, readme);
+                if (level > maxLevel()) throw problem(422, policyMessage);
+                await connection.execute("UPDATE posts SET safety_level=? WHERE post_id=?", [level,id]);
+            }
             saved = await writeTree(storageId, merged, changes);
             if (files.some((file, i) => file.version !== versions[i])) {
                 await contribute(connection, viewer, "edit", project.post_id, saved[0].tree);
             }
             await connection.execute("UPDATE projects SET files=?,readme=?,updated_at=CURRENT_TIMESTAMP(3) WHERE post_id=?",
                 [JSON.stringify(saved), readme, project.post_id]);
+            await indexLanguages(connection, project.post_id, saved);
         });
         committed = true;
     } finally {

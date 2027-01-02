@@ -1,3 +1,4 @@
+import {sendGuardian, decideGuardian, guardianStatus} from "../../../API/CreateUser/eligibility.js";
 import { jsonBody, noBody, text, optional } from "../middleware/requestBody.js";
 import { Router } from "express";
 import {
@@ -16,7 +17,7 @@ emailRoute.post(
     "/sendVerifyEmail",
     ...commonStack,
     EmailRateLimiter,
-    jsonBody({ username: text, email: text }),
+    jsonBody({ username: text, email: text, age: optional(text) }),
     SendEmailVerify
 );
 
@@ -43,5 +44,9 @@ emailRoute.post(
     jsonBody({ Email: optional(text), email: optional(text), e_mail: optional(text) }),
     forgotPass
 );
+
+emailRoute.post("/guardian", ...commonStack, EmailRateLimiter, jsonBody({ guardian:text }), sendGuardian);
+emailRoute.post("/guardianDecision", ...commonStack, verifyEmailLiter, jsonBody({token:text, decision:text}), decideGuardian);
+emailRoute.get("/guardianStatus", ...commonStack, verifyEmailLiter, guardianStatus);
 
 export default emailRoute;

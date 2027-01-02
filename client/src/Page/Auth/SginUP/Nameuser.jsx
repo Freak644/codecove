@@ -1,3 +1,5 @@
+import {AgeField,GuardianRequest} from "../Eligibility";
+import {ageBand,ageError} from "../../../../../server/shared/age.js";
 import { isSignupEmail, signupEmailError } from "../../../../../server/shared/signupEmail.js";
 import { authResult } from "../../../lib/authResponse.js";
 import EmailVerification from "../../../GlobalComponent/EmailVerification/EmailVerification";
@@ -13,6 +15,7 @@ export default function UserNameEl() {
     const {codeSent, pending, emailStatus, email, Tusername, fname, resetSignup, editSignup, emailVerified, delayResend} = verifyZu();
     const isLoader = Loader(state => state.isTrue);
     const [username,setUsername] = useState(Tusername);
+    const [guardian,setGuardian]=useState(false);
     const [lookup,setLookup] = useState(null);
     const {toggleMiniTab} = toggleMini();
     const addressField = useRef(null);
@@ -73,14 +76,11 @@ export default function UserNameEl() {
         const details = form ? Object.fromEntries(new FormData(form)) : pending;
         const { username, name } = details;
         const address = details.email.trim();
-        if (emailStatus && address === email && username === Tusername && name === fname) {
-            toggleMiniTab("pass");
-            return;
-        }
+        if (form && !["adult","teen"].includes(ageBand(details.age))) throw new Error(ageError);
         if (username.length < 6) throw new Error("Use at least six characters for your username.");
         if (warning) throw new Error(messages[status]);
         if (!isSignupEmail(address)) throw new Error(signupEmailError);
-        const result = await postCode("sendVerifyEmail", {username,email:address}, signal).catch(error=>{
+        const result = await postCode("sendVerifyEmail", {username,email:address,age:details.age}, signal).catch(error=>{
             if (!signal.aborted && /already taken/i.test(error.message)) setLookup({status:"taken"});
             throw error;
         });
@@ -88,11 +88,13 @@ export default function UserNameEl() {
         codeSent({name,username,email:address}, result);
         return verifyZu.getState().pending;
     }
-    function verified() {
+    function verified(result) {
+        if(result?.guardianRequired){editSignup();setGuardian(true);return;}
         emailVerified();
         toggleMiniTab("pass");
     }
 
+    if(guardian) return <GuardianRequest onBack={()=>setGuardian(false)} onApproved={()=>verified()}/>;
     return (
         <div className="nameComDiv">
                 <EmailVerification purpose="registration" email={email}
@@ -104,9 +106,9 @@ export default function UserNameEl() {
                     <form className="auth-form" onSubmit={submit}>
                         <Step number={1}/>
                         <div>
-                            <label htmlFor="name">Full name</label>
+                            <label htmlFor="name">Display name</label>
                             <div className="auth-input"><UserRound/>
-                                <input readOnly={sending} id="name" name="name" defaultValue={fname} maxLength={50} required autoComplete="name" placeholder="Enter your full name"/>
+                                <input readOnly={sending} id="name" name="name" defaultValue={fname} maxLength={50} required autoComplete="nickname" placeholder="Enter your display name"/>
                             </div>
                         </div>
                         <div>
@@ -129,6 +131,7 @@ export default function UserNameEl() {
                                     maxLength={100} required autoComplete="email" placeholder="you@example.com"/>
                             </div>
                         </div>
+                        <AgeField readOnly={sending}/>
                         <Submit disabled={disabled || isLoader || warning} busy={label}>Continue</Submit>
                         <p className="text-center">Already have an account? <button disabled={sending} type="button"
                             className="auth-link" onClick={()=>{resetSignup();setTab("front");}}>Log in</button></p>

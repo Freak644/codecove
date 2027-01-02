@@ -1,89 +1,45 @@
-import { authResult } from "../../../lib/authResponse.js";
-import { debounceSubmit } from "../../../utils/debounceFun.js";
-import { toast } from "react-toastify";
-import { Loader } from "../../../lib/loader";
-import LogoCom from "../../../utils/logoComp";
-import {useNavigate, useParams} from 'react-router-dom';
+import { useParams } from "react-router-dom";
+import { Mail, UserRound } from "lucide-react";
+import { Field, Submit } from "../AuthFields";
+import { useAccountForm } from "../useAccountForm";
 
-import { UserSvg } from "../../../utils/SVG/SVG";
-import { AltMail } from "../../../utils/SVG/menuSVG";
-
-export default function VerifyCon({toggle}) {
-    let {isLoader,toggleLoader} = Loader();
-    const {token} = useParams();
-    const navi = useNavigate();
-    const handleBlur = (inp)=>{
-        if (inp && inp.value) {
-            let labl = inp.nextElementSibling;
-            labl.classList.add('activeLabl');
-        } else if(inp && !inp.value) {
-            let lbl = inp.nextElementSibling;
-            lbl.classList.remove('activeLabl');
-        }else{
-            let divs = document.querySelectorAll('.inputDiv');
-            divs.forEach(inpDiv=>{
-                let input = inpDiv.querySelector('input');
-                let lbal = inpDiv.querySelector('label');
-                if (input && !input.value) {
-                    lbal.classList.remove('activeLabl');
-                } else if(input && input.value){
-                    lbal.classList.add('activeLabl')
-                }
-            })
-        }
-    }
-
-    const handleSubmit = async (evnt) => {
-        toggleLoader(true)
-        let formData = new FormData(evnt.target);
-        let {Username,Email} = Object.fromEntries(formData);
-        try {
-            if (token.length !== 32) throw new Error("Invalid Token please re-create it");
-            if (/[A-Z]/.test(Username)) throw new Error("Invalid Username");
-            Email = Email.trim();
-            let rqst = await fetch("/myServer/user/ForgotPassword/verify",{
-                headers:{
-                    "Content-Type":"application/json"
-                },
-                method:"POST",
-                body:JSON.stringify({Username,Email,token})
-            })
-            const result = await authResult(rqst);
-            if (result.err) {
-                throw new Error(result.err)
-            }
-            toggle("pass")
-        } catch (error) {
-            toast.error(error.message)
-        }finally{
-            toggleLoader(false)
-        }
-    }
-
-
-    return(
-        <div className="underTaker">
-            <div className="formDiv">
-                <form action="" onSubmit={debounceSubmit("auth:verifyRecovery", handleSubmit, 500)}>
-                    <LogoCom/>
-                        <div className="inputDiv">
-                            <input type="text"
-                            onBlur={(evnt)=>handleBlur(evnt.target)}
-                            id="Username" autoComplete="off" name="Username" required/>
-                            <label htmlFor="Username"><UserSvg/> <span>Username</span></label>
-                            <i id="checkbox" className="bx bxs-check-circle absolute right-0 top-2 transition-all duration-700 "></i>
-                        </div>
-                        
-                    <div className="inputDiv">
-                        <input type="email" onBlur={(evnt)=>handleBlur(evnt.target)} id="Email" name="Email" required />
-                        <label htmlFor="Email"><AltMail/> <span>Email</span></label>
-                    </div>
-                    <div className="inputDiv">
-                        <button type="button" className="text-btn" onClick={()=>navi('/')} >Go to Home</button>
-                        <button type="submit" className="btn">{isLoader ? <div className="miniLoader"></div> :"Next"}</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    )
+export default function VerifyCon({ toggle }) {
+    const { token } = useParams();
+    const { submit, busy, error } = useAccountForm();
+    return (
+        <form
+            className="auth-form"
+            onSubmit={submit(async (request, values) => {
+                await request("user/ForgotPassword/verify", { ...values, token });
+                toggle("pass");
+            })}
+        >
+            <header>
+                <h1>Verify your account</h1>
+                <p>Confirm the username and email linked to this reset request.</p>
+            </header>
+            <Field
+                id="Username"
+                label="Username"
+                icon={UserRound}
+                autoComplete="username"
+                placeholder="Enter your username"
+            />
+            <Field
+                id="Email"
+                label="Email"
+                icon={Mail}
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+            />
+            {error && <p role="alert">{error}</p>}
+            <Submit disabled={busy} busy={busy && "Verifying…"}>
+                Continue
+            </Submit>
+            <a className="auth-link" href="/">
+                Back to login
+            </a>
+        </form>
+    );
 }

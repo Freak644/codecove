@@ -47,7 +47,7 @@ export const VerifyMergeToken = async (rkv, rspo) => {
             rspo.cookie("myMergeData", await Encrypt(approved), {
                 httpOnly: true, secure: true, sameSite: "lax", maxAge: 6 * 60 * 1000
             });
-            return rspo.redirect(`${process.env.FRONTEND_URL}userfound?page=password`);
+            return rspo.redirect(new URL("/userfound?page=password",process.env.FRONTEND_URL).href);
         }
         rspo.clearCookie("myMergeData");
         await OAuthLogin(rkv, rspo, account);

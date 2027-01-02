@@ -1,3 +1,3 @@
 export default function useRouteCheck(pathname) {
-    return /^\/(?:checkInfo|resetPassword)\/[^/]+\/?$|^\/userfound\/?$/i.test(pathname);
+    return /^\/(?:checkInfo|resetPassword)\/[^/]+\/?$|^\/(?:userfound|guardian|complete-signup)\/?$/i.test(pathname);
 }

@@ -24,7 +24,11 @@ redis-server --port 0 --unixsocket "$work/redis.sock" --unixsocketperm 700 \
 redis_pid=$!
 for ((attempt=0; attempt<200; attempt++)); do
     if [[ -S "$work/redis.sock" ]] && grep -q 'ready for connections' "$work/mysql.log"; then
-        if [[ "${1:-}" == "--events" ]]; then
+        if [[ "${1:-}" == "--network" ]]; then
+            NOTIFICATION_TEST_DIR="$work" DOTENV_CONFIG_PATH=/dev/null node scripts/networkChecks.js
+        elif [[ "${1:-}" == "--eligibility" ]]; then
+            NOTIFICATION_TEST_DIR="$work" DOTENV_CONFIG_PATH=/dev/null node scripts/eligibilityChecks.js
+        elif [[ "${1:-}" == "--events" ]]; then
             NOTIFICATION_TEST_DIR="$work" DOTENV_CONFIG_PATH=/dev/null node scripts/eventChecks.js
         elif [[ "${1:-}" == "--articles" ]]; then
             NOTIFICATION_TEST_DIR="$work" DOTENV_CONFIG_PATH=/dev/null node scripts/articleChecks.js

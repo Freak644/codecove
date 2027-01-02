@@ -1,60 +1,41 @@
-import { authResult } from "../../../lib/authResponse.js";
 import { useEffect, useState } from "react";
-import CompAnim from "../../../assets/animations/compAnimation";
-import HomePage from "./homePage";
-import MergeType from "./secondComp";
+import AccountPanel from "../AccountPanel";
+import { useAccountForm } from "../useAccountForm";
+import Home from "./homePage";
+import SendLink from "./secondComp";
 import Password from "./enterPassword";
-import { toast } from "react-toastify";
-import {useSearchParams} from 'react-router-dom'
 
-
-export default function MeargeBasse() {
-    const [data,setData] = useState({});
-    const [cnrtTab, setTab] = useState("home");
-    const [searchParams] = useSearchParams();
-    const tabInfo = decodeURIComponent(searchParams.get("page"));
-    
-    useEffect(()=>{
-        if (tabInfo === "password") {
-            setTab(tabInfo)
-        }
-    },[tabInfo])
-
-    const getUserData = async ()=> {
-        try {
-            let rkv = await fetch("/myServer/user/userFound");
-            const result = await authResult(rkv);
-          
-            if (result.err) {
-                throw new Error(result.err);
-                
-            }
-            console.log(result.pass)
-            setData(result.pass)
-        } catch (error) {
-            toast.error(error.message);
-        }
-    }
-
-    useEffect(()=>{
-        if (Object.keys(data).length > 0) return;
-        getUserData();
-    },[data])
-
-    
-
-    return(
-        <div className="underTaker">
-            <CompAnim key={
-                cnrtTab === "home" ? "home" :
-                cnrtTab === "second" ? "second" :
-                cnrtTab === "password" ? "password" : "none"
-            } 
-             className="h-full w-full" >
-                {cnrtTab === "home" && <HomePage pramsData={data} setTab={setTab} />}
-                {cnrtTab === "second" && <MergeType pramsData={data}/>}
-                {cnrtTab === "password" && <Password pramsData={data} />}
-            </CompAnim>
-        </div>
-    )
+export default function Merge() {
+    const [step, set] = useState(
+        new URLSearchParams(location.search).get("page") === "password" ? "password" : "review",
+    );
+    const [profile, load] = useState(null);
+    const { error, run } = useAccountForm();
+    useEffect(() => {
+        run(async (request) => {
+            const { pass } = await request("user/userFound");
+            if (!pass) throw Error("Your account link has expired.");
+            load(pass);
+        });
+    }, [run]);
+    return (
+        <AccountPanel stage="merge" step={step}>
+            <div className="auth-form">
+                {error ? (
+                    <p role="alert">{error}</p>
+                ) : !profile ? (
+                    <p role="status">Checking account…</p>
+                ) : step === "password" ? (
+                    <Password profile={profile} />
+                ) : step === "review" ? (
+                    <Home profile={profile} next={() => set("email")} />
+                ) : (
+                    <SendLink profile={profile} />
+                )}
+                <a href="/" className="auth-link">
+                    Back to login
+                </a>
+            </div>
+        </AccountPanel>
+    );
 }

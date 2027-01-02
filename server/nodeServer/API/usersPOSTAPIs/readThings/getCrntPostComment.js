@@ -1,4 +1,5 @@
-import { isPostId, publicExplorePost, publishedPost } from "../postAccess.js";
+import { maxLevel } from "../../../Controllers/src/services/audience.js";
+import { isPostId, visiblePublicPost, visiblePost } from "../postAccess.js";
 // import { clearConfig } from "isomorphic-dompurify";
 import { database } from "../../../Controllers/myConnectionFile.js";
 import { completeRequest } from "../../../Controllers/src/middleware/progressTracker.js";
@@ -36,7 +37,7 @@ export const getComment = async (rkv, rspo) => {
                 p.canComment,
                 p.user_id
             FROM posts p JOIN users u ON u.user_id = p.user_id
-            WHERE p.post_id = ? AND ${publicExplorePost}
+            WHERE p.post_id = ? AND ${visiblePublicPost()}
             LIMIT 1`,
             [post_id]
         );
@@ -63,8 +64,8 @@ export const getComment = async (rkv, rspo) => {
         if (serial !== undefined && score === undefined) {
             // Older clients send just the serial. Resolve its position in the ranked list.
             const [boundary] = await database.query(
-                "SELECT score FROM comments WHERE post_id = ? AND comment_sr = CAST(? AS SIGNED)",
-                [post_id, serial]
+                "SELECT score FROM comments WHERE post_id = ? AND comment_sr = CAST(? AS SIGNED) AND isBlocked=0 AND safety_level<=?",
+                [post_id, serial, maxLevel()]
             );
             if (!boundary.length) return rspo.status(409).send({ err: "Reopen comments to refresh this page" });
             score = boundary[0].score;
@@ -114,8 +115,8 @@ export const getComment = async (rkv, rspo) => {
         LEFT JOIN posts p
         ON p.post_id = c.post_id
 
-        WHERE c.post_id = ? AND ${publishedPost}
-        AND c.isBlocked = 0
+        WHERE c.post_id = ? AND ${visiblePost()}
+        AND c.isBlocked = 0 AND c.safety_level <= ${maxLevel()}
         ${afterCursor}
 
         ORDER BY c.score DESC, c.comment_sr DESC
@@ -163,7 +164,7 @@ export const getComment = async (rkv, rspo) => {
                 
                 INNER JOIN users u
                 ON u.user_id = p.user_id
-                WHERE p.post_id = ? AND ${publishedPost}`,[user_id,user_id,user_id,user_id,post_id]);
+                WHERE p.post_id = ? AND ${visiblePost()}`,[user_id,user_id,user_id,user_id,post_id]);
 
             postInfo = userRow;
         }
@@ -178,7 +179,7 @@ export const getComment = async (rkv, rspo) => {
         const last = commentrows.at(-1);
         const cursorObj = last ? { cursorComment_sr: last.cursorSerial, cursorScore: last.score } : null;
 
-        commentrows = commentrows.map(({ cursorSerial, viewerTotalLike, ...comment }) => ({
+        commentrows = commentrows.map(({ cursorSerial, viewerTotalLike, safety_level, ...comment }) => ({
             ...comment, isLiked: Boolean(comment.isLiked), totalLike: Number(viewerTotalLike),
         }));
 
